@@ -124,6 +124,7 @@ Pure functions, no clock/DB access (both injected): `rollover(tasks, now, bounda
 ### 4.2 Hitting <200 ms (E1)
 - The panel is composed once, when the service starts, and then only hidden. Opening it makes its window visible and touches neither the disk nor the network.
 - `benchmark` pulls the panel out by its handle and measures `panel_first_frame`, from the first touch that shows the window to its first frame. Budget: 120 ms p50 / 200 ms p90 on a Pixel-a-class device. Run it with `./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest`.
+- `StartSpeedTest` in the same place measures a cold start, up to the first frame. There is no budget for it: an emulator spends most of that time on starting the process.
 - `./gradlew :androidApp:generateReleaseBaselineProfile` writes the Baseline Profile again. Do it before a release, and after a big change to the start of the app or to the panel.
 - It is not in CI. The numbers of an emulator on a shared machine jump too much to stop a PR with.
 - A finished task stays in the database for good, so `tasksInUse` leaves out what was closed before the last rollover. Reading then costs the same after years.

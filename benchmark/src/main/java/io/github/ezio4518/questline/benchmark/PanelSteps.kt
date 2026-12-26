@@ -10,6 +10,7 @@ private const val WAIT_MS = 5_000L
 
 /** Every later start waits this long for pages that don't come any more. */
 private const val INTRO_WAIT_MS = 1_000L
+private const val HANDLE_WAIT_MS = 3_000L
 private const val SWIPE_STEPS = 15
 
 /** The panel is off in a new app, so this turns it on the way a user does. */
@@ -17,7 +18,8 @@ internal fun MacrobenchmarkScope.turnPanelOn() {
     device.executeShellCommand("appops set $APP SYSTEM_ALERT_WINDOW allow")
     startActivityAndWait()
     leaveIntro()
-    if (!device.hasObject(HANDLE)) {
+    // A panel that is on already needs a moment, and the switch would turn it off.
+    if (!device.wait(Until.hasObject(HANDLE), HANDLE_WAIT_MS)) {
         device.wait(Until.findObject(By.text("Settings")), WAIT_MS).click()
         // Today has a list too, which is still there while the tabs change.
         device.wait(Until.hasObject(By.text("Behaviour")), WAIT_MS)
@@ -29,14 +31,18 @@ internal fun MacrobenchmarkScope.turnPanelOn() {
     device.pressHome()
 }
 
-/** The pages of the first start, without an account. */
+/** The pages of the first start, without an account. On a day without tasks the panel looks different. */
 private fun MacrobenchmarkScope.leaveIntro() {
     val start = device.wait(Until.findObject(By.text("Start without an account")), INTRO_WAIT_MS)
     start?.click() ?: return
-    for (button in listOf("Skip", "Next", "Next", "Skip")) {
-        device.wait(Until.findObject(By.text(button).enabled(true)), WAIT_MS).click()
-        device.waitForIdle()
-    }
+    listOf("Skip", "Next", "Next").forEach(::tapButton)
+    device.wait(Until.findObject(By.clazz("android.widget.EditText")), WAIT_MS).text = "Gym"
+    tapButton("Start")
+}
+
+private fun MacrobenchmarkScope.tapButton(text: String) {
+    device.wait(Until.findObject(By.text(text).enabled(true)), WAIT_MS).click()
+    device.waitForIdle()
 }
 
 /** With the finger on the handle, as a user does it. */
