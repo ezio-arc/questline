@@ -45,6 +45,7 @@ import io.github.ezio4518.questline.feature.rituals.OpenRitual
 import io.github.ezio4518.questline.feature.shell.Offer
 import io.github.ezio4518.questline.feature.shell.QuestlineShell
 import io.github.ezio4518.questline.feature.shell.offer
+import io.github.ezio4518.questline.logging.ScreenRecording
 import io.github.ezio4518.questline.panel.PanelService
 import io.github.ezio4518.questline.panel.canShowPanel
 import kotlinx.coroutines.flow.Flow
@@ -69,6 +70,7 @@ class MainActivity : ComponentActivity() {
     private val noticeCare: NoticeCare by inject()
     private val analytics: AnalyticsTracker by inject()
     private val answers: PermissionAnswers by inject()
+    private val recording: ScreenRecording by inject()
     private val prompts: PromptsViewModel by viewModel()
     private val rituals: OpenRitual by viewModel()
 
@@ -136,6 +138,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        lifecycleScope.launch { recording.follow(this@MainActivity) }
     }
 
     override fun onStop() {

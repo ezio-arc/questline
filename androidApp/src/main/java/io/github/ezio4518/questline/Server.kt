@@ -14,3 +14,6 @@ internal const val GOOGLE_WEB_CLIENT =
 
 /** Lets the app send events to our PostHog project, and read nothing. Also public. */
 internal const val POSTHOG_TOKEN = "phc_mnnBWUM2ZafL4tf2U8rkotH8qtbAyRH4euwXqCnTknwy"
+
+/** Lets the app send recordings to our Clarity project. Also public. */
+internal const val CLARITY_PROJECT = "zzn1n2yprn"

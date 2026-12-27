@@ -28,6 +28,7 @@ Each success metric of the product spec (section 3) as a formula over the events
 - **PostHog adds** the model of the phone, the screen size, the versions of Android and of the app, the language, a random id for the installation and one for the visit. The app takes out the mobile network, the time zone and the user agent, and asks PostHog not to look up the place. Nothing links the id to the account.
 - **Only our own events are sent.** The app drops each event that PostHog makes by itself, because a crash can repeat a task title.
 - **The emulator counts too**, with `$is_emulator = true`. Each chart needs a filter for that.
-- **Settings → Data → "Share anonymous usage"** stops all of them. When it is off at the start of the app, the app never talks to PostHog.
+- **Recordings of the screens go to Microsoft Clarity**, only from the release app, with every text and picture hidden ([ADR 20](adr/0020-hidden-recordings.md)). They are sent on Wi-Fi only.
+- **Settings → Data → "Share anonymous usage"** stops all of them. When it is off at the start of the app, the app never talks to PostHog or Clarity.
 - **Crashes go to Firebase Crashlytics**, only from the release app and only while that switch is on. A report holds the type of the error, the stack, the model of the phone and our last log lines. The message of an error is taken out, because it can repeat a task title.
 - **An undo takes nothing back.** A task that was ticked by mistake counts as completed, and once more after the real tick.

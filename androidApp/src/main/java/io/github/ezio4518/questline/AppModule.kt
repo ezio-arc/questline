@@ -48,6 +48,7 @@ import io.github.ezio4518.questline.logging.CrashReports
 import io.github.ezio4518.questline.logging.LogcatAnalytics
 import io.github.ezio4518.questline.logging.LogcatLogger
 import io.github.ezio4518.questline.logging.PostHogAnalytics
+import io.github.ezio4518.questline.logging.ScreenRecording
 import io.github.ezio4518.questline.panel.PanelCareOnPhone
 import io.github.ezio4518.questline.panel.PanelLinks
 import io.github.ezio4518.questline.system.CalendarOnPhone
@@ -88,6 +89,7 @@ val appModule = module {
     single { CalendarFeed(get(), get(), get()) }
     single { analytics(androidContext(), get()) }
     single { AnalyticsTracker(get(), get(), get()) }
+    single { ScreenRecording(get()) }
     single { PermissionAnswers(get(), get()) }
     single<PanelLinks> { LinksFromPanel(androidContext()) }
     single { PanelCareOnPhone(androidContext(), get()) } bind PanelCare::class

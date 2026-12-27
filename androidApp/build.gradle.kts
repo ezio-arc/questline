@@ -86,6 +86,9 @@ dependencies {
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.crashlytics)
     implementation(libs.posthog.android)
+    implementation(libs.clarity.compose)
+    // Tells ScreenRecording about each new window.
+    implementation(libs.curtains)
     // Puts the baseline profile in place on phones that don't get it from Google Play.
     implementation(libs.androidx.profileinstaller)
     baselineProfile(project(":benchmark"))

@@ -25,3 +25,4 @@ A decision that changes gets a new page. The old one stays, and its status names
 | 17 | [Sync works like a git push](0017-sync.md) | In use, open for a veto |
 | 18 | [The first start asks for nothing that the user can't skip](0018-onboarding.md) | In use, open for a veto |
 | 19 | [No Maestro, and no feature flags yet](0019-no-maestro.md) | In use, open for a veto |
+| 20 | [Clarity records the screens, and the app hides every text itself](0020-hidden-recordings.md) | In use, open for a veto |
