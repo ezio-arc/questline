@@ -11,3 +11,6 @@ internal val server = Backend(
 /** The web client of the Google project, as Google makes the token for the server. Also public. */
 internal const val GOOGLE_WEB_CLIENT =
     "887040722071-1fqn5g5hn7atkdhrd4jksl4hjc6a9llk.apps.googleusercontent.com"
+
+/** Lets the app send events to our PostHog project, and read nothing. Also public. */
+internal const val POSTHOG_TOKEN = "phc_mnnBWUM2ZafL4tf2U8rkotH8qtbAyRH4euwXqCnTknwy"

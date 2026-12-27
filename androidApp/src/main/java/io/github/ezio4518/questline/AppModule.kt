@@ -47,6 +47,7 @@ import io.github.ezio4518.questline.feature.vault.VaultViewModel
 import io.github.ezio4518.questline.logging.CrashReports
 import io.github.ezio4518.questline.logging.LogcatAnalytics
 import io.github.ezio4518.questline.logging.LogcatLogger
+import io.github.ezio4518.questline.logging.PostHogAnalytics
 import io.github.ezio4518.questline.panel.PanelCareOnPhone
 import io.github.ezio4518.questline.panel.PanelLinks
 import io.github.ezio4518.questline.system.CalendarOnPhone
@@ -85,7 +86,7 @@ val appModule = module {
     single { OwnChanges(get(), get(), get(), get()) }
     single<PhoneCalendar> { CalendarOnPhone(androidContext()) }
     single { CalendarFeed(get(), get(), get()) }
-    single { analytics(androidContext()) }
+    single { analytics(androidContext(), get()) }
     single { AnalyticsTracker(get(), get(), get()) }
     single { PermissionAnswers(get(), get()) }
     single<PanelLinks> { LinksFromPanel(androidContext()) }
@@ -122,9 +123,8 @@ val appModule = module {
     viewModel { SettingsViewModel(get(), get(), get(), get(), get()) }
 }
 
-/** The release app has nowhere to send events to yet. */
-private fun analytics(context: Context): Analytics =
-    if (context.isDebuggable) LogcatAnalytics() else Analytics {}
+private fun analytics(context: Context, scope: CoroutineScope): Analytics =
+    if (context.isDebuggable) LogcatAnalytics() else PostHogAnalytics(context, scope)
 
 private fun aboutApp(context: Context) = AboutApp(
     version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty(),
