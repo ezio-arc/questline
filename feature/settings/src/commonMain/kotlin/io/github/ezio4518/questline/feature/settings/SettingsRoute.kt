@@ -31,7 +31,7 @@ fun SettingsRoute(
         )
     }
     LifecycleResumeEffect(viewModel) {
-        viewModel.checkPhone()
+        viewModel.checkDevice()
         onPauseOrDispose {}
     }
     state?.let {
@@ -48,6 +48,7 @@ fun SettingsRoute(
             account = account ?: AccountState(),
             accountActions = accountActions,
             onExport = onExport,
+            onStartAtLoginChange = viewModel::startAtLogin,
             messageBar = messageBar
         )
     }

@@ -54,7 +54,7 @@ internal fun Page(
     Intro(step)
     when (step) {
         IntroStep.WELCOME -> LoginStatus(login)
-        IntroStep.TIERS, IntroStep.PANEL, IntroStep.PUSHES -> Unit
+        IntroStep.TIERS, IntroStep.PANEL, IntroStep.NOTCH, IntroStep.PUSHES -> Unit
         IntroStep.RHYTHM -> Rhythm(state, actions)
         IntroStep.PHONE -> Allowances(state, actions)
         IntroStep.FIRST_TASK ->

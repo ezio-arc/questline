@@ -28,7 +28,7 @@ class OnboardingScreenshotTest {
             OnboardingScreen(
                 state = OnboardingState(
                     step = step,
-                    steps = IntroStep.entries,
+                    steps = if (step == IntroStep.NOTCH) IntroStep.ON_MAC else IntroStep.ON_PHONE,
                     settings = settings,
                     panel = PanelHealth(isAllowed = settings.panel.isOn, isSpared = false),
                     notices = NoticeHealth(isAllowed = true, isExact = false)
@@ -60,6 +60,9 @@ class OnboardingScreenshotTest {
 
     @Test
     fun panelLight() = shoot(IntroStep.PANEL, dark = false)
+
+    @Test
+    fun notch() = shoot(IntroStep.NOTCH)
 
     @Test
     fun pushes() = shoot(IntroStep.PUSHES)

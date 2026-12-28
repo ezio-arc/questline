@@ -32,16 +32,20 @@ private const val STEP = "step"
 /** What the phone allows the app. */
 class PhoneCare(val panel: PanelCare, val notices: NoticeCare)
 
-/** @param onLeave hears whether the user did what a page is for, or skipped it. */
+/**
+ * @param pages all that this device has.
+ * @param onLeave hears whether the user did what a page is for, or skipped it.
+ */
 class OnboardingViewModel(
     private val quests: Quests,
     private val repository: SettingsRepository,
     private val care: PhoneCare,
     private val saved: SavedStateHandle,
     private val onLeave: suspend (IntroStep, isDone: Boolean) -> Unit,
+    private val pages: List<IntroStep> = IntroStep.ON_PHONE,
     worker: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
-    private val step = saved.getStateFlow(STEP, IntroStep.WELCOME)
+    private val step = saved.getStateFlow(STEP, pages.first())
     private var leaving: Job? = null
 
     val state: StateFlow<OnboardingState?> = combine(
@@ -66,7 +70,11 @@ class OnboardingViewModel(
 
     /** Who brings tasks along knows the app, and only the phone is new. */
     fun signedIn() = leave(isDone = true) {
-        if (quests.snapshots.first().hasTasks) IntroStep.PHONE else IntroStep.TIERS
+        if (quests.snapshots.first().hasTasks) {
+            IntroStep.PHONE.takeIf { it in pages }
+        } else {
+            IntroStep.TIERS
+        }
     }
 
     fun next(isDone: Boolean = true) = leave(isDone) {
@@ -77,9 +85,7 @@ class OnboardingViewModel(
     fun skipPictures() = leave(isDone = false) { IntroStep.RHYTHM }
 
     fun back() {
-        if (step.value != IntroStep.WELCOME) {
-            saved[STEP] = IntroStep.entries[step.value.ordinal - 1]
-        }
+        pages.getOrNull(pages.indexOf(step.value) - 1)?.let { saved[STEP] = it }
     }
 
     /** @param title of the first task. */
@@ -104,6 +110,9 @@ class OnboardingViewModel(
         }
     }
 
+    private val Snapshot.steps: List<IntroStep>
+        get() = if (hasTasks) pages - IntroStep.FIRST_TASK else pages
+
     /** The user has seen what there is, so Today offers nothing more and warns of nothing. */
     private suspend fun close() {
         val mayShow = care.panel.health.value.isAllowed
@@ -119,6 +128,3 @@ class OnboardingViewModel(
 
 private val Snapshot.hasTasks: Boolean
     get() = state.tasks.any { it.status == TaskStatus.Open }
-
-private val Snapshot.steps: List<IntroStep>
-    get() = if (hasTasks) IntroStep.entries - IntroStep.FIRST_TASK else IntroStep.entries

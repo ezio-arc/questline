@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,10 +34,12 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import io.github.ezio4518.questline.core.model.EventLink
 import io.github.ezio4518.questline.core.rules.QuickAdd
+import io.github.ezio4518.questline.core.words.PanelTexts
 import io.github.ezio4518.questline.core.words.countdownText
 import io.github.ezio4518.questline.core.words.longText
 import io.github.ezio4518.questline.feature.components.LocalRowCursor
 import io.github.ezio4518.questline.feature.components.ProgressRing
+import io.github.ezio4518.questline.feature.components.QuestlineIcons
 import io.github.ezio4518.questline.feature.components.QuickAddBar
 import io.github.ezio4518.questline.feature.components.QuickAddInput
 import io.github.ezio4518.questline.feature.components.RowCursor
@@ -84,6 +88,7 @@ fun NotchScreen(
     onDraftChange: (QuickAddInput?) -> Unit,
     onAdd: (QuickAdd) -> Unit,
     onAction: (TaskAction) -> Unit,
+    onAppOpen: () -> Unit,
     onEventOpen: (EventLink) -> Unit,
     modifier: Modifier = Modifier,
     messageBar: @Composable () -> Unit = {}
@@ -98,7 +103,15 @@ fun NotchScreen(
                 if (today != null) {
                     Day(today, place, onAction, onEventOpen) {
                         messageBar()
-                        QuickAddBar(onClick = { onDraftChange(QuickAddInput()) })
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            QuickAddBar(
+                                onClick = { onDraftChange(QuickAddInput()) },
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(onClick = onAppOpen) {
+                                Icon(QuestlineIcons.OpenApp, PanelTexts.OPEN_APP)
+                            }
+                        }
                     }
                     val isFree = draft == null && prompt == null
                     LaunchedEffect(isFree) { if (isFree) cursor.listen() else cursor.pause() }

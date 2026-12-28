@@ -50,6 +50,11 @@ fun QuickAdder(
     hint: String = QuestlineTheme.words.quickAddDefault
 ) {
     var isAdding by rememberSaveable { mutableStateOf(false) }
+    val cursor = LocalRowCursor.current
+    fun close() {
+        isAdding = false
+        cursor?.listen()
+    }
     QuickAddBar(
         onClick = { isAdding = true },
         modifier = modifier
@@ -65,10 +70,10 @@ fun QuickAdder(
             today = today,
             hint = hint,
             onAdd = {
-                isAdding = false
+                close()
                 onAdd(it)
             },
-            onDismiss = { isAdding = false }
+            onDismiss = ::close
         )
     }
 }

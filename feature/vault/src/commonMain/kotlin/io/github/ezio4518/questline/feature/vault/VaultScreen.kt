@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
@@ -30,6 +31,7 @@ import io.github.ezio4518.questline.core.rules.QuickAdd
 import io.github.ezio4518.questline.feature.components.Place
 import io.github.ezio4518.questline.feature.components.QuestlineIcons
 import io.github.ezio4518.questline.feature.components.QuickAdder
+import io.github.ezio4518.questline.feature.components.RowKeys
 import io.github.ezio4518.questline.feature.components.ScreenHeader
 import io.github.ezio4518.questline.feature.components.TaskAction
 import io.github.ezio4518.questline.feature.components.TaskRowState
@@ -48,6 +50,7 @@ fun VaultScreen(
     messageBar: @Composable () -> Unit = {}
 ) {
     val words = QuestlineTheme.words
+    val listState = rememberLazyListState()
     var query by rememberSaveable { mutableStateOf("") }
     val found = remember(vault, query) { vault.matching(query) }
     Scaffold(
@@ -55,34 +58,47 @@ fun VaultScreen(
         snackbarHost = messageBar,
         bottomBar = { QuickAdder(vault.today, onAdd, hint = words.quickAddDefaultInVault) }
     ) { insets ->
-        LazyColumn(
-            modifier = Modifier.padding(insets).consumeWindowInsets(insets).imePadding(),
-            contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.l)
+        RowKeys(
+            rows = found,
+            list = listState,
+            onAction = onAction,
+            modifier = Modifier.padding(insets).consumeWindowInsets(insets).imePadding()
         ) {
-            item(key = "header", contentType = "header") {
-                ScreenHeader(words.vault, detail = words.vaultDetail)
-            }
-            // It stays while a search finds nothing, or the user could not take the search back.
-            if (vault.tasks.isNotEmpty() || query.isNotEmpty()) {
-                item(key = "search", contentType = "search") {
-                    SearchField(
-                        query = query,
-                        onQueryChange = { query = it },
-                        modifier = Modifier.padding(vertical = Spacing.l)
-                    )
+            LazyColumn(
+                state = listState,
+                contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.l)
+            ) {
+                item(key = "header", contentType = "header") {
+                    ScreenHeader(words.vault, detail = words.vaultDetail)
                 }
-            }
-            if (found.isEmpty()) {
-                item(key = "empty", contentType = "empty") {
-                    Text(
-                        text = if (query.isBlank()) words.emptyVault else words.nothingFound(query),
-                        modifier = Modifier.animateItem().padding(vertical = Spacing.l),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodyLarge
-                    )
+                // It stays while a search finds nothing, or the user could not take the search back.
+                if (vault.tasks.isNotEmpty() || query.isNotEmpty()) {
+                    item(key = "search", contentType = "search") {
+                        SearchField(
+                            query = query,
+                            onQueryChange = { query = it },
+                            modifier = Modifier.padding(vertical = Spacing.l)
+                        )
+                    }
                 }
+                if (found.isEmpty()) {
+                    item(key = "empty", contentType = "empty") {
+                        Text(
+                            text = if (query.isBlank()) {
+                                words.emptyVault
+                            } else {
+                                words.nothingFound(
+                                    query
+                                )
+                            },
+                            modifier = Modifier.animateItem().padding(vertical = Spacing.l),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyLarge
+                        )
+                    }
+                }
+                taskRows(found, onAction)
             }
-            taskRows(found, onAction)
         }
     }
 }

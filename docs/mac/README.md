@@ -69,12 +69,11 @@ Paid ones, from their own pages and comparisons: NotchNook (file tray, calendar,
 | Off in full screen apps, with a switch | Complaint 1 and 2 |
 | Only on the display with the notch. A shortcut opens it on any display | Complaint 1 and 3 |
 | Without a notch: a floating card at the top middle, by shortcut only | A hover zone there would cover the menus of other apps |
-| Hidden from screen sharing, with a switch | Tasks are private |
 | Reduce Motion: it fades and doesn't grow | Accessibility |
 | The hover alone doesn't take the keyboard. A click in the panel or the shortcut does | A pointer that rests in the notch must not catch what is typed for another app |
 | Esc closes only what is on top: menu, question, quick-add, panel | The back gesture of the phone does the same |
 
-The switches come with the settings in M4, and so does hiding from screen sharing: whether macOS still allows that has to be tried first.
+**Not hidden from screen sharing:** from macOS 15 on, the system ignores the setting that a window has for it (`sharingType`). A switch would promise something that it can't keep. Sharing one window instead of the whole display keeps the notch out.
 
 **Full screen without a permission:** macOS doesn't tell one app about the full screen of another. But the Dock has a window on each display that isn't in full screen, and the public list of windows shows it.
 
@@ -110,6 +109,7 @@ The phone's design system stays: colours, the five text sizes, the 4-point grid,
 | Tap on a row | ↑ and ↓ go through the rows |
 | Swipe right: done | Click the circle, or Space |
 | Swipe left: push | Button on hover, or → |
+| Tap on a task: details | Click, or Enter. In the notch both open the window |
 | Hold and drag | Drag right away, or ⌥↑ and ⌥↓ |
 | Three dots | Also a right click |
 | Tap on Push in a question | Enter. Esc keeps the task |
@@ -148,7 +148,7 @@ The phone's design system stays: colours, the five text sizes, the 4-point grid,
 | Usage, crashes | PostHog, Crashlytics | PostHog over HTTP. No Clarity and no Crashlytics for this target |
 
 - The tables on the server and on the device don't change
-- A menu bar icon opens the whole app (`QuestlineShell`) in a normal window, and Settings gets a group "Notch"
+- A normal window shows the whole app (`QuestlineShell`), and Settings has a group "Notch". The window opens from the menu bar icon, the button in the notch, a click on a task there, or a second start of the app. The Dock icon is only there while the window is
 
 ## 6. Which technology
 
@@ -167,7 +167,7 @@ The phone's design system stays: colours, the five text sizes, the 4-point grid,
 | A new Compose version breaks the native Mac window | Our own window code of about 300 lines (from Compose, Apache 2.0). Compose is only raised together with the Mac tests |
 | Typing takes plain keys only: no emoji window, accents, Hindi input or dictation | `NSTextInputClient` in our window. If that is not enough, a native text field in the quick-add |
 | Sharpness goes wrong between displays. The trial drew at half size once, because it took the scale of the other display | Read the scale again whenever the window or a display changes |
-| VoiceOver can't read it, because Compose doesn't describe its screens to macOS on this target | Open. The normal window of M4 has the same problem, so it is decided there |
+| VoiceOver can't read it, because Compose doesn't describe its screens to macOS on this target | Accepted for now, in the notch and in the window. It needs a bridge of our own to Apple's accessibility interface, or a Compose version that brings one |
 | Without Apple's $99 a year, macOS blocks the downloaded app at first | `curl` in the Terminal avoids it, or "Open Anyway" in the settings. The own Mac isn't affected |
 | macOS may ask for permissions again after each update | Sign with a certificate of our own, always the same one. To be checked in M5 |
 | The hidden space tricks of other apps break with macOS updates | Only public interfaces. So nothing on the lock screen |
@@ -181,7 +181,7 @@ Each one ends with something that can be used.
 | **M1 Base** (done) | `macosArm64` for all modules, `iosMain` becomes `appleMain`, the font, a Mac job on GitHub | The rule tests run on the Mac, and Android is unchanged |
 | **M2 Notch window** (built) | `macApp`, own window, hover, shortcut, Esc, displays, full screen | It opens 50 times out of 50 on purpose, and never while working for an hour |
 | **M3 The day in it** (built) | `DayList`, `NotchScreen`, ears, keyboard, hover, prompts, cheers, real database | A day can be run from the notch alone |
-| **M4 The whole app** | Menu bar icon, normal window, settings, start at login | Everything of the phone app can be reached |
+| **M4 The whole app** (built) | Menu bar icon, normal window, settings, start at login | Everything of the phone app can be reached |
 | **M5 Same list everywhere** | Login, sync, signing, updates | A task from the phone is in the notch, and the other way round |
 | **M6 Around it** | Calendar, notices, usage | The next meeting is in the ear, and a reminder rings |
 

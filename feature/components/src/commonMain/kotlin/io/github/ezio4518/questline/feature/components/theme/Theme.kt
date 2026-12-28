@@ -6,6 +6,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
+import io.github.ezio4518.questline.core.model.AppSettings
+import io.github.ezio4518.questline.core.model.ThemeMode
 import io.github.ezio4518.questline.core.words.GenZWords
 import io.github.ezio4518.questline.core.words.Words
 
@@ -35,6 +37,12 @@ fun QuestlineTheme(
             content = content
         )
     }
+}
+
+fun AppSettings.isDark(isSystemDark: Boolean): Boolean = when (theme) {
+    ThemeMode.SYSTEM -> isSystemDark
+    ThemeMode.DARK -> true
+    ThemeMode.LIGHT -> false
 }
 
 /** What [MaterialTheme] doesn't have. */

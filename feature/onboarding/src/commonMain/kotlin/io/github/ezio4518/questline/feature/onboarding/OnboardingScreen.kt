@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -48,7 +49,7 @@ import io.github.ezio4518.questline.feature.components.QuestlineIcons
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.Spacing
 
-private val PICTURES = setOf(IntroStep.TIERS, IntroStep.PANEL, IntroStep.PUSHES)
+private val PICTURES = setOf(IntroStep.TIERS, IntroStep.PANEL, IntroStep.NOTCH, IntroStep.PUSHES)
 
 @Composable
 fun OnboardingScreen(
@@ -60,7 +61,7 @@ fun OnboardingScreen(
     var firstTask by rememberSaveable { mutableStateOf("") }
     Scaffold(
         modifier = modifier.imePadding(),
-        topBar = { TopRow(state.step, actions) },
+        topBar = { TopRow(state, actions) },
         bottomBar = {
             Column(
                 modifier = Modifier
@@ -91,21 +92,21 @@ fun OnboardingScreen(
 }
 
 @Composable
-private fun TopRow(step: IntroStep, actions: OnboardingActions) = Row(
+private fun TopRow(state: OnboardingState, actions: OnboardingActions) = Row(
     modifier = Modifier
         .windowInsetsPadding(insets(WindowInsetsSides.Top))
         .fillMaxWidth()
         .heightIn(min = 48.dp)
         .padding(horizontal = Spacing.s),
-    horizontalArrangement = Arrangement.SpaceBetween,
     verticalAlignment = Alignment.CenterVertically
 ) {
-    if (step != IntroStep.WELCOME) {
+    if (!state.isFirst) {
         IconButton(onClick = actions.onBack) {
             Icon(QuestlineIcons.Back, QuestlineTheme.words.back)
         }
     }
-    if (step in PICTURES) {
+    Spacer(Modifier.weight(1f))
+    if (state.step in PICTURES) {
         TextButton(onClick = actions.onPicturesSkip) { Text(QuestlineTheme.words.onboarding.skip) }
     }
 }
@@ -177,7 +178,7 @@ private fun insets(side: WindowInsetsSides) =
 private fun OnboardingPreview() {
     QuestlineTheme {
         OnboardingScreen(
-            state = OnboardingState(IntroStep.TIERS, IntroStep.entries, AppSettings()),
+            state = OnboardingState(IntroStep.TIERS, IntroStep.ON_PHONE, AppSettings()),
             login = IntroLogin(),
             actions = OnboardingActions()
         )

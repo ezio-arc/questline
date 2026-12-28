@@ -51,6 +51,7 @@ class NotchScreenshotTest {
                         onDraftChange = {},
                         onAdd = {},
                         onAction = {},
+                        onAppOpen = {},
                         onEventOpen = {}
                     )
                 }

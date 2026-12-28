@@ -39,6 +39,12 @@ class TabFrameScreenshotTest {
     }
 
     @Test
+    fun largeWindow() {
+        paparazzi.unsafeUpdateConfig(PHONE.copy(screenWidth = 2260, screenHeight = 1890))
+        shoot()
+    }
+
+    @Test
     fun theNamesStayWholeWithTheLargestFont() {
         paparazzi.unsafeUpdateConfig(PHONE.copy(fontScale = 2f))
         shoot()

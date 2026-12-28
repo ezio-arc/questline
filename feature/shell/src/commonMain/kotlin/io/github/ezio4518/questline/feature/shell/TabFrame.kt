@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarDefaults
@@ -19,18 +20,24 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 
 private val LOW = 480.dp
+private val WIDE = 600.dp
+
+/** Longer lines are hard to read. */
+private val WIDEST_SCREEN = 720.dp
 private const val LARGEST_LABEL = 1.3f
 
 /**
- * The tabs below [content], or beside it on a phone held sideways, where the height is short.
+ * The tabs below [content], or beside it where the height is short or the width is large.
  *
  * @param showsTabs false for a screen that takes up the whole window.
  *
@@ -47,19 +54,28 @@ internal fun TabFrame(
 ) {
     BoxWithConstraints(modifier) {
         val isLow = maxHeight < LOW
+        val hasRail = isLow || maxWidth >= WIDE
         // The tabs already keep clear of these sides, so the screens must not do it again.
         val handled = if (!showsTabs) {
             WindowInsets()
-        } else if (isLow) {
+        } else if (hasRail) {
             NavigationRailDefaults.windowInsets.only(WindowInsetsSides.Start)
         } else {
             NavigationBarDefaults.windowInsets.only(WindowInsetsSides.Bottom)
         }
         Row(Modifier.fillMaxSize()) {
-            if (isLow && showsTabs) Rail(tab, onTabChange)
+            if (hasRail && showsTabs) Rail(tab, onTabChange)
             Column(Modifier.weight(1f)) {
-                Box(Modifier.weight(1f).consumeWindowInsets(handled)) { content() }
-                if (!isLow && showsTabs) Bar(tab, onTabChange)
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .consumeWindowInsets(handled)
+                        .align(Alignment.CenterHorizontally)
+                        .widthIn(max = if (isLow) Dp.Unspecified else WIDEST_SCREEN)
+                ) {
+                    content()
+                }
+                if (!hasRail && showsTabs) Bar(tab, onTabChange)
             }
         }
     }

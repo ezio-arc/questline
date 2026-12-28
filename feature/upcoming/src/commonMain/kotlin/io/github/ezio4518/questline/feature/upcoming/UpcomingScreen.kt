@@ -26,6 +26,7 @@ import io.github.ezio4518.questline.feature.components.CalendarNotice
 import io.github.ezio4518.questline.feature.components.MeetingActions
 import io.github.ezio4518.questline.feature.components.MeetingRow
 import io.github.ezio4518.questline.feature.components.Place
+import io.github.ezio4518.questline.feature.components.RowKeys
 import io.github.ezio4518.questline.feature.components.ScreenHeader
 import io.github.ezio4518.questline.feature.components.Section
 import io.github.ezio4518.questline.feature.components.TaskAction
@@ -55,37 +56,39 @@ fun UpcomingScreen(
         isOther
     }
     Scaffold(modifier = modifier, snackbarHost = messageBar) { insets ->
-        LazyColumn(
-            modifier = Modifier.padding(insets),
-            state = listState,
-            contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.l)
-        ) {
-            item(key = "header", contentType = "header") {
-                ScreenHeader(words.upcoming, detail = words.upcomingDetail)
-            }
-            upcoming.calendarProblem?.let {
-                item(key = "calendar", contentType = "calendar") {
-                    CalendarNotice(it, { onCalendarFix(it) }, Modifier.padding(top = Spacing.l))
+        val rows = upcoming.days.flatMap { it.tasks }
+        RowKeys(rows, listState, onAction, Modifier.padding(insets)) {
+            LazyColumn(
+                state = listState,
+                contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.l)
+            ) {
+                item(key = "header", contentType = "header") {
+                    ScreenHeader(words.upcoming, detail = words.upcomingDetail)
                 }
-            }
-            for (day in upcoming.days) {
-                val meetings = upcoming.meetings[day.key].orEmpty()
-                section(
-                    key = day.key,
-                    drag = drag,
-                    onAction = onAction,
-                    heading = { (date), modifier ->
-                        Column(modifier) {
-                            DayHeading(date, upcoming.today)
-                            for (meeting in meetings) MeetingRow(meeting, meetingActions)
-                            if (meetings.isNotEmpty()) Spacer(Modifier.height(Spacing.s))
-                        }
-                    },
-                    empty = {
-                        // Without the calendar nobody knows whether the day is free.
-                        if (meetings.isEmpty() && upcoming.calendarProblem == null) FreeDay(it)
+                upcoming.calendarProblem?.let {
+                    item(key = "calendar", contentType = "calendar") {
+                        CalendarNotice(it, { onCalendarFix(it) }, Modifier.padding(top = Spacing.l))
                     }
-                )
+                }
+                for (day in upcoming.days) {
+                    val meetings = upcoming.meetings[day.key].orEmpty()
+                    section(
+                        key = day.key,
+                        drag = drag,
+                        onAction = onAction,
+                        heading = { (date), modifier ->
+                            Column(modifier) {
+                                DayHeading(date, upcoming.today)
+                                for (meeting in meetings) MeetingRow(meeting, meetingActions)
+                                if (meetings.isNotEmpty()) Spacer(Modifier.height(Spacing.s))
+                            }
+                        },
+                        empty = {
+                            // Without the calendar nobody knows whether the day is free.
+                            if (meetings.isEmpty() && upcoming.calendarProblem == null) FreeDay(it)
+                        }
+                    )
+                }
             }
         }
     }

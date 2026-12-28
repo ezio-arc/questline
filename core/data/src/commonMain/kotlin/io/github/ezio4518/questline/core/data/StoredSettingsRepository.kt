@@ -90,6 +90,7 @@ private fun Preferences.toModel(): AppSettings {
         wording = WordingMode.entries.find { it.name == this[Keys.wording] } ?: default.wording,
         shareUsage = this[Keys.shareUsage] ?: default.shareUsage,
         panel = toPanelSettings(),
+        notch = toNotchSettings(),
         calendar = toCalendarSettings(),
         mutedNotices = toMutedNotices(),
         intro = Intro.entries.find { it.name == this[Keys.intro] } ?: default.intro
@@ -113,5 +114,6 @@ private fun MutablePreferences.save(settings: AppSettings) {
     this[Keys.intro] = settings.intro.name
     saveMuted(settings.mutedNotices)
     savePanel(settings.panel)
+    saveNotch(settings.notch)
     saveCalendar(settings.calendar)
 }

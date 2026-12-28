@@ -9,9 +9,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -34,6 +36,7 @@ import io.github.ezio4518.questline.feature.components.CheerHost
 import io.github.ezio4518.questline.feature.components.MeetingActions
 import io.github.ezio4518.questline.feature.components.Notice
 import io.github.ezio4518.questline.feature.components.QuestlineIcons
+import io.github.ezio4518.questline.feature.components.RowCursorHost
 import io.github.ezio4518.questline.feature.components.TaskAction
 import io.github.ezio4518.questline.feature.components.theme.Spacing
 import io.github.ezio4518.questline.feature.details.DetailsRoute
@@ -73,6 +76,16 @@ private sealed interface Screen {
     data class Details(val id: String) : Screen
 }
 
+/** Where the user is, for what is outside of the shell. */
+@Stable
+class ShellState(tab: Tab = Tab.TODAY) {
+    var tab by mutableStateOf(tab)
+
+    companion object {
+        val Saver: Saver<ShellState, Tab> = Saver({ it.tab }, ::ShellState)
+    }
+}
+
 /**
  * The whole app below the theme: the screens, the questions above them and the message bar.
  *
@@ -81,6 +94,7 @@ private sealed interface Screen {
  * @param offer stands on Today until [onOfferAnswer] gets the answer.
  * @param noticeProblem is shown on Today, and a tap on it calls [onNoticeFix].
  * @param updateStep is shown on Today, and a tap on it calls [onUpdate].
+ * @param hasKeyboard the device is used with a keyboard and a pointer, and not with fingers.
  */
 @Composable
 fun QuestlineShell(
@@ -96,11 +110,13 @@ fun QuestlineShell(
     onNoticeFix: (NoticeProblem) -> Unit = {},
     updateStep: UpdateStep? = null,
     onUpdate: () -> Unit = {},
+    hasKeyboard: Boolean = false,
+    state: ShellState = rememberSaveable(saver = ShellState.Saver) { ShellState() },
     prompts: PromptsViewModel = koinViewModel(),
     rituals: OpenRitual = koinViewModel(),
     missed: MissedDays = koinInject()
 ) {
-    var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
+    val tab = state.tab
     val openTask by prompts.openTask.collectAsStateWithLifecycle()
     val openRitual by rituals.ritual.collectAsStateWithLifecycle()
     val missedTasks by missed.tasksByDay.collectAsStateWithLifecycle()
@@ -108,26 +124,28 @@ fun QuestlineShell(
     val message by prompts.message.collectAsStateWithLifecycle()
     val banners = listOfNotNull(
         noticeProblem?.let { Banner(NoticeTexts.problem(it)) { onNoticeFix(it) } },
-        panelProblem?.let(PanelTexts::problem)?.let { Banner(it) { tab = Tab.SETTINGS } },
+        panelProblem?.let(PanelTexts::problem)?.let { Banner(it) { state.tab = Tab.SETTINGS } },
         updateStep?.let { Banner(UpdateTexts.step(it), onUpdate) }
     )
     val meetings = remember(calendar, prompts) { meetingActions(calendar, prompts) }
     val screen = @Composable { screen: Screen ->
-        ScreenContent(
-            screen = screen,
-            banner = bannersAbove(banners, offer, onOfferAnswer),
-            calendar = calendar,
-            google = google,
-            meetings = meetings,
-            onAction = prompts::act,
-            onNoticeFix = onNoticeFix,
-            onExport = onExport,
-            onTaskClose = prompts::closeTask,
-            onRitualOpen = rituals::show,
-            onRitualClose = rituals::close,
-            onCatchUpClose = missed::close
-        ) {
-            MessageBar(message, prompts::undo, prompts::forget)
+        RowCursorHost(hasKeyboard, isAsked = prompt != null) {
+            ScreenContent(
+                screen = screen,
+                banner = bannersAbove(banners, offer, onOfferAnswer),
+                calendar = calendar,
+                google = google,
+                meetings = meetings,
+                onAction = prompts::act,
+                onNoticeFix = onNoticeFix,
+                onExport = onExport,
+                onTaskClose = prompts::closeTask,
+                onRitualOpen = rituals::show,
+                onRitualClose = rituals::close,
+                onCatchUpClose = missed::close
+            ) {
+                MessageBar(message, prompts::undo, prompts::forget)
+            }
         }
     }
 
@@ -141,7 +159,7 @@ fun QuestlineShell(
     val above = ritual + catchUp + details
     val showsTabs = !showsIntro && above.isEmpty()
     CheerHost(prompts.cheers, modifier) {
-        TabFrame(tab, onTabChange = { tab = it }, showsTabs = showsTabs) {
+        TabFrame(tab, onTabChange = { state.tab = it }, showsTabs = showsTabs) {
             NavDisplay(
                 // Today is below every other tab, so that Back leads there first and then out.
                 entries = intro.ifEmpty { setOf(Tab.TODAY, tab).flatMap(tabs::getValue) + above },
@@ -153,7 +171,7 @@ fun QuestlineShell(
                         openTask != null -> prompts.closeTask()
                         missedTasks != null -> missed.close()
                         openRitual != null -> rituals.close()
-                        else -> tab = Tab.TODAY
+                        else -> state.tab = Tab.TODAY
                     }
                 }
             )

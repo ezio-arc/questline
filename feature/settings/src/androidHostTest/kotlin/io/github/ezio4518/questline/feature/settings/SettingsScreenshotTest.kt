@@ -33,13 +33,14 @@ class SettingsScreenshotTest {
         health: PanelHealth = PanelHealth(isAllowed = false),
         notices: NoticeHealth = NoticeHealth(),
         calendar: CalendarState = CalendarState(CalendarSnapshot.Off),
-        account: AccountState = AccountState()
+        account: AccountState = AccountState(),
+        groups: Set<SettingsGroup> = AboutApp("", false).groups
     ) = paparazzi.snapshot {
         QuestlineTheme(
             dark = settings.theme != ThemeMode.LIGHT,
             words = settings.wording.words
         ) {
-            val about = AboutApp("1.0", hasWallpaperColors = true)
+            val about = AboutApp("1.0", hasWallpaperColors = true, groups = groups)
             val state = SettingsState(settings, about, notSaved, health, notices, calendar)
             SettingsScreen(
                 state = state,
@@ -101,6 +102,12 @@ class SettingsScreenshotTest {
         val backup =
             BackupState(User("me", "me@example.com"), problem = SyncProblem.OFFLINE)
         shoot(account = AccountState(backup, problem = AccountProblem.NOT_REMOVED))
+    }
+
+    @Test
+    fun onAMac() {
+        paparazzi.unsafeUpdateConfig(TALL.copy(screenHeight = 3300))
+        shoot(groups = setOf(SettingsGroup.NOTCH))
     }
 
     @Test

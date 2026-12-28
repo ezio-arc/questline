@@ -8,15 +8,21 @@ enum class Intro {
     DONE
 }
 
-/** One page each, in this order. */
+/** One page each, in this order. No device shows all of them. */
 enum class IntroStep {
     WELCOME,
     TIERS,
     PANEL,
+    NOTCH,
     PUSHES,
     RHYTHM,
 
     /** What the phone has to allow. */
     PHONE,
-    FIRST_TASK
+    FIRST_TASK;
+
+    companion object {
+        val ON_PHONE: List<IntroStep> = entries - NOTCH
+        val ON_MAC: List<IntroStep> = listOf(TIERS, NOTCH, PUSHES, RHYTHM, FIRST_TASK)
+    }
 }

@@ -38,6 +38,7 @@ class OnboardingTexts internal constructor(private val words: Words) {
         IntroStep.WELCOME -> "Questline"
         IntroStep.TIERS -> "What matters, on top"
         IntroStep.PANEL -> "One swipe away"
+        IntroStep.NOTCH -> "One look away"
         IntroStep.PUSHES -> "Nothing gets lost"
         IntroStep.RHYTHM -> "Your day"
         IntroStep.PHONE -> "What your phone should allow"
@@ -57,6 +58,10 @@ class OnboardingTexts internal constructor(private val words: Words) {
         IntroStep.PANEL ->
             "A thin handle sits at the edge of the screen, above any app. Swipe it in, tick " +
                 "something off, and go on."
+
+        IntroStep.NOTCH ->
+            "Your day lives in the notch. Move the pointer there, tick something off, and go on. " +
+                "⌃⌥Q opens it on every display."
 
         IntroStep.PUSHES ->
             "Not today? Push it to tomorrow. The task counts every push, and after the third one " +

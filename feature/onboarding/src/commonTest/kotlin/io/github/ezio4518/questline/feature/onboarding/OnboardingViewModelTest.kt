@@ -57,13 +57,14 @@ class OnboardingViewModelTest {
         test(open())
     }
 
-    private fun TestScope.open(): OnboardingViewModel {
+    private fun TestScope.open(pages: List<IntroStep> = IntroStep.ON_PHONE): OnboardingViewModel {
         val viewModel = OnboardingViewModel(
             quests = quests,
             repository = settings,
             care = PhoneCare(panel, FakeNoticeCare()),
             saved = saved,
             onLeave = { step, isDone -> left += step to isDone },
+            pages = pages,
             worker = main
         )
         backgroundScope.launch { viewModel.state.collect() }
@@ -143,7 +144,7 @@ class OnboardingViewModelTest {
     fun whoSignsInWithoutTasksSeesAllPages() = runPages { pages ->
         after { pages.signedIn() }
         assertEquals(IntroStep.TIERS, pages.now.step)
-        assertEquals(IntroStep.entries, pages.now.steps)
+        assertEquals(IntroStep.ON_PHONE, pages.now.steps)
     }
 
     @Test
@@ -152,6 +153,18 @@ class OnboardingViewModelTest {
         after { pages.back() }
         after { pages.back() }
         assertEquals(IntroStep.WELCOME, pages.now.step)
+    }
+
+    @Test
+    fun aDeviceWithOtherPagesStartsAndGoesBackInThose() = runPages {
+        saved.remove<IntroStep>("step")
+        val pages = open(listOf(IntroStep.TIERS, IntroStep.NOTCH, IntroStep.FIRST_TASK))
+        assertEquals(true, pages.now.isFirst)
+        after { pages.next() }
+        assertEquals(IntroStep.NOTCH, pages.now.step)
+        after { pages.back() }
+        after { pages.back() }
+        assertEquals(IntroStep.TIERS, pages.now.step)
     }
 
     @Test

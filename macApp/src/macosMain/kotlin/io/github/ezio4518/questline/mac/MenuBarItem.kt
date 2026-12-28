@@ -32,8 +32,12 @@ private const val TAIL_ENDS = 14.5
 private const val RING_STARTS = -12.0
 private const val RING_ENDS = 282.0
 
-/** The only way to reach the app without the notch, and to quit it. */
-class MenuBarItem(private val onOpen: () -> Unit) : NSObject() {
+/** The way to the app without the notch. */
+class MenuBarItem(
+    private val onNotchOpen: () -> Unit,
+    private val onAppOpen: () -> Unit,
+    private val onSettingsOpen: () -> Unit
+) : NSObject() {
     private val item = NSStatusBar.systemStatusBar.statusItemWithLength(NSSquareStatusItemLength)
 
     init {
@@ -41,9 +45,11 @@ class MenuBarItem(private val onOpen: () -> Unit) : NSObject() {
         item.button?.toolTip = "Questline"
         item.menu = NSMenu().apply {
             // It only shows the shortcut. The keys work through registerHotKey.
-            addItem(entry(MacTexts.OPEN, "open", "q"))
+            addItem(entry(MacTexts.OPEN_NOTCH, "openNotch", "q"))
             itemAtIndex(0)?.keyEquivalentModifierMask =
                 NSEventModifierFlagControl or NSEventModifierFlagOption
+            addItem(entry(MacTexts.OPEN, "openApp", ""))
+            addItem(entry(MacTexts.SETTINGS, "openSettings", ""))
             addItem(NSMenuItem.separatorItem())
             addItem(entry(MacTexts.QUIT, "quit", ""))
         }
@@ -53,7 +59,13 @@ class MenuBarItem(private val onOpen: () -> Unit) : NSObject() {
         NSMenuItem(title, NSSelectorFromString(action), key).also { it.target = this }
 
     @ObjCAction
-    fun open() = onOpen()
+    fun openNotch() = onNotchOpen()
+
+    @ObjCAction
+    fun openApp() = onAppOpen()
+
+    @ObjCAction
+    fun openSettings() = onSettingsOpen()
 
     @ObjCAction
     fun quit() = NSApplication.sharedApplication.terminate(null)

@@ -46,6 +46,7 @@ import io.github.ezio4518.questline.feature.components.ProgressRing
 import io.github.ezio4518.questline.feature.components.QuestlineIcons
 import io.github.ezio4518.questline.feature.components.QuickAdder
 import io.github.ezio4518.questline.feature.components.RowGroup
+import io.github.ezio4518.questline.feature.components.RowKeys
 import io.github.ezio4518.questline.feature.components.SectionDrag
 import io.github.ezio4518.questline.feature.components.TaskAction
 import io.github.ezio4518.questline.feature.components.UpNextChip
@@ -82,27 +83,29 @@ fun TodayScreen(
         snackbarHost = messageBar,
         bottomBar = { QuickAdder(today.date, onAdd) }
     ) { insets ->
-        LazyColumn(
-            modifier = Modifier.padding(insets),
-            state = listState,
-            contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.l)
-        ) {
-            if (banner != null) item(key = "banner", contentType = "banner") { banner() }
-            item(key = "header", contentType = "header") {
-                TodayHeader(today, onEventOpen, onCalendarFix)
-            }
-            today.ritual?.let { ritual ->
-                item(key = "ritual", contentType = "ritual") {
-                    RitualCard(
-                        ritual = ritual,
-                        today = today,
-                        onClick = { onRitualOpen(ritual) },
-                        modifier = Modifier.animateItem().padding(top = Spacing.l)
-                    )
+        val rows = today.tiers.flatMap { it.tasks } + if (showDone) today.done else emptyList()
+        RowKeys(rows, listState, onAction, Modifier.padding(insets)) {
+            LazyColumn(
+                state = listState,
+                contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.l)
+            ) {
+                if (banner != null) item(key = "banner", contentType = "banner") { banner() }
+                item(key = "header", contentType = "header") {
+                    TodayHeader(today, onEventOpen, onCalendarFix)
                 }
+                today.ritual?.let { ritual ->
+                    item(key = "ritual", contentType = "ritual") {
+                        RitualCard(
+                            ritual = ritual,
+                            today = today,
+                            onClick = { onRitualOpen(ritual) },
+                            modifier = Modifier.animateItem().padding(top = Spacing.l)
+                        )
+                    }
+                }
+                tasks(today, drag, onAction)
+                doneToday(today.done, showDone, { showDone = !showDone }, onAction)
             }
-            tasks(today, drag, onAction)
-            doneToday(today.done, showDone, { showDone = !showDone }, onAction)
         }
     }
 }

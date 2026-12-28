@@ -36,7 +36,7 @@ fun OnboardingRoute(
     }
     NavigationBackHandler(
         state = rememberNavigationEventState(NavigationEventInfo.None),
-        isBackEnabled = state?.step.let { it != null && it != IntroStep.WELCOME },
+        isBackEnabled = state?.isFirst == false,
         onBackCompleted = viewModel::back
     )
     val actions = remember(viewModel, onSignIn, onNoticeFix, onCalendarConnect) {

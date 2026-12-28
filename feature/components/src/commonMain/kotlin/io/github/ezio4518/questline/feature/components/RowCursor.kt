@@ -6,20 +6,28 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isAltPressed
 import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.Dp
@@ -27,25 +35,52 @@ import androidx.compose.ui.unit.dp
 import io.github.ezio4518.questline.core.model.TaskId
 import kotlinx.coroutines.launch
 
+private val BACK_TO_ROWS = setOf(Key.Escape, Key.DirectionUp, Key.DirectionDown)
+
 /** The row that the keyboard is at, on a device with a keyboard and a pointer. */
 @Stable
 class RowCursor {
     internal var spot by mutableStateOf<RowSpot?>(null)
-    internal val focus = FocusRequester()
     internal var isListening = false
         private set
 
+    /** Goes up with each call of [listen]. */
+    internal var calls by mutableIntStateOf(0)
+        private set
+
+    /** Null while there are no rows. */
+    internal var hasFocus by mutableStateOf<Boolean?>(null)
+
     val task: TaskId? get() = spot?.task
 
-    /** Keys go to the rows, which have to be on the screen. */
+    /** Keys go to the rows. */
     fun listen() {
         isListening = true
-        focus.requestFocus()
+        calls++
     }
 
     /** Something above the rows asks a question, and the keys are for that. */
     fun pause() {
         isListening = false
+    }
+
+    internal companion object {
+        /** For the way back from another screen. */
+        val Saver = listSaver<RowCursor, Any>(
+            save = { cursor ->
+                cursor.spot?.let { listOf(it.task.value, it.index, it.place.name) }.orEmpty()
+            },
+            restore = { (task, index, place) ->
+                RowCursor().apply {
+                    spot =
+                        RowSpot(
+                            TaskId(task as String),
+                            index as Int,
+                            Place.valueOf(place as String)
+                        )
+                }
+            }
+        )
     }
 }
 
@@ -54,6 +89,38 @@ class RowCursor {
  * right click opens the menu.
  */
 val LocalRowCursor = staticCompositionLocalOf<RowCursor?> { null }
+
+/**
+ * Gives [content] a [LocalRowCursor] of its own where there is a keyboard. When something else than
+ * the rows has the keys, Esc and the arrows bring them back.
+ *
+ * @param isAsked something above [content] waits for an answer.
+ */
+@Composable
+fun RowCursorHost(
+    hasKeyboard: Boolean,
+    isAsked: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit
+) {
+    val own = rememberSaveable(saver = RowCursor.Saver) { RowCursor() }
+    val cursor = own.takeIf { hasKeyboard }
+    LaunchedEffect(cursor, isAsked) { if (isAsked) cursor?.pause() else cursor?.listen() }
+    CompositionLocalProvider(LocalRowCursor provides cursor) {
+        Box(
+            modifier = modifier.onKeyEvent {
+                val isUsed = it.key in BACK_TO_ROWS &&
+                    it.type == KeyEventType.KeyDown &&
+                    cursor?.hasFocus == false
+                if (isUsed) cursor.listen()
+                isUsed
+            },
+            propagateMinConstraints = true
+        ) {
+            content()
+        }
+    }
+}
 
 /** The size that a finger needs, or the smaller one for a pointer. */
 internal val touchTarget: Dp
@@ -75,6 +142,7 @@ fun RowKeys(
 ) {
     val cursor = LocalRowCursor.current
     val scope = rememberCoroutineScope()
+    val focus = remember { FocusRequester() }
     val keys = if (cursor == null) {
         Modifier
     } else {
@@ -85,12 +153,17 @@ fun RowKeys(
                 if (step != null && event.type == KeyEventType.KeyDown) {
                     cursor.spot = rows.spotOf(step.task)
                     step.action?.let(onAction)
-                    scope.launch { list.reveal(step.task.value, event.key != Key.DirectionUp) }
+                    scope.launch { list.reveal(rows, step.task, event.key != Key.DirectionUp) }
                 }
                 step != null
             }
-            .focusRequester(cursor.focus)
+            .onFocusChanged { cursor.hasFocus = it.hasFocus }
+            .focusRequester(focus)
             .focusable()
+    }
+    if (cursor != null) {
+        LaunchedEffect(cursor.calls) { if (cursor.isListening) focus.requestFocus() }
+        DisposableEffect(cursor) { onDispose { cursor.hasFocus = null } }
     }
     LaunchedEffect(rows) { cursor?.spot = cursor.spot?.after(rows) }
     Box(modifier.then(keys), propagateMinConstraints = true) { content() }
@@ -129,6 +202,7 @@ internal fun rowStep(key: Key, isAlt: Boolean, at: TaskId?, rows: List<TaskRowSt
 
         Key.Spacebar -> row?.let { RowStep(it.id, TaskAction.ChangeDone(it.id, !it.isDone)) }
         Key.DirectionRight -> row?.let { RowStep(it.id, it.swipeLeft) }
+        Key.Enter -> row?.let { RowStep(it.id, TaskAction.Open(it.id)) }
         else -> null
     }
 }
@@ -148,8 +222,8 @@ private fun TaskRowState.moved(direction: Direction, rows: List<TaskRowState>): 
 }
 
 /** Rows out of sight are not in the list yet, so it is looked for on the way. */
-private suspend fun LazyListState.reveal(key: Any, isBelow: Boolean) {
-    fun row() = layoutInfo.visibleItemsInfo.find { it.key == key }
+private suspend fun LazyListState.reveal(rows: List<TaskRowState>, task: TaskId, isBelow: Boolean) {
+    fun row() = layoutInfo.visibleItemsInfo.find { it.key == task.value }
     val page = layoutInfo.viewportSize.height / 2f
     while (row() == null) {
         if (scrollBy(if (isBelow) page else -page) == 0f) return
@@ -159,8 +233,8 @@ private suspend fun LazyListState.reveal(key: Any, isBelow: Boolean) {
     val hiddenBelow = row.offset + row.size - end
     val hiddenAbove = layoutInfo.viewportStartOffset - row.offset
     when {
-        // The heading above the first row comes along.
-        row.index == 1 -> animateScrollToItem(0)
+        // What is above the rows comes along.
+        task == rows.first().id -> animateScrollToItem(0)
         hiddenBelow > 0 -> animateScrollBy(hiddenBelow.toFloat())
         hiddenAbove > 0 -> animateScrollBy(-hiddenAbove.toFloat())
     }

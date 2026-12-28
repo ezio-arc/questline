@@ -46,6 +46,13 @@ class NotchController(
     /** Whether something is seen beside the closed notch. */
     var hasEars = false
 
+    /** Whether the notch is there while an app has its display for itself. */
+    var opensInFullScreen = false
+        set(value) {
+            field = value
+            rest()
+        }
+
     private val start = TimeSource.Monotonic.markNow()
     private var intent: NotchIntent = NotchIntent.Closed()
     private var nextLook: Job? = null
@@ -82,6 +89,12 @@ class NotchController(
         }
     }
 
+    /** Opens the panel to type a new task. */
+    fun add() {
+        if (intent !is NotchIntent.Open) toggle()
+        if (!isAsking() && state.draft == null) state.draft = QuickAddInput()
+    }
+
     private fun open(display: Display?, wasInside: Boolean) {
         if (display == null) return
         intent = NotchIntent.Open(wasInside)
@@ -91,7 +104,7 @@ class NotchController(
     }
 
     /** The pointer may still be in the notch. It has to leave before that opens it again. */
-    private fun close() {
+    fun close() {
         intent = NotchIntent.Closed(isBlocked = true)
         hide()
     }
@@ -106,8 +119,10 @@ class NotchController(
     private fun rest() {
         if (intent is NotchIntent.Open) return
         val home = displays.home
-        if (home == null || displays.isHomeFullScreen) window.hide() else window.show(home)
+        if (home == null || isAway) window.hide() else window.show(home)
     }
+
+    private val isAway get() = displays.isHomeFullScreen && !opensInFullScreen
 
     private fun look() {
         val before = intent
@@ -131,7 +146,7 @@ class NotchController(
 
     private fun whereIsThePointer(): Pointer {
         val (x, y) = pointer()
-        val notch = displays.home?.notch.takeUnless { displays.isHomeFullScreen }
+        val notch = displays.home?.notch.takeUnless { isAway }
         val ears = if (hasEars) NOTCH_EAR.value.toDouble() else 0.0
         return Pointer(
             inNotch = notch?.widerBy(ears)?.contains(x, y) == true,
@@ -151,7 +166,12 @@ class NotchController(
     private fun onKey(event: NSEvent): Boolean {
         val typed = event.typedText()
         if (event.keyCode == ESCAPE_KEY) {
-            goBack()
+            // Closes only what is on top.
+            when {
+                isAsking() -> stopAsking()
+                state.draft != null -> state.draft = null
+                else -> close()
+            }
         } else if (typed.isNotBlank() && !isAsking()) {
             // The next letters can come before the text field is there.
             state.draft = QuickAddInput(state.draft?.text.orEmpty() + typed)
@@ -159,13 +179,6 @@ class NotchController(
             return false
         }
         return true
-    }
-
-    /** Closes only what is on top. */
-    private fun goBack() = when {
-        isAsking() -> stopAsking()
-        state.draft != null -> state.draft = null
-        else -> close()
     }
 }
 

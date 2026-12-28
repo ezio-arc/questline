@@ -15,6 +15,8 @@ data class OnboardingState(
     val panel: PanelHealth = PanelHealth(),
     val notices: NoticeHealth = NoticeHealth()
 ) {
+    val isFirst: Boolean get() = step == steps.first()
+
     val isLast: Boolean get() = step == steps.last()
 
     val hasPanel: Boolean get() = settings.panel.isOn && panel.isAllowed

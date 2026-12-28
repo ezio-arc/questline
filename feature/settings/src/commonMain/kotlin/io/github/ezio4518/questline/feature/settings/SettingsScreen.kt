@@ -49,10 +49,12 @@ fun SettingsScreen(
     account: AccountState = AccountState(),
     accountActions: AccountActions = AccountActions(),
     onExport: (ExportFormat) -> Unit = {},
+    onStartAtLoginChange: (Boolean) -> Unit = {},
     messageBar: @Composable () -> Unit = {}
 ) {
     val words = QuestlineTheme.words
     val texts = remember(words) { words.settings }
+    val groups = state.about.groups
     Scaffold(modifier = modifier, snackbarHost = messageBar) { insets ->
         Column(
             modifier = Modifier
@@ -63,27 +65,46 @@ fun SettingsScreen(
         ) {
             ScreenHeader(texts.title)
             if (state.notSaved) Notice(words.notSaved, QuestlineIcons.Warning)
-            AccountRows(account, accountActions)
+            if (SettingsGroup.BACKUP in groups) AccountRows(account, accountActions)
             DayRows(state.settings.rules, onChange = { onChange.rules(it) })
             Behaviour(state.settings.rules, texts, onChange)
-            CalendarRows(
-                isOn = state.settings.calendar.isOn,
-                calendar = state.calendar,
-                onChange = onChange,
-                onConnect = onCalendarConnect,
-                onFix = onCalendarFix
-            )
-            NoticeRows(
-                health = state.noticeHealth,
-                muted = state.settings.mutedNotices,
-                alarmsNeedPermission = state.about.alarmsNeedPermission,
-                onChange = onChange,
-                onOpen = onNoticesOpen,
-                onAlarmsOpen = onAlarmsOpen
-            )
-            PanelRows(state, onChange, onPanelAsk, onBatteryOpen)
+            if (SettingsGroup.CALENDAR in groups) {
+                CalendarRows(
+                    isOn = state.settings.calendar.isOn,
+                    calendar = state.calendar,
+                    onChange = onChange,
+                    onConnect = onCalendarConnect,
+                    onFix = onCalendarFix
+                )
+            }
+            if (SettingsGroup.NOTICES in groups) {
+                NoticeRows(
+                    health = state.noticeHealth,
+                    muted = state.settings.mutedNotices,
+                    alarmsNeedPermission = state.about.alarmsNeedPermission,
+                    onChange = onChange,
+                    onOpen = onNoticesOpen,
+                    onAlarmsOpen = onAlarmsOpen
+                )
+            }
+            if (SettingsGroup.EDGE_PANEL in groups) {
+                PanelRows(state, onChange, onPanelAsk, onBatteryOpen)
+            }
+            if (SettingsGroup.NOTCH in groups) {
+                NotchRows(
+                    settings = state.settings.notch,
+                    startsAtLogin = state.startsAtLogin,
+                    onChange = onChange,
+                    onStartAtLoginChange = onStartAtLoginChange
+                )
+            }
             Appearance(state.settings, state.about.hasWallpaperColors, texts, onChange)
-            DataRows(state.settings.shareUsage, texts, onChange, onExport)
+            DataRows(
+                shareUsage = state.settings.shareUsage.takeIf { SettingsGroup.USAGE in groups },
+                texts = texts,
+                onChange = onChange,
+                onExport = onExport
+            )
             About(state.about, texts, onChange)
         }
     }
@@ -143,9 +164,10 @@ private fun Appearance(
     }
 }
 
+/** @param shareUsage null for an app that reports nothing. */
 @Composable
 private fun DataRows(
-    shareUsage: Boolean,
+    shareUsage: Boolean?,
     texts: SettingsTexts,
     onChange: OnChange,
     onExport: (ExportFormat) -> Unit
@@ -163,12 +185,14 @@ private fun DataRows(
             onClick = { onExport(ExportFormat.JSON) },
             detail = ExportTexts.JSON_DETAIL
         )
-        SwitchRow(
-            title = texts.shareUsage,
-            checked = shareUsage,
-            onCheckedChange = { on -> onChange { it.copy(shareUsage = on) } },
-            detail = texts.shareUsageDetail
-        )
+        if (shareUsage != null) {
+            SwitchRow(
+                title = texts.shareUsage,
+                checked = shareUsage,
+                onCheckedChange = { on -> onChange { it.copy(shareUsage = on) } },
+                detail = texts.shareUsageDetail
+            )
+        }
     }
 }
 

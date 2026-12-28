@@ -39,6 +39,7 @@ import io.github.ezio4518.questline.feature.components.TriageChoice
 import io.github.ezio4518.questline.feature.components.TriageRow
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.Spacing
+import io.github.ezio4518.questline.feature.components.theme.brandColorScheme
 import io.github.ezio4518.questline.feature.components.theme.mainRow
 
 private const val PUSHES = 3
@@ -51,6 +52,7 @@ internal fun StepPicture(step: IntroStep) = when (step) {
     IntroStep.WELCOME -> Mark()
     IntroStep.TIERS -> Picture { TierRows() }
     IntroStep.PANEL -> Picture { PhoneWithPanel() }
+    IntroStep.NOTCH -> Picture { MacWithNotch() }
     IntroStep.PUSHES -> Picture { PushedTask() }
     IntroStep.RHYTHM, IntroStep.PHONE, IntroStep.FIRST_TASK -> Unit
 }
@@ -133,6 +135,36 @@ private fun PhoneWithPanel() {
                 .size(width = 4.dp, height = 52.dp)
                 .background(colors.primary, CircleShape)
         )
+    }
+}
+
+@Composable
+private fun MacWithNotch() {
+    val colors = MaterialTheme.colorScheme
+    val frame = RoundedCornerShape(12.dp)
+    Box(
+        modifier = Modifier
+            .size(width = 272.dp, height = 176.dp)
+            .clip(frame)
+            .background(colors.surfaceContainerHighest)
+            .border(2.dp, colors.outlineVariant, frame),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        Column(
+            modifier = Modifier
+                .width(176.dp)
+                .background(
+                    Color.Black,
+                    RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
+                )
+                .padding(start = Spacing.m, top = Spacing.xl, end = Spacing.m, bottom = Spacing.m),
+            verticalArrangement = Arrangement.spacedBy(Spacing.s)
+        ) {
+            val dark = brandColorScheme(dark = true)
+            Line(dark.mainRow)
+            Line(dark.mainRow)
+            Line(dark.surfaceContainerHighest)
+        }
     }
 }
 

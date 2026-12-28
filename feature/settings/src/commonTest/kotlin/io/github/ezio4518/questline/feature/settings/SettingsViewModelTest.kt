@@ -42,7 +42,7 @@ class SettingsViewModelTest {
             FakeNoticeCare(),
             calendar,
             about,
-            main
+            worker = main
         )
         backgroundScope.launch { viewModel.state.collect() }
         fun choose(theme: ThemeMode) {

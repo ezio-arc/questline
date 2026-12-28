@@ -8,39 +8,18 @@ import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.lifecycle.lifecycleScope
 import io.github.ezio4518.questline.core.data.Quests
-import io.github.ezio4518.questline.core.data.SettingsRepository
-import io.github.ezio4518.questline.core.data.Storage
 import io.github.ezio4518.questline.core.logging.Logger
 import io.github.ezio4518.questline.core.logging.error
 import io.github.ezio4518.questline.core.words.ExportTexts
-import io.github.ezio4518.questline.core.words.tasksAsCsv
-import io.github.ezio4518.questline.core.words.words
 import io.github.ezio4518.questline.feature.settings.ExportFormat
+import io.github.ezio4518.questline.feature.settings.ExportSource
 import java.io.IOException
-import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.datetime.TimeZone
 
 private enum class ExportEvent { EXPORT_FAILED }
-
-/** What the file is made of. */
-internal class ExportSource(
-    private val storage: Storage,
-    private val settings: SettingsRepository
-) {
-    suspend fun text(format: ExportFormat): String = when (format) {
-        ExportFormat.JSON -> storage.asJson(Clock.System.now())
-        ExportFormat.CSV -> tasksAsCsv(
-            storage.allTasks(),
-            settings.settings.first().wording.words,
-            TimeZone.currentSystemDefault()
-        )
-    }
-}
 
 /**
  * Asks where the file goes and writes it. The system's own screen for that gives access to this one

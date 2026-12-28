@@ -42,6 +42,10 @@ class RowCursorTest {
     }
 
     @Test
+    fun enterOpensTheTask() =
+        assertEquals(RowStep(visa.id, TaskAction.Open(visa.id)), press(Key.Enter, visa))
+
+    @Test
     fun theCursorStaysWithATaskThatMoves() {
         val spot = rows.spotOf(gym.id)
         assertEquals(RowSpot(gym.id, 0, Place.TODAY), spot?.after(listOf(gym, visa, taxes, done)))

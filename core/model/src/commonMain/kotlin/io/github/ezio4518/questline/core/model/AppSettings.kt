@@ -10,6 +10,7 @@ data class AppSettings(
     /** Whether the app may report which features are used. */
     val shareUsage: Boolean = true,
     val panel: PanelSettings = PanelSettings(),
+    val notch: NotchSettings = NotchSettings(),
     val calendar: CalendarSettings = CalendarSettings(),
     val mutedNotices: Set<NoticeKind> = NoticeKind.OFF_AT_FIRST,
     val intro: Intro = Intro.UNKNOWN

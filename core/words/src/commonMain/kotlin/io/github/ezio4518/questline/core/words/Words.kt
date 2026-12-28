@@ -58,7 +58,7 @@ interface Words {
     val mainTomorrow: String get() = "${tier(Tier.MAIN)} tomorrow"
     val today: String get() = "Today"
     val upcoming: String get() = "Upcoming"
-    val upcomingDetail: String get() = "The next 7 days and later. Hold a task to drag it."
+    val upcomingDetail: String get() = "The next 7 days and later. Drag a task to another day."
     val freeDay: String get() = "Free day"
     val search: String get() = "Search"
     val clearSearch: String get() = "Clear the search"

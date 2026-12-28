@@ -54,7 +54,7 @@ object GenZWords : Words {
     override val addTask = "Add a quest…"
     override val newTask = "New quest"
     override val vault = "The Vault"
-    override val vaultDetail = "Captured, not planned. Swipe one out when it's time."
+    override val vaultDetail = "Captured, not planned. Pull one out when it's time."
     override val emptyVault = "The Vault is empty. Park a someday idea here."
     override val letGo = "Let it go"
     override val wasLetGo = "Let it go"

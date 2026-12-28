@@ -32,6 +32,7 @@ import io.github.ezio4518.questline.core.sync.SessionStore
 import io.github.ezio4518.questline.core.sync.Supabase
 import io.github.ezio4518.questline.core.sync.SupabaseSyncClient
 import io.github.ezio4518.questline.core.sync.SyncEngine
+import io.github.ezio4518.questline.core.sync.questlineServer
 import io.github.ezio4518.questline.feature.details.DetailsViewModel
 import io.github.ezio4518.questline.feature.onboarding.OnboardingViewModel
 import io.github.ezio4518.questline.feature.onboarding.PhoneCare
@@ -43,6 +44,7 @@ import io.github.ezio4518.questline.feature.rituals.OpenRitual
 import io.github.ezio4518.questline.feature.rituals.WrapUpViewModel
 import io.github.ezio4518.questline.feature.settings.AboutApp
 import io.github.ezio4518.questline.feature.settings.AccountViewModel
+import io.github.ezio4518.questline.feature.settings.ExportSource
 import io.github.ezio4518.questline.feature.settings.SettingsViewModel
 import io.github.ezio4518.questline.feature.today.TodayViewModel
 import io.github.ezio4518.questline.feature.upcoming.UpcomingViewModel
@@ -88,7 +90,7 @@ val appModule = module {
     single { get<Storage>().sync }
     single { ExportSource(get(), get()) }
     single { Quests(get(), get(), get(), get()) }
-    single { Supabase(server) }
+    single { Supabase(questlineServer) }
     single<SessionStore> { StoredSession(androidContext()) }
     single { Account(get(), get()) }
     single { SyncEngine({ user -> SupabaseSyncClient(get(), get(), user) }, get(), get()) }
