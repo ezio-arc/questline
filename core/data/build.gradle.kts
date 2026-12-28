@@ -31,7 +31,7 @@ kotlin {
 
 dependencies {
     // Room writes the code behind the DAOs once for each target.
-    listOf("kspAndroid", "kspIosArm64", "kspIosSimulatorArm64").forEach {
+    listOf("kspAndroid", "kspIosArm64", "kspIosSimulatorArm64", "kspMacosArm64").forEach {
         add(it, libs.androidx.room.compiler)
     }
 }

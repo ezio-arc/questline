@@ -79,6 +79,32 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+  # The same tests again, as the code that runs on a Mac.
+  mac:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Same Java version as gradle/gradle-daemon-jvm.properties
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+          cache: gradle
+
+      # Kotlin's compiler for Apple's systems. Gradle's cache above doesn't hold it.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+
+      - name: Run the shared tests on the Mac
+        run: ./gradlew macosArm64Test --continue --stacktrace
+
   # The tables on the server and who may read them, on the Postgres version that Supabase runs.
   database:
     if: github.event_name == 'push' || github.event.pull_request.head.repo.fork

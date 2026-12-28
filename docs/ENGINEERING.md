@@ -26,8 +26,8 @@
 | Area | Choice | Why (one line) | Rejected |
 |---|---|---|---|
 | Language | Kotlin everywhere; Swift only for iOS widgets/Live Activities | One language for core + lead platform; Apple mandates Swift for WidgetKit | Flutter/Dart, RN (native panel anyway; abandons Compose direction) |
-| Shared core | **Kotlin Multiplatform** | Rules/data/sync shared Android↔iOS with native interop | Shared-nothing twin apps |
-| UI | **Jetpack Compose** (Android) / **Compose Multiplatform** (iOS app screens, V1.5) | §11 rule 5: surfaces share components; one row composable serves app + panel + (later) iOS | XML views, SwiftUI for main screens |
+| Shared core | **Kotlin Multiplatform** | Rules/data/sync shared between Android, Mac and iOS with native interop | Shared-nothing twin apps |
+| UI | **Jetpack Compose** (Android) / **Compose Multiplatform** (Mac, see [mac](mac/README.md), and iOS later) | §11 rule 5: surfaces share components; one row composable serves app + panel + (later) iOS | XML views, SwiftUI for main screens |
 | Design system | Material 3 + Material You dynamic color (API 31+), brand fallback | §8 | Custom DS from scratch |
 | Local DB | **Room 3** (`androidx.room3`; Room 2 is deprecated) | Source of truth; KMP-ready; best Android tooling | SQLDelight (fine too — fallback if Room-KMP irritates) |
 | Prefs | DataStore (KMP) | Settings + wording mode + day boundary | SharedPreferences |

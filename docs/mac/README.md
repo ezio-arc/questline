@@ -1,6 +1,6 @@
 # Questline on the Mac: plan
 
-**Status:** a plan. Nothing of it is in the app yet. Three choices wait for the owner (section 9).
+**Status:** the owner chose all three suggestions of section 9 on 28 December 2026. Step M1 is done, the others are not.
 
 Move the pointer into the notch, and the day opens out of it. Move away, and it is gone. It is the edge panel of the phone, at the one edge that every new MacBook has.
 
@@ -170,7 +170,7 @@ Each one ends with something that can be used.
 
 | Step | Contents | Done when |
 |---|---|---|
-| **M1 Base** | `macosArm64` for all modules, `iosMain` becomes `appleMain`, the font, a Mac job on GitHub | The rule tests run on the Mac, and Android is unchanged |
+| **M1 Base** (done) | `macosArm64` for all modules, `iosMain` becomes `appleMain`, the font, a Mac job on GitHub | The rule tests run on the Mac, and Android is unchanged |
 | **M2 Notch window** | `macApp`, own window, hover, shortcut, Esc, displays, full screen | It opens 50 times out of 50 on purpose, and never while working for an hour |
 | **M3 The day in it** | `DayList`, `NotchScreen`, ears, keyboard, hover, prompts, cheers, real database | A day can be run from the notch alone |
 | **M4 The whole app** | Menu bar icon, normal window, settings, start at login | Everything of the phone app can be reached |
@@ -181,9 +181,9 @@ Speed limits, the same way as for the phone panel: first frame below 100 ms, bel
 
 **Later:** drop a link or a file on the notch to make a task, a focus timer in the ear, iOS.
 
-## 9. Choices for the owner
+## 9. Choices of the owner
 
-| # | Question | Suggestion |
+| # | Question | Chosen |
 |---|---|---|
 | 1 | Open: wide (2A) or tall (2B)? | 2A |
 | 2 | Ears beside the closed notch: on from the start? | On, with a switch |

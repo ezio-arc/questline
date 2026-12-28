@@ -14,7 +14,7 @@ kotlin {
         androidMain.dependencies {
             implementation(libs.ktor.client.android)
         }
-        iosMain.dependencies {
+        appleMain.dependencies {
             implementation(libs.ktor.client.darwin)
         }
         commonTest.dependencies {

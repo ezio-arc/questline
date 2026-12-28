@@ -12,3 +12,15 @@ kotlin {
         }
     }
 }
+
+// An app for the Mac brings the font in its bundle. A test has no bundle, and macOS then looks next
+// to the program.
+val copyFontForMacTest by tasks.registering(Copy::class) {
+    from("src/androidMain/res/font/space_grotesk.ttf")
+    into(layout.buildDirectory.dir("bin/macosArm64/debugTest"))
+    mustRunAfter("linkDebugTestMacosArm64")
+}
+
+tasks.named("macosArm64Test") {
+    dependsOn(copyFontForMacTest)
+}

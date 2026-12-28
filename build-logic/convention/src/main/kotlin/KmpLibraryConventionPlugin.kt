@@ -7,13 +7,15 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 
 private const val BASE_NAMESPACE = "io.github.ezio4518.questline"
+private const val IGNORE_XCODE_VERSION =
+    "-Xoverride-konan-properties=ignoreXcodeVersionCheck=true"
 
 class KmpLibraryConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) = with(target) {
         pluginManager.apply("org.jetbrains.kotlin.multiplatform")
         pluginManager.apply("com.android.kotlin.multiplatform.library")
         // Without it, `lint` checks only the tests of a shared module and skips androidMain. It never
-        // reads commonMain, where the iOS targets below already keep Android and Java APIs out.
+        // reads commonMain, where the Apple targets below already keep Android and Java APIs out.
         pluginManager.apply("com.android.lint")
         pluginManager.apply("questline.code.quality")
 
@@ -23,6 +25,13 @@ class KmpLibraryConventionPlugin : Plugin<Project> {
         extensions.configure<KotlinMultiplatformExtension> {
             iosArm64()
             iosSimulatorArm64()
+            macosArm64 {
+                binaries.configureEach {
+                    // The Mac needs only Apple's command line tools. Without this, linking asks for
+                    // the version of Xcode and fails where Xcode isn't installed.
+                    freeCompilerArgs += IGNORE_XCODE_VERSION
+                }
+            }
 
             targets.withType<KotlinMultiplatformAndroidLibraryTarget>().configureEach {
                 // ":core:model" becomes "io.github.ezio4518.questline.core.model"

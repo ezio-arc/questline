@@ -128,7 +128,7 @@ class SyncStormTest {
     }
 
     @Test
-    fun allPhonesEndUpTheSame() = runTest {
+    fun allPhonesEndUpTheSame() = runTest(timeout = TIMEOUT) {
         repeat(STORMS) { seed ->
             val storm = Storm(Random(seed))
             repeat(STEPS) { storm.step() }
@@ -154,5 +154,8 @@ class SyncStormTest {
     private companion object {
         const val STORMS = 100
         const val STEPS = 60
+
+        // The unoptimized code of Mac tests needs about the whole minute that runTest allows.
+        val TIMEOUT = 10.minutes
     }
 }

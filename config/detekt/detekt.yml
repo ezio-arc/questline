@@ -6,7 +6,7 @@ complexity:
     ignoreAnnotated: ['Composable']
   # The default list of test folders, plus androidHostTest.
   TooManyFunctions:
-    excludes: ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/jvmTest/**', '**/androidUnitTest/**', '**/androidInstrumentedTest/**', '**/jsTest/**', '**/iosTest/**', '**/androidHostTest/**']
+    excludes: ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/jvmTest/**', '**/androidUnitTest/**', '**/androidInstrumentedTest/**', '**/jsTest/**', '**/iosTest/**', '**/macosTest/**', '**/androidHostTest/**']
 
 Compose:
   # The theme and the wording mode, which every component below the root needs, and where a tick
@@ -31,7 +31,7 @@ style:
         reason: 'Use Logger from core:logging.'
   # The default list of test folders, plus androidHostTest. A preview shows sample values.
   MagicNumber:
-    excludes: ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/jvmTest/**', '**/androidUnitTest/**', '**/androidInstrumentedTest/**', '**/jsTest/**', '**/iosTest/**', '**/androidHostTest/**', '**/*.kts']
+    excludes: ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/jvmTest/**', '**/androidUnitTest/**', '**/androidInstrumentedTest/**', '**/jsTest/**', '**/iosTest/**', '**/macosTest/**', '**/androidHostTest/**', '**/*.kts']
     ignoreAnnotated: ['Preview']
   UnusedPrivateFunction:
     ignoreAnnotated: ['Preview']
