@@ -82,6 +82,7 @@ class ComposeHost(
             override val windowInfo get() = info
             override val architectureComponentsOwner get() = owner
             override val isWindowTransparent get() = true
+            override val hapticFeedback get() = TrackpadTicks
             override fun setPointerIcon(pointerIcon: PointerIcon) = pointerIcon.toCursor().set()
         },
         invalidateLayout = rendering::onSceneInvalidation,

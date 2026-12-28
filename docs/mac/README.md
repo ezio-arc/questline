@@ -110,7 +110,7 @@ The phone's design system stays: colours, the five text sizes, the 4-point grid,
 | Swipe right: done | Click the circle, or Space |
 | Swipe left: push | Button on hover, or → |
 | Tap on a task: details | Click, or Enter. In the notch both open the window |
-| Hold and drag | Drag right away, or ⌥↑ and ⌥↓ |
+| Hold and drag, with a tick for each task passed | Drag right away, with the same ticks on a trackpad, or ⌥↑ and ⌥↓ |
 | Three dots | Also a right click |
 | Tap on Push in a question | Enter. Esc keeps the task |
 | Pull the handle | Hover, or the shortcut (⌃⌥Q. macOS uses ⌃⌥Space itself, to change the keyboard language) |

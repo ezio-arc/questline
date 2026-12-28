@@ -48,9 +48,7 @@ fun <K> rememberSectionDrag(
     val drag = remember(sections) { SectionDrag(sections) }
     drag.lazyList = rememberReorderableLazyListState(listState) { from, to ->
         val moved = drag.sections.moved(from.key, to.key)
-        if (moved.spotOf(from.key)?.key != drag.sections.spotOf(from.key)?.key) {
-            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
-        }
+        drag.sections.tickFor(from.key, moved)?.let(haptics::performHapticFeedback)
         drag.sections = moved
     }
     drag.onDropped = { key ->
@@ -70,4 +68,14 @@ fun <K> rememberSectionDrag(
         }
     }
     return drag
+}
+
+/** What the hand feels when the order becomes [moved]: a light tick, or a clear one for a new section. */
+internal fun <K> List<Section<K>>.tickFor(
+    taskKey: Any,
+    moved: List<Section<K>>
+): HapticFeedbackType? = when {
+    moved == this -> null
+    moved.spotOf(taskKey)?.key != spotOf(taskKey)?.key -> HapticFeedbackType.SegmentTick
+    else -> HapticFeedbackType.SegmentFrequentTick
 }

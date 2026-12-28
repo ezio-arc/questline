@@ -331,7 +331,7 @@ Width: 85% screen on phones; 360 dp max on tablets/foldables. Blurred scrim on A
 |---|---|---|
 | Swipe in from handle | Open | Follows finger |
 | Swipe out / tap scrim / back | Close | Slide out |
-| Long-press 300 ms + drag | Reorder / change tier | Lift shadow; haptic on divider cross |
+| Long-press 300 ms + drag | Reorder / change tier | Lift shadow; a light tick for each task passed, a clearer one on divider cross |
 | Swipe row right | Complete | Green fill, outcome toast, haptic |
 | Swipe row left | Push | Amber fill, badge update; Final Boss if 3rd |
 | Tap row | Expand inline (notes, due, history, actions) | Expand |

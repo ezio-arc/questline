@@ -1,5 +1,6 @@
 package io.github.ezio4518.questline.feature.components
 
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.Tier
 import kotlin.test.Test
@@ -38,6 +39,15 @@ class SectionTest {
         for ((from, to, expected) in table) {
             assertEquals(expected, start.moved(from, to).text(), "$from to $to")
         }
+    }
+
+    @Test
+    fun eachPassedTaskGivesATickAndANewSectionAClearOne() {
+        fun tick(from: String, to: String) = start.tickFor(from, start.moved(from, to))
+        assertEquals(HapticFeedbackType.SegmentFrequentTick, tick("a", "b"))
+        assertEquals(HapticFeedbackType.SegmentFrequentTick, tick("b", "a"))
+        assertEquals(HapticFeedbackType.SegmentTick, tick("b", "SIDE"))
+        assertNull(tick("a", "MAIN"))
     }
 
     @Test
