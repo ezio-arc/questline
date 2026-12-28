@@ -24,6 +24,12 @@ private const val SAVED_BY_NOW_MS = 1_000L
 class SectionDrag<K> internal constructor(sections: List<Section<K>>) {
     internal var sections by mutableStateOf(sections)
     internal var isWaiting by mutableStateOf(false)
+
+    /**
+     * These keep the room of their empty text during a drag, and no other section gets one. The list
+     * would move below the finger otherwise, and the task would jump to and fro at the heading.
+     */
+    internal val emptyAtFirst = sections.filter { it.tasks.isEmpty() }.map { it.key }.toSet()
     internal lateinit var lazyList: ReorderableLazyListState
     internal lateinit var onDropped: (Any) -> Unit
 }

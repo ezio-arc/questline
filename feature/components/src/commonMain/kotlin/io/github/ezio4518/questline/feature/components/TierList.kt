@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.heading
@@ -66,9 +67,6 @@ fun <K> LazyListScope.section(
             heading(section, Modifier)
         }
     }
-    if (section.tasks.isEmpty()) {
-        item(key = "${section.headingKey} empty", contentType = "empty") { empty(moving()) }
-    }
     itemsIndexed(section.tasks, { _, task -> task.id.value }, { _, _ -> "task" }) { index, task ->
         val haptics = LocalHapticFeedback.current
         ReorderableItem(
@@ -93,6 +91,11 @@ fun <K> LazyListScope.section(
                 drag = RowDrag(handle, isLifted),
                 moves = moves(section.tasks, index)
             )
+        }
+    }
+    if (key in drag.emptyAtFirst) {
+        item(key = "${section.headingKey} empty", contentType = "empty") {
+            empty(moving().alpha(if (section.tasks.isEmpty()) 1f else 0f))
         }
     }
 }
