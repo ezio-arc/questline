@@ -29,6 +29,7 @@ import io.github.ezio4518.questline.core.notices.NoticeAction
 import io.github.ezio4518.questline.core.rules.readMessage
 import io.github.ezio4518.questline.core.words.words
 import io.github.ezio4518.questline.feature.components.LocalCopied
+import io.github.ezio4518.questline.feature.components.LocalTitleWriter
 import io.github.ezio4518.questline.feature.components.QuickAddInput
 import io.github.ezio4518.questline.feature.components.TaskAction
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
@@ -230,8 +231,11 @@ private class QuestlineOnMac(private val koin: Koin) {
 }
 
 @Composable
-private fun WithCopied(content: @Composable () -> Unit) =
-    CompositionLocalProvider(LocalCopied provides CopiedOnMac, content = content)
+private fun WithCopied(content: @Composable () -> Unit) = CompositionLocalProvider(
+    LocalCopied provides CopiedOnMac,
+    LocalTitleWriter provides TitlesOnMac,
+    content = content
+)
 
 /** AppKit keeps its delegate only weakly. */
 private lateinit var delegate: AppDelegate

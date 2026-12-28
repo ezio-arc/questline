@@ -2,8 +2,10 @@ package io.github.ezio4518.questline.core.rules
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class CopiedMessageTest {
     private fun read(text: String) = assertNotNull(readMessage(text))
@@ -80,6 +82,35 @@ class CopiedMessageTest {
         assertRead("Send the deck", "", "Ravi Kumar  [10:32 AM]\nplease send the deck")
         assertRead("Send the deck", "6pm", "Ravi Kumar\n  10:32 AM\nplease send the deck by 6pm")
         assertRead("Buy milk", "", "[24/12, 10:32 am] Mum: buy milk")
+    }
+
+    @Test
+    fun aModelGivesABetterTitle() {
+        val message = readMessage("Hi team, the export times out since monday. Fix it by friday")!!
+        assertTrue(message.isTitledByRules)
+        val titled = message.titled("“Fix the export timeout by Friday.”\nIt is late.")!!
+        assertEquals("Fix the export timeout", titled.title)
+        assertEquals(message.asks, titled.asks)
+        assertEquals(message.notes, titled.notes)
+        assertFalse(titled.isTitledByRules)
+        // Only a day that the message asks for is in a chip, so another one stays readable.
+        assertEquals("Export broken on tuesday", message.titled("Export broken on tuesday")?.title)
+    }
+
+    @Test
+    fun anAnswerThatIsNoTitleIsLeftOut() {
+        val message = readMessage("Hi team, the export times out. Fix it by friday")!!
+        for (answer in listOf("", " \n ", "Friday", "Sorry, I can't help with that", "the")) {
+            assertNull(message.titled(answer), answer)
+        }
+    }
+
+    @Test
+    fun aMessageThatIsItsOwnTitleNeedsNoModel() {
+        assertFalse(readMessage("Buy milk")!!.isTitledByRules)
+        assertFalse(readMessage("Look at this https://example.com/a")!!.isTitledByRules)
+        assertFalse(readMessage("https://example.com/a")!!.isTitledByRules)
+        assertFalse(readShared("Best pasta", "https://example.com/pasta")!!.isTitledByRules)
     }
 
     @Test

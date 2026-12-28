@@ -11,14 +11,20 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import io.github.ezio4518.questline.core.model.AppSettings
+import io.github.ezio4518.questline.core.rules.TitleWriter
 import io.github.ezio4518.questline.core.words.words
 import io.github.ezio4518.questline.feature.components.LocalCopied
+import io.github.ezio4518.questline.feature.components.LocalTitleWriter
 import io.github.ezio4518.questline.feature.components.copiedOnPhone
 import io.github.ezio4518.questline.feature.components.phoneHaptics
 
 /** [QuestlineTheme] as the user set it. */
 @Composable
-fun QuestlineTheme(settings: AppSettings, content: @Composable () -> Unit) {
+fun QuestlineTheme(
+    settings: AppSettings,
+    titles: TitleWriter? = null,
+    content: @Composable () -> Unit
+) {
     val dark = settings.isDark(isSystemInDarkTheme())
     QuestlineTheme(
         dark = dark,
@@ -28,6 +34,7 @@ fun QuestlineTheme(settings: AppSettings, content: @Composable () -> Unit) {
         CompositionLocalProvider(
             LocalHapticFeedback provides phoneHaptics(),
             LocalCopied provides copiedOnPhone(),
+            LocalTitleWriter provides titles,
             content = content
         )
     }

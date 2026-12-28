@@ -241,7 +241,7 @@ Quick-add grammar (V1):
 | no date word | Today, bottom of Side Quest |
 
 Parsed tokens highlight live; tap highlight to remove.
-Actions: complete/uncomplete, push, pick a date, send to Vault, duplicate, delete (5 s undo), **share-to-app** (Android share sheet → new Side Quest task with text/link in notes), **copy-to-app** (a copied chat message fills the form: title, day, time, `!` for "urgent", area; the whole message goes into the notes. Android: a button in the form and the menu above a selected text; Mac: the same button and ⌃⌥V).
+Actions: complete/uncomplete, push, pick a date, send to Vault, duplicate, delete (5 s undo), **share-to-app** (Android share sheet → new Side Quest task with text/link in notes), **copy-to-app** (a copied chat message fills the form: title, day, time, `!` for "urgent", area; the whole message goes into the notes; where the device has a language model, it writes the title. Android: a button in the form and the menu above a selected text; Mac: the same button and ⌃⌥V).
 AC:
 - [ ] All parser rows pass; unrecognised words stay in title.
 - [ ] Every destructive action → 5 s Undo.

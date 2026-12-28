@@ -31,3 +31,4 @@ A decision that changes gets a new page. The old one stays, and its status names
 | 23 | [The Mac app is Compose, compiled for the Mac](0023-mac-app.md) | Chosen by the owner |
 | 24 | [The Mac signs in with the browser and updates itself](0024-mac-login-and-updates.md) | In use, open for a veto |
 | 25 | [Calendar, reminders and usage on the Mac](0025-around-the-mac.md) | In use, open for a veto |
+| 26 | [The model on the device writes titles](0026-titles-by-the-device.md) | Chosen by the owner. The details are open for a veto |

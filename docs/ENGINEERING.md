@@ -148,14 +148,18 @@ Pure functions, no clock/DB access (both injected): `rollover(tasks, now, bounda
 - Keyboard open: the handle's window reads `ime()` visibility (API 30+). Android only sends it to a window with `FLAG_ALT_FOCUSABLE_IM`, and that flag also puts the keyboard above the popups of the app in use (spelling, cursor handle). So the flag is only there while the keyboard is closed. While it is open, `KeyboardWatch` asks `currentWindowMetrics` every 300 ms until it is gone. Tried on Android 17; Xiaomi and Samsung still to be tried.
 - Full-screen app: the same insets say whether the status bar is there (API 30+). Below Android 11 the handle always stays. Chosen apps would need the UsageStats permission, so they are not in V1 so far.
 
-### 4.6 Share-to-app
+### 4.6 Share-to-app and copy-to-app
 ```
 Chrome, WhatsApp ─ share ─► ShareActivity ─► readShared() ─► quick-add sheet ─► Quests ─► back in that app
                             (see-through)    title + notes    the user can edit
+
+copied text ─ button, ⌃⌥V ─► readMessage() ─► quick-add form ─► TitleWriter ─► a better title, or none
+                             fixed rules      at once           model on the device
 ```
 
-- `readShared` (`core/rules`) takes the subject as the title and the text as the notes. Without a subject, the title is the first line without its link, or the name of the site.
-- No word of a shared text is taken for a day or a tier (`QuickAddInput.plain`), or "Sale tomorrow!" would become a Main Quest for tomorrow. What the user types after it counts as always.
+- `readShared` (`core/rules`) takes the subject as the title and the text as the notes. Without a subject it is a message, for `readMessage`: the first sentence that says something is the title, and a day, a time, "urgent" and a link of work become words of the quick add behind it.
+- The rules fill the form at once. The model only writes the title, and never a day or a time ([decision 26](adr/0026-titles-by-the-device.md)). Its answer comes too late for a title that the user already changed.
+- No word of a title is taken for a day or a tier (`QuickAddInput.plain`), or "Sale tomorrow!" would become a Main Quest for tomorrow. What the user types after it counts as always.
 - Any app can send anything here, so the text is cut to the limits of a task, and control characters go. The server would refuse them, and the whole backup with them.
 
 ---

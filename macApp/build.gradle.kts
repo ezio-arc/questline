@@ -66,6 +66,24 @@ kotlin {
     }
 }
 
+// The framework of the language model is for Swift alone, so it has a program of its own.
+val titleProgram = layout.buildDirectory.file("swift/title")
+val compileTitle = tasks.register<Exec>("compileTitle") {
+    val source = file("src/title/Title.swift")
+    inputs.file(source)
+    outputs.file(titleProgram)
+    commandLine(
+        "swiftc",
+        "-O",
+        "-parse-as-library",
+        "-target",
+        "arm64-apple-macosx12.0",
+        source.path,
+        "-o",
+        titleProgram.get().asFile.path
+    )
+}
+
 // The program, its font and its description, in the folder that macOS calls an app.
 val contents = layout.buildDirectory.dir("Questline.app/Contents")
 val layOutApp = tasks.register<Sync>("layOutApp") {
@@ -85,6 +103,7 @@ val layOutApp = tasks.register<Sync>("layOutApp") {
         rename { "Questline" }
         into("MacOS")
     }
+    from(compileTitle) { into("MacOS") }
 }
 
 // macOS starts no program on Apple silicon without a signature. This one names nobody.

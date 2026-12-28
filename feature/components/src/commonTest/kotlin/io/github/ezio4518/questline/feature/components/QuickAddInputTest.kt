@@ -5,6 +5,7 @@ import io.github.ezio4518.questline.core.rules.CopiedMessage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
@@ -68,6 +69,16 @@ class QuickAddInputTest {
 
         val saved = with(QuickAddInput.Saver) { SaverScope { true }.save(input) }
         assertEquals(input, QuickAddInput.Saver.restore(saved!!))
+    }
+
+    @Test
+    fun aTitleThatTheUserChangedWaitsForNoBetterOne() {
+        val message = CopiedMessage("Hi", listOf("tomorrow"), "Hi, fix it", isTitledByRules = true)
+        val input = QuickAddInput.of(message, today)
+        assertEquals(message, input.untitled)
+        assertNull(input.edited("Hi all tomorrow").untitled)
+        assertNull(input.without(input.read(today).tokens.single()).untitled)
+        assertNull(QuickAddInput.of(message.copy(isTitledByRules = false), today).untitled)
     }
 
     @Test

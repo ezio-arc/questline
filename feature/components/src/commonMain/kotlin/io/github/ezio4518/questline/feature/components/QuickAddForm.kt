@@ -114,6 +114,9 @@ fun QuickAddForm(
                 style = MaterialTheme.typography.bodySmall
             )
         }
+        input.untitled?.let { message ->
+            BetterTitle(message) { onInputChange(QuickAddInput.of(it, today)) }
+        }
         Row(
             modifier = Modifier.align(Alignment.End),
             horizontalArrangement = Arrangement.spacedBy(Spacing.s)

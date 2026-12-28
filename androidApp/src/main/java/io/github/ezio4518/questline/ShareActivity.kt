@@ -16,6 +16,7 @@ import io.github.ezio4518.questline.core.data.Surface
 import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.rules.CopiedMessage
 import io.github.ezio4518.questline.core.rules.QuickAdd
+import io.github.ezio4518.questline.core.rules.TitleWriter
 import io.github.ezio4518.questline.core.rules.readShared
 import io.github.ezio4518.questline.core.rules.toNewTask
 import io.github.ezio4518.questline.core.words.ShareTexts
@@ -36,6 +37,7 @@ class ShareActivity : ComponentActivity() {
     private val quests: Quests by inject()
     private val settingsRepository: SettingsRepository by inject()
     private val appScope: CoroutineScope by inject()
+    private val titles: TitleWriter by inject()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,7 +53,7 @@ class ShareActivity : ComponentActivity() {
             val today by produceState<LocalDate?>(null) { value = quests.today() }
             val ofToday = today
             settings?.takeIf { ofToday != null }?.let {
-                QuestlineTheme(it) {
+                QuestlineTheme(it, titles) {
                     QuickAddSheet(
                         today = checkNotNull(ofToday),
                         onAdd = ::add,

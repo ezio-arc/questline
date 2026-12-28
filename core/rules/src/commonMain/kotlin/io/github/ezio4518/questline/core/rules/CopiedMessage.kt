@@ -8,11 +8,13 @@ import io.github.ezio4518.questline.core.model.Task
  * @property asks what the text says about the task, in the words of the quick add, such as
  * `tomorrow` and `#work`.
  * @property notes null when there is no more to know than the title.
+ * @property isTitledByRules the title is only the first sentence, and a [TitleWriter] can know better.
  */
 data class CopiedMessage(
     val title: String,
     val asks: List<String> = emptyList(),
-    val notes: String? = null
+    val notes: String? = null,
+    val isTitledByRules: Boolean = false
 )
 
 /**
@@ -27,13 +29,11 @@ data class CopiedMessage(
 fun readMessage(text: String, isFromWork: Boolean = false): CopiedMessage? {
     val body = text.readable()
     val said = body.withoutStamps().replace(LINK, " ")
-    val words = said.split(SPACES).map { word -> word.lowercase().trim { !it.isLetterOrDigit() } }
-        .filter(String::isNotEmpty)
+    val words = said.words()
     val day = words.dayAsked()
     val time = words.timeAsked()
-    val title = said.firstRequest(listOfNotNull(day, time))?.cutTo(Task.MAX_TITLE_LENGTH)
-        ?: body.site()
-        ?: return null
+    val request = said.firstRequest(listOfNotNull(day, time))?.cutTo(Task.MAX_TITLE_LENGTH)
+    val title = request ?: body.site() ?: return null
     val asks = listOfNotNull(
         day?.ask,
         time?.ask,
@@ -42,62 +42,36 @@ fun readMessage(text: String, isFromWork: Boolean = false): CopiedMessage? {
     )
     val notes = body.cutTo(Task.MAX_NOTES_LENGTH)
         .takeUnless { it.squeezed().equals(title, ignoreCase = true) }
-    return CopiedMessage(title, asks, notes)
+    val saysMore = request != null && !said.squeezed().equals(title, ignoreCase = true)
+    return CopiedMessage(title, asks, notes, isTitledByRules = saysMore)
 }
 
-/** @property said the words in the message that mean [ask]. */
-private class Asked(val ask: String, val said: List<String>)
-
-private fun List<String>.dayAsked(): Asked? = firstAsked { before, word, after ->
-    val day = DAY_NAMES[word]?.name?.lowercase()
-    when {
-        // Alone, `kal` can be yesterday too.
-        word == "kal" && after == "tak" -> Asked("tomorrow", listOf(word, after))
-        word in FOR_TODAY -> Asked("today", listOf(word))
-        word in FOR_TOMORROW -> Asked("tomorrow", listOf(word))
-        // A short name is often a word of its own, such as `sat` and `sun`.
-        day != null && (word == day || before in DEADLINE) -> Asked(day, listOf(word))
-        else -> null
-    }
+/**
+ * The message with the title that a [TitleWriter] gave as its [answer].
+ *
+ * @return null when that is no title for this message. A model can answer with anything.
+ */
+fun CopiedMessage.titled(answer: String): CopiedMessage? {
+    val line = answer.readable().lineSequence().first().trim { it in QUOTES }
+    val words = line.words()
+    val inMessage = notes.orEmpty().words().toSet()
+    val asked = listOfNotNull(words.dayAsked(), words.timeAsked()).filter { it.ask in asks }
+    return line.without(asked).cutTo(Task.MAX_TITLE_LENGTH)
+        .takeIf { title ->
+            title.isNotEmpty() && words.any { it.length >= TELLING_LENGTH && it in inMessage }
+        }
+        ?.let { copy(title = it, isTitledByRules = false) }
 }
 
-private fun List<String>.timeAsked(): Asked? = firstAsked { _, word, after ->
-    when {
-        after in HALVES &&
-            timeOf(
-                word + after
-            ) != null -> Asked(word + after, listOf(word, after!!))
-        after == "baje" -> word.toIntOrNull()?.hourInDay()?.let { Asked(it, listOf(word, after)) }
-        timeOf(word) != null -> Asked(word, listOf(word))
-        else -> null
-    }
-}
+private const val QUOTES = "\"'`*“”‘’ "
 
-private fun List<String>.firstAsked(
-    read: (before: String?, word: String, after: String?) -> Asked?
-): Asked? = indices.firstNotNullOfOrNull { at ->
-    val before = getOrNull(at - 1)
-    if (before in NO_DEADLINE) null else read(before, this[at], getOrNull(at + 1))
-}
-
-/** `5 baje` doesn't say which half of the day it means, so it is the one when people are awake. */
-private fun Int.hourInDay(): String? = when (this) {
-    in 1..LAST_AFTERNOON_HOUR, NOON -> "${this}pm"
-    in LAST_AFTERNOON_HOUR..NOON -> "${this}am"
-    else -> null
-}
+/** Shorter words, such as `the` and `for`, are in every message. */
+private const val TELLING_LENGTH = 4
 
 private fun List<String>.areUrgent() = indices.any { at ->
     this[at] in URGENT && getOrNull(at - 1) != "not"
 }
 
-private const val NOON = 12
-private const val LAST_AFTERNOON_HOUR = 7
-
-private val FOR_TODAY = setOf("today", "tonight", "eod", "aaj")
-private val FOR_TOMORROW = setOf("tomorrow", "tmrw", "tmr")
-private val DEADLINE = setOf("by", "before", "on", "at", "until", "till", "this", "next")
-private val NO_DEADLINE = setOf("last", "since", "past", "previous", "earlier", "every")
 private val URGENT = setOf("urgent", "urgently", "asap", "immediately", "jaldi", "turant")
 
 private const val CLOCK = """\d{1,2}:\d{2}(?::\d{2})?(?:\s?[AaPp][Mm])?"""
@@ -142,19 +116,8 @@ private fun String.asTitle(asked: List<Asked>): String {
         if (shorter == title) break
         title = shorter
     }
-    for (it in asked) title = title.replaceFirst(it.inTitle(), "")
-    return title.squeezed().trim { it in ".,;:!?-" || it == ' ' }
-        .replaceFirstChar(Char::uppercaseChar)
+    return title.without(asked)
 }
-
-private val BEFORE_A_DAY = DEADLINE.joinToString("|")
-
-/** With the words before it that make no sense alone, as in `by tomorrow`. */
-private fun Asked.inTitle() = Regex(
-    """(?:(?:^|\s+)(?:$BEFORE_A_DAY))*(?:^|\s+)""" +
-        said.joinToString("""\s*""") { Regex.escape(it) } + """(?![\p{L}\d])""",
-    RegexOption.IGNORE_CASE
-)
 
 private val WORK_SITES =
     listOf("slack.com", "atlassian.net", "github.com", "gitlab.com", "linear.app")

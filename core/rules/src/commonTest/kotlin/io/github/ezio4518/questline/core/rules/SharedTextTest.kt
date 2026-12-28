@@ -9,7 +9,7 @@ private const val LINK = "https://www.example.com/pasta?x=1"
 
 class SharedTextTest {
     private fun assertShared(title: String, notes: String?, shared: CopiedMessage?) =
-        assertEquals(CopiedMessage(title, notes = notes), shared)
+        assertEquals(CopiedMessage(title, notes = notes), shared?.copy(isTitledByRules = false))
 
     @Test
     fun aPageOfABrowser() = assertShared("Best pasta", LINK, readShared("Best pasta", LINK))

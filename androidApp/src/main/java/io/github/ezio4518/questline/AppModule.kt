@@ -27,6 +27,7 @@ import io.github.ezio4518.questline.core.notices.NoticeLogStore
 import io.github.ezio4518.questline.core.notices.NoticeReports
 import io.github.ezio4518.questline.core.notices.Notifier
 import io.github.ezio4518.questline.core.notices.PhoneOutlets
+import io.github.ezio4518.questline.core.rules.TitleWriter
 import io.github.ezio4518.questline.core.sync.Account
 import io.github.ezio4518.questline.core.sync.SessionStore
 import io.github.ezio4518.questline.core.sync.Supabase
@@ -67,6 +68,7 @@ import io.github.ezio4518.questline.system.PhoneNotifier
 import io.github.ezio4518.questline.system.StoredNoticeLog
 import io.github.ezio4518.questline.system.StoredSession
 import io.github.ezio4518.questline.system.SystemAlarm
+import io.github.ezio4518.questline.system.TitlesOnPhone
 import io.github.ezio4518.questline.update.ReleaseFeed
 import io.github.ezio4518.questline.update.Updates
 import kotlinx.coroutines.CoroutineScope
@@ -117,6 +119,7 @@ val appModule = module {
     single<PanelLinks> { LinksFromPanel(androidContext()) }
     single { PanelCareOnPhone(androidContext(), get(), get(), get()) } bind PanelCare::class
     single<NoticeCare> { NoticeCareOnPhone(androidContext(), get(), get()) }
+    single<TitleWriter> { TitlesOnPhone(get(), get()) }
     single<NoticeLinks> { LinksToApp(androidContext()) }
     single<NoticeLogStore> { StoredNoticeLog(androidContext()) }
     single<AlarmClock> { SystemAlarm(androidContext()) }

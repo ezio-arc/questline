@@ -17,6 +17,7 @@ dependencies {
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.work.runtime)
     implementation(libs.koin.android)
+    implementation(libs.mlkit.genai.prompt)
     implementation(libs.kotlinx.serialization.json)
 
     testImplementation(libs.junit)

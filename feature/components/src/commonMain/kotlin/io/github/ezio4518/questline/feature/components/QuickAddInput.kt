@@ -14,17 +14,19 @@ import kotlinx.datetime.LocalDate
  *
  * @property ignored places in [text] that stay part of the title.
  * @property notes come with the task from another app, and can't be changed here.
+ * @property untitled the copied message, until its title is a good one or the user changed it.
  */
 @Immutable
 data class QuickAddInput(
     val text: String = "",
     val ignored: Set<IntRange> = emptySet(),
-    val notes: String? = null
+    val notes: String? = null,
+    val untitled: CopiedMessage? = null
 ) {
     fun read(today: LocalDate): QuickAdd = parseQuickAdd(text, today, ignored).copy(notes = notes)
 
     fun without(token: QuickAdd.Token): QuickAddInput =
-        copy(ignored = ignored.plusElement(token.range))
+        copy(ignored = ignored.plusElement(token.range), untitled = null)
 
     /**
      * The same input after the user typed. A tapped-away word moves along with its text, and
@@ -42,7 +44,7 @@ data class QuickAddInput(
                 else -> null
             }
         }
-        return copy(text = newText, ignored = kept.toSet())
+        return copy(text = newText, ignored = kept.toSet(), untitled = null)
     }
 
     companion object {
@@ -62,7 +64,8 @@ data class QuickAddInput(
             val title = plain(message.title, today)
             return title.copy(
                 text = (listOf(title.text) + message.asks).joinToString(" "),
-                notes = message.notes
+                notes = message.notes,
+                untitled = message.takeIf { it.isTitledByRules }
             )
         }
 

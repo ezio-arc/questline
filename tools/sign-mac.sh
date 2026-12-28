@@ -31,6 +31,9 @@ security import "$KEY" -k "$keychain" -P "${QUESTLINE_KEY_PASSWORD:-android}" -T
 security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
 security list-keychains -d user -s "${before[@]}" "$keychain"
 
-codesign --force --sign "$SIGNER" --keychain "$keychain" "$APP"
+# The programs inside come first, because the signature of the app covers them.
+for part in "$APP/Contents/MacOS/title" "$APP"; do
+    codesign --force --sign "$SIGNER" --keychain "$keychain" "$part"
+done
 codesign --verify --strict -R="certificate leaf = H\"$SIGNER\"" "$APP"
 echo "Signed $APP"

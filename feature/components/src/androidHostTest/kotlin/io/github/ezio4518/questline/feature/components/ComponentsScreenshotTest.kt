@@ -150,5 +150,11 @@ class ComponentsScreenshotTest {
     fun quickAddShared() = shoot { Form("Best pasta", notes = "https://example.com/pasta") }
 
     @Test
+    fun modelOffer() = shoot { ModelOffer(isDownloading = false, onDownload = {}) }
+
+    @Test
+    fun modelDownloading() = shoot { ModelOffer(isDownloading = true, onDownload = {}) }
+
+    @Test
     fun quickAddTooLong() = shoot { Form("a very long title ".repeat(9)) }
 }

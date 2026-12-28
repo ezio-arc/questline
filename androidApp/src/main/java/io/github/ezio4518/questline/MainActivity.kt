@@ -37,6 +37,7 @@ import io.github.ezio4518.questline.core.model.CalendarProblem
 import io.github.ezio4518.questline.core.model.Intro
 import io.github.ezio4518.questline.core.model.NoticeKind
 import io.github.ezio4518.questline.core.model.NoticeProblem
+import io.github.ezio4518.questline.core.rules.TitleWriter
 import io.github.ezio4518.questline.feature.components.TaskAction
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.isDark
@@ -76,6 +77,7 @@ class MainActivity : ComponentActivity() {
     private val recording: ScreenRecording by inject()
     private val stops: RemoteStops by inject()
     private val updates: Updates by inject()
+    private val titles: TitleWriter by inject()
     private val prompts: PromptsViewModel by viewModel()
     private val rituals: OpenRitual by viewModel()
 
@@ -134,7 +136,7 @@ class MainActivity : ComponentActivity() {
                 val health by panelCare.health.collectAsStateWithLifecycle()
                 val updateStep by updates.step.collectAsStateWithLifecycle()
                 val noticeProblem by noticeProblem.collectAsStateWithLifecycle(null)
-                QuestlineTheme(it) {
+                QuestlineTheme(it, titles) {
                     QuestlineShell(
                         calendar = calendar,
                         google = google,

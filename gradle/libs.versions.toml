@@ -1,4 +1,5 @@
 [versions]
+mlkitGenaiPrompt = "1.0.0"
 compileSdk = "37"
 minSdk = "26"
 targetSdk = "37"
@@ -52,6 +53,7 @@ composeRules = "0.6.10"
 composeBom = "2026.09.00"
 
 [libraries]
+mlkit-genai-prompt = { group = "com.google.mlkit", name = "genai-prompt", version.ref = "mlkitGenaiPrompt" }
 androidx-benchmark-macro = { group = "androidx.benchmark", name = "benchmark-macro-junit4", version.ref = "benchmark" }
 androidx-uiautomator = { group = "androidx.test.uiautomator", name = "uiautomator", version.ref = "uiautomator" }
 androidx-profileinstaller = { group = "androidx.profileinstaller", name = "profileinstaller", version.ref = "profileinstaller" }
