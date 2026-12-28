@@ -5,7 +5,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-class PostHogAnalyticsTest {
+class PostHogClientTest {
     @Test
     fun anEventOfPostHogItselfIsNotSent() {
         assertNull(PostHogEvent("\$exception", "id", mutableMapOf("message" to "Gym")).onlyOurs())

@@ -39,6 +39,9 @@ enum class SyncProblem {
 
     /** A newer version of the app wrote something that this one doesn't know. */
     APP_TOO_OLD,
+
+    /** We turned the sync off for everybody. */
+    PAUSED,
     OTHER
 }
 

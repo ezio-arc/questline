@@ -41,6 +41,11 @@ internal fun PanelRows(
             },
             detail = PanelTexts.DETAIL
         )
+        if (panel.isOn && health.isPaused) {
+            PanelTexts.problem(PanelProblem.PAUSED)?.let {
+                Notice(it, QuestlineIcons.Warning, Modifier.padding(Spacing.l))
+            }
+        }
         if (panel.isOn && !health.isAllowed) {
             Notice(
                 text = PanelTexts.NOT_ALLOWED,

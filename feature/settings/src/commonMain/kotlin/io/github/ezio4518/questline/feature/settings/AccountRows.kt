@@ -150,6 +150,7 @@ private fun SyncProblem.text() = when (this) {
     SyncProblem.OFFLINE -> AccountTexts.OFFLINE
     SyncProblem.SIGNED_OUT -> AccountTexts.SIGNED_OUT
     SyncProblem.APP_TOO_OLD -> AccountTexts.APP_TOO_OLD
+    SyncProblem.PAUSED -> AccountTexts.PAUSED
     SyncProblem.OTHER -> AccountTexts.FAILED
 }
 

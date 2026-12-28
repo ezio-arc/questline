@@ -17,6 +17,7 @@ import io.github.ezio4518.questline.core.sync.SyncOutcome
 import io.github.ezio4518.questline.core.sync.SyncProblem
 import io.github.ezio4518.questline.core.sync.User
 import io.github.ezio4518.questline.core.testing.FakeClock
+import io.github.ezio4518.questline.core.testing.FakeStopSource
 import io.github.ezio4518.questline.core.testing.FakeSyncServer
 import io.github.ezio4518.questline.core.testing.InMemorySessionStore
 import io.github.ezio4518.questline.core.testing.InMemorySettingsRepository
@@ -61,7 +62,9 @@ class BackupTest {
         val quests = testQuests(storage.tasks, scope, clock, settings = settings)
         private val account = Account(Supabase(Backend("https://quest.test", "")), sessions, clock)
         private val engine = SyncEngine({ server }, storage.sync, RecordingLogger())
-        val backup = Backup(account, engine, quests, scope, clock)
+        val source = FakeStopSource()
+        private val stops = RemoteStops(settings, source)
+        val backup = Backup(account, engine, quests, scope, stops, clock)
         val changes = OwnChanges(storage.tasks, settings, storage.sync, backup)
 
         suspend fun add(title: String, tier: Tier = Tier.SIDE): TaskId {
@@ -106,6 +109,22 @@ class BackupTest {
         server.problem = null
         phone.backup.sync()
         assertNull(phone.state().problem)
+    }
+
+    @Test
+    fun aStoppedSyncSendsNothingAndGoesOnAfterwards() = runTest {
+        val phone = Phone(backgroundScope)
+        phone.add("Visa")
+        phone.source.stopped.value = setOf(Stoppable.SYNC)
+
+        phone.backup.sync()
+        assertEquals(SyncProblem.PAUSED, phone.state().problem)
+        assertEquals(emptyMap(), server.rows)
+
+        phone.source.stopped.value = emptySet()
+        phone.backup.sync()
+        assertNull(phone.state().problem)
+        assertEquals(MORNING, phone.state().syncedAt)
     }
 
     @Test

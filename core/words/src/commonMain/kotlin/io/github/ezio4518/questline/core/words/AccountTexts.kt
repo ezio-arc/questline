@@ -24,6 +24,9 @@ object AccountTexts {
     const val SIGNED_OUT = "Your login has ended. Sign in again to go on. Your tasks are all here."
     const val APP_TOO_OLD =
         "Another phone has a newer Questline. Update this one to go on. Nothing is lost."
+    const val PAUSED =
+        "We found a problem with the backup, so it is off for now. Your tasks are safe on this " +
+            "phone, and it goes on by itself."
     const val FAILED = "The backup didn't work. Questline tries again by itself."
 
     const val SIGN_IN_OFFLINE = "No connection. Try again when you are online."

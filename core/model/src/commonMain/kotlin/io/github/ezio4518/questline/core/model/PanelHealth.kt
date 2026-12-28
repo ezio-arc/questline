@@ -1,21 +1,24 @@
 package io.github.ezio4518.questline.core.model
 
 /**
- * What the phone does to the edge panel.
+ * What holds the edge panel back.
  *
  * @property isAllowed whether it may lie above other apps.
  * @property isSpared whether the battery saver leaves the app alone.
  * @property wasStopped whether the phone ended the panel, and only opening the app brought it back.
+ * @property isPaused whether we turned it off for everybody.
  */
 data class PanelHealth(
     val isAllowed: Boolean = true,
     val isSpared: Boolean = true,
     val wasStopped: Boolean = false,
-    val brand: PhoneBrand = PhoneBrand.OTHER
+    val brand: PhoneBrand = PhoneBrand.OTHER,
+    val isPaused: Boolean = false
 ) {
     /** What the user has to do something about, or null. */
     fun problem(settings: PanelSettings): PanelProblem? = when {
         !settings.isOn -> null
+        isPaused -> PanelProblem.PAUSED
         !isAllowed -> PanelProblem.NOT_ALLOWED
         wasStopped -> PanelProblem.STOPPED
         else -> null
@@ -30,7 +33,10 @@ enum class PanelProblem {
     CRASHED,
 
     /** Android didn't let it start again in the background. */
-    START_REFUSED
+    START_REFUSED,
+
+    /** We turned it off for everybody. */
+    PAUSED
 }
 
 /** Brands that end apps in the background, each with a setting of its own against it. */

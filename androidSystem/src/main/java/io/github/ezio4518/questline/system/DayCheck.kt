@@ -6,6 +6,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import io.github.ezio4518.questline.core.data.RemoteStops
 import io.github.ezio4518.questline.core.notices.NoticeEngine
 import java.util.concurrent.TimeUnit
 import org.koin.core.component.KoinComponent
@@ -22,9 +23,12 @@ class DayCheck(context: Context, parameters: WorkerParameters) :
     CoroutineWorker(context, parameters),
     KoinComponent {
     private val engine: NoticeEngine by inject()
+    private val stops: RemoteStops by inject()
 
     override suspend fun doWork(): Result {
         engine.tick()
+        // Also for the backup, which runs when nobody opens the app.
+        stops.refresh()
         return Result.success()
     }
 

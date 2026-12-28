@@ -22,9 +22,14 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ezio4518.questline.core.data.SettingsRepository
+import io.github.ezio4518.questline.core.data.StopSource
+import io.github.ezio4518.questline.core.data.Stoppable
 import io.github.ezio4518.questline.core.model.HandleSettings
+import io.github.ezio4518.questline.core.model.PanelProblem
 import io.github.ezio4518.questline.core.model.PanelSettings
 import io.github.ezio4518.questline.core.model.PanelSide
+import io.github.ezio4518.questline.core.words.PanelTexts
+import io.github.ezio4518.questline.logging.LocalStops
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.plus
@@ -196,6 +201,22 @@ class PanelFlowTest {
         waitFor { isRunning() }
         turn(isOn = false)
         waitFor { !isRunning() }
+    }
+
+    @Test
+    fun aStopFromAfarEndsThePanelAndTakingItBackBringsItBack() {
+        val stopped = (GlobalContext.get().get<StopSource>() as LocalStops).stopped
+        allow(isAllowed = true)
+        turn(isOn = true)
+        waitFor { isRunning() }
+        try {
+            stopped.value = setOf(Stoppable.PANEL)
+            waitFor { !isRunning() }
+            app.waitForText(PanelTexts.problem(PanelProblem.PAUSED).orEmpty())
+        } finally {
+            stopped.value = emptySet()
+        }
+        waitFor { isRunning() }
     }
 
     @Test

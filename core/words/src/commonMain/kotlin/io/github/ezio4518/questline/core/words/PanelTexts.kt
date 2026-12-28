@@ -40,6 +40,9 @@ object PanelTexts {
     fun problem(problem: PanelProblem): String? = when (problem) {
         PanelProblem.NOT_ALLOWED -> "The edge panel needs your permission."
         PanelProblem.STOPPED -> "Your phone stopped the edge panel."
+        PanelProblem.PAUSED ->
+            "We found a problem with the edge panel, so it is off for now. It comes back by itself."
+
         PanelProblem.CRASHED, PanelProblem.START_REFUSED -> null
     }
 

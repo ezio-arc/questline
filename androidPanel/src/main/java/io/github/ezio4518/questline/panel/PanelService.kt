@@ -21,7 +21,9 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.ezio4518.questline.core.analytics.AnalyticsTracker
 import io.github.ezio4518.questline.core.data.CalendarFeed
 import io.github.ezio4518.questline.core.data.Quests
+import io.github.ezio4518.questline.core.data.RemoteStops
 import io.github.ezio4518.questline.core.data.SettingsRepository
+import io.github.ezio4518.questline.core.data.Stoppable
 import io.github.ezio4518.questline.core.data.Surface
 import io.github.ezio4518.questline.core.model.AppSettings
 import io.github.ezio4518.questline.core.notices.NoticeEngine
@@ -38,6 +40,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 
@@ -52,6 +55,7 @@ class PanelService : Service() {
     private val care: PanelCareOnPhone by inject()
     private val analytics: AnalyticsTracker by inject()
     private val notices: NoticeEngine by inject()
+    private val stops: RemoteStops by inject()
     private val appScope: CoroutineScope by inject()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val guard by lazy {
@@ -143,10 +147,10 @@ class PanelService : Service() {
             }
         }
         scope.launch {
-            settings.settings.collect {
-                shown = it
-                if (it.panel.isOn) {
-                    windows.show(it)
+            combine(settings.settings, stops.stopped, ::Pair).collect { (settings, stopped) ->
+                shown = settings
+                if (settings.panel.isOn && Stoppable.PANEL !in stopped) {
+                    windows.show(settings)
                 } else {
                     guard.end()
                     stopSelf()

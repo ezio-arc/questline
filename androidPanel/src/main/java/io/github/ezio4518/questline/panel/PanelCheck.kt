@@ -9,7 +9,9 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.github.ezio4518.questline.core.analytics.AnalyticsTracker
 import io.github.ezio4518.questline.core.data.PanelCare
+import io.github.ezio4518.questline.core.data.RemoteStops
 import io.github.ezio4518.questline.core.data.SettingsRepository
+import io.github.ezio4518.questline.core.data.Stoppable
 import io.github.ezio4518.questline.core.model.PanelProblem
 import io.github.ezio4518.questline.core.notices.NoticeEngine
 import java.util.concurrent.TimeUnit
@@ -27,11 +29,14 @@ class PanelCheck(private val context: Context, parameters: WorkerParameters) :
     private val care: PanelCare by inject()
     private val analytics: AnalyticsTracker by inject()
     private val notices: NoticeEngine by inject()
+    private val stops: RemoteStops by inject()
 
     override suspend fun doWork(): Result {
         val isOn = settings.settings.first().panel.isOn
         if (!isOn) WorkManager.getInstance(context).cancelUniqueWork(NAME)
-        if (isOn && !PanelService.isRunning && context.canShowPanel()) {
+        if (isOn) stops.refresh()
+        val isWanted = isOn && !stops.isStopped(Stoppable.PANEL)
+        if (isWanted && !PanelService.isRunning && context.canShowPanel()) {
             try {
                 PanelService.start(context)
             } catch (_: IllegalStateException) {

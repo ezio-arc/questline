@@ -1,6 +1,6 @@
 # 19. No Maestro, and no feature flags yet
 
-**Status:** In use, open for a veto. It replaces "Maestro for the happy paths" in the first version of `ENGINEERING.md`.
+**Status:** In use, open for a veto. It replaces "Maestro for the happy paths" in the first version of `ENGINEERING.md`. The part about feature flags is replaced by [decision 21](0021-remote-stops.md).
 
 ## Maestro
 

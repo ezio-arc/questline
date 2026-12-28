@@ -2,6 +2,7 @@ package io.github.ezio4518.questline
 
 import android.content.Context
 import android.os.Build
+import androidx.core.content.pm.PackageInfoCompat
 import io.github.ezio4518.questline.core.analytics.Analytics
 import io.github.ezio4518.questline.core.analytics.AnalyticsTracker
 import io.github.ezio4518.questline.core.analytics.PermissionAnswers
@@ -12,6 +13,8 @@ import io.github.ezio4518.questline.core.data.OwnChanges
 import io.github.ezio4518.questline.core.data.PanelCare
 import io.github.ezio4518.questline.core.data.PhoneCalendar
 import io.github.ezio4518.questline.core.data.Quests
+import io.github.ezio4518.questline.core.data.RemoteStops
+import io.github.ezio4518.questline.core.data.StopSource
 import io.github.ezio4518.questline.core.data.Storage
 import io.github.ezio4518.questline.core.data.Surface
 import io.github.ezio4518.questline.core.data.openSettingsRepository
@@ -45,9 +48,12 @@ import io.github.ezio4518.questline.feature.today.TodayViewModel
 import io.github.ezio4518.questline.feature.upcoming.UpcomingViewModel
 import io.github.ezio4518.questline.feature.vault.VaultViewModel
 import io.github.ezio4518.questline.logging.CrashReports
+import io.github.ezio4518.questline.logging.LocalStops
 import io.github.ezio4518.questline.logging.LogcatAnalytics
 import io.github.ezio4518.questline.logging.LogcatLogger
 import io.github.ezio4518.questline.logging.PostHogAnalytics
+import io.github.ezio4518.questline.logging.PostHogClient
+import io.github.ezio4518.questline.logging.PostHogStops
 import io.github.ezio4518.questline.logging.ScreenRecording
 import io.github.ezio4518.questline.panel.PanelCareOnPhone
 import io.github.ezio4518.questline.panel.PanelLinks
@@ -83,16 +89,24 @@ val appModule = module {
     single<SessionStore> { StoredSession(androidContext()) }
     single { Account(get(), get()) }
     single { SyncEngine({ user -> SupabaseSyncClient(get(), get(), user) }, get(), get()) }
-    single { Backup(get(), get(), get(), get()) }
+    single { Backup(get(), get(), get(), get(), get()) }
     single { OwnChanges(get(), get(), get(), get()) }
     single<PhoneCalendar> { CalendarOnPhone(androidContext()) }
     single { CalendarFeed(get(), get(), get()) }
-    single { analytics(androidContext(), get()) }
+    single { PostHogClient(androidContext()) }
+    single<Analytics> {
+        if (androidContext().isDebuggable) LogcatAnalytics() else PostHogAnalytics(get(), get())
+    }
+    single<StopSource> {
+        val context = androidContext()
+        if (context.isDebuggable) LocalStops() else PostHogStops(get(), context.versionCode())
+    }
+    single { RemoteStops(get(), get()) }
     single { AnalyticsTracker(get(), get(), get()) }
-    single { ScreenRecording(get()) }
+    single { ScreenRecording(get(), get()) }
     single { PermissionAnswers(get(), get()) }
     single<PanelLinks> { LinksFromPanel(androidContext()) }
-    single { PanelCareOnPhone(androidContext(), get()) } bind PanelCare::class
+    single { PanelCareOnPhone(androidContext(), get(), get(), get()) } bind PanelCare::class
     single<NoticeCare> { NoticeCareOnPhone(androidContext(), get(), get()) }
     single<NoticeLinks> { LinksToApp(androidContext()) }
     single<NoticeLogStore> { StoredNoticeLog(androidContext()) }
@@ -125,8 +139,8 @@ val appModule = module {
     viewModel { SettingsViewModel(get(), get(), get(), get(), get()) }
 }
 
-private fun analytics(context: Context, scope: CoroutineScope): Analytics =
-    if (context.isDebuggable) LogcatAnalytics() else PostHogAnalytics(context, scope)
+private fun Context.versionCode(): Int =
+    PackageInfoCompat.getLongVersionCode(packageManager.getPackageInfo(packageName, 0)).toInt()
 
 private fun aboutApp(context: Context) = AboutApp(
     version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty(),

@@ -41,6 +41,7 @@ class Backup(
     private val engine: SyncEngine,
     private val quests: Quests,
     private val scope: CoroutineScope,
+    private val stops: RemoteStops,
     private val clock: Clock = Clock.System
 ) {
     private class Progress(val running: Int = 0, val problem: SyncProblem? = null)
@@ -79,7 +80,11 @@ class Backup(
         progress.update { Progress(it.running + 1, it.problem) }
         var outcome: SyncOutcome? = null
         try {
-            outcome = engine.sync(userId)
+            outcome = if (stops.isStopped(Stoppable.SYNC)) {
+                SyncOutcome.Failed(SyncProblem.PAUSED)
+            } else {
+                engine.sync(userId)
+            }
         } finally {
             val problem = (outcome as? SyncOutcome.Failed)?.problem
             progress.update { Progress(it.running - 1, problem) }

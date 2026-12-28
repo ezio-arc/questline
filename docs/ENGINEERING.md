@@ -43,6 +43,7 @@
 | Calendar | The calendar store of Android, behind the port `PhoneCalendar` | One permission, no login, no review by Google, works offline ([decision 16](adr/0016-phone-calendar.md)) | Google Calendar REST v3 (second login, OAuth review, a company can forbid it) |
 | Ranking | Fractional indexing (LexoRank-style string keys) | Drag = 1 row update, syncs without reindex storms | Integer positions |
 | Analytics | **PostHog** (free tier ~1M events/mo) | Real funnels/retention for §10 dashboards (activation, ghost rate, panel share); open source, self-hostable (E9); opt-out toggle | Firebase Analytics (marketing-style dashboards; §10 questions need BigQuery export + hand-written SQL) |
+| Feature flags | **PostHog**, only to turn a part off ([decision 21](adr/0021-remote-stops.md)) | Already in the app, free | Firebase Remote Config, our own table |
 | Session replay | **Microsoft Clarity** (Android SDK, fully free) | Only unlimited-free replay; text masking ON everywhere (§10: titles never leave device) | UXCam/Smartlook/Sentry/PostHog replay (caps or cost) |
 | Crash | Firebase Crashlytics | Free with **no caps**; release gate is crash-free 99.5% | Sentry (free tier ~5k errors/mo — one crash-loop exhausts it) |
 | CI/CD | GitHub Actions → Gradle Play Publisher (internal track) | Solo-dev automation; artifacts on every main build | Bitrise, manual uploads |
@@ -167,7 +168,7 @@ Chrome, WhatsApp ─ share ─► ShareActivity ─► readShared() ─► quick
 - **Who wins when both phones changed one field**: the later change by the user. A rollover doesn't count as one, so a phone that wakes up late never takes a decision back. For settings, the server wins.
 - **A row that this app can't read** (from a newer version) stops the sync with "update the app". Nothing is lost on either side.
 - **Server schema** (`supabase/migrations`): `sync_row` holds one JSON body for each task, checklist item, push, day and the settings, `sync_head` counts the pushes of a user. Row Level Security `user_id = auth.uid()` so each user can only ever read/write their own rows — enforced by the DB itself, not app code.
-- **Auth**: Credential Manager (Android) → Supabase Auth Google provider. V1.5 adds Apple provider + account linking. Calendar scope is a *separate* incremental OAuth consent at the connect step (spec §6 F1), tokens in Android Keystore-backed storage.
+- **Auth**: Credential Manager (Android) → Supabase Auth Google provider. V1.5 adds Apple provider + account linking. The calendar needs no login ([decision 16](adr/0016-phone-calendar.md)).
 - **When it syncs**: when the app opens (the day waits for it at most 3 seconds), 5 seconds after a change (`SoonSync`, waits for a network), and every 6 hours (`RegularSync`), so that reminders fit even when nobody opens the app.
 - **The login on the phone** (`account.xml`): in the app's own folder, not in the backup of the phone, and never in a log. The access token lasts an hour. `Account` renews it, one call at a time, because the server ends a login whose refresh token is used twice.
 - **Sign-in**: Google's own sheet (Credential Manager) gives a token, and Supabase checks it. Google gets the hash of a random number and Supabase the number itself, so a stolen token is no use alone.
@@ -176,7 +177,7 @@ Chrome, WhatsApp ─ share ─► ShareActivity ─► readShared() ─► quick
 - **When the server ends the login**, the app says so and keeps all tasks. Without a network it stays signed in.
 - **Free-tier keep-alive**: `keep-server-awake.yml` calls `ping()` once a day from GitHub Actions, until real traffic exists (Supabase free projects pause after ~7 idle days; local app keeps working — only sync fails while paused). GitHub stops a schedule after 60 days without a commit in the repo and sends a mail about it, so the workflow then has to be turned on again.
 - Export: Settings → Data writes a CSV of the tasks (for a spreadsheet) or a JSON of every row that a backup has. The system screen asks where the file goes, so the app has no storage permission. The JSON uses the row format of the sync, and `format` goes up when an old reader would misread it.
-- Delete account: Supabase purge (cascade delete by user_id) + local wipe + sign-out, typed confirmation (spec §6 F11).
+- Delete account: Supabase purge (cascade delete by user_id) + sign-out, typed confirmation (spec §6 F11). The tasks on the phone stay.
 
 ## 6. Calendar
 

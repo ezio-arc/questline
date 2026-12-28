@@ -27,7 +27,9 @@ import io.github.ezio4518.questline.core.data.Backup
 import io.github.ezio4518.questline.core.data.NoticeCare
 import io.github.ezio4518.questline.core.data.PanelCare
 import io.github.ezio4518.questline.core.data.Quests
+import io.github.ezio4518.questline.core.data.RemoteStops
 import io.github.ezio4518.questline.core.data.SettingsRepository
+import io.github.ezio4518.questline.core.data.Stoppable
 import io.github.ezio4518.questline.core.logging.Logger
 import io.github.ezio4518.questline.core.logging.debug
 import io.github.ezio4518.questline.core.model.CalendarProblem
@@ -51,7 +53,6 @@ import io.github.ezio4518.questline.panel.canShowPanel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.get
 import org.koin.android.ext.android.inject
@@ -71,6 +72,7 @@ class MainActivity : ComponentActivity() {
     private val analytics: AnalyticsTracker by inject()
     private val answers: PermissionAnswers by inject()
     private val recording: ScreenRecording by inject()
+    private val stops: RemoteStops by inject()
     private val prompts: PromptsViewModel by viewModel()
     private val rituals: OpenRitual by viewModel()
 
@@ -101,6 +103,9 @@ class MainActivity : ComponentActivity() {
                 backup.syncBeforeTheDay()
                 quests.keepDayOpen()
             }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { stops.refresh() }
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -166,8 +171,10 @@ class MainActivity : ComponentActivity() {
     /** Also after the user came back from the screen with the permission. */
     private suspend fun keepPanelOn() {
         panelCare.check()
-        settingsRepository.settings.map { it.panel.isOn }.distinctUntilChanged().collect { isOn ->
-            if (isOn && canShowPanel()) PanelService.start(this)
+        combine(settingsRepository.settings, stops.stopped) { settings, stopped ->
+            settings.panel.isOn && Stoppable.PANEL !in stopped
+        }.distinctUntilChanged().collect { isWanted ->
+            if (isWanted && canShowPanel()) PanelService.start(this)
         }
     }
 

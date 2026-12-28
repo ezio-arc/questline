@@ -6,25 +6,29 @@ import com.microsoft.clarity.ClarityConfig
 import curtains.Curtains
 import curtains.OnRootViewAddedListener
 import io.github.ezio4518.questline.CLARITY_PROJECT
+import io.github.ezio4518.questline.core.data.RemoteStops
 import io.github.ezio4518.questline.core.data.SettingsRepository
+import io.github.ezio4518.questline.core.data.Stoppable
 import io.github.ezio4518.questline.isDebuggable
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 
 /**
  * Records with Clarity how the user moves through the screens, for as long as they agree to share
  * the usage. Every text and picture is hidden before a recording is stored or sent.
  */
-class ScreenRecording(private val settings: SettingsRepository) {
+class ScreenRecording(private val settings: SettingsRepository, private val stops: RemoteStops) {
     private var isStarted = false
 
     /** Runs until it is cancelled, on the main thread. [activity] has to be on the screen. */
     suspend fun follow(activity: Activity) {
         if (activity.isDebuggable) return
-        settings.settings.map { it.shareUsage }.distinctUntilChanged().collect { isAgreed ->
+        combine(settings.settings, stops.stopped) { settings, stopped ->
+            settings.shareUsage && Stoppable.RECORDING !in stopped
+        }.distinctUntilChanged().collect { isWanted ->
             when {
-                isStarted -> if (isAgreed) Clarity.resume() else Clarity.pause()
-                isAgreed -> start(activity)
+                isStarted -> if (isWanted) Clarity.resume() else Clarity.pause()
+                isWanted -> start(activity)
             }
         }
     }

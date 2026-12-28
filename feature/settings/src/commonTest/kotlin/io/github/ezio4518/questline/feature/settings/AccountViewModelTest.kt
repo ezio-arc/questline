@@ -1,6 +1,7 @@
 package io.github.ezio4518.questline.feature.settings
 
 import io.github.ezio4518.questline.core.data.Backup
+import io.github.ezio4518.questline.core.data.RemoteStops
 import io.github.ezio4518.questline.core.sync.Account
 import io.github.ezio4518.questline.core.sync.Backend
 import io.github.ezio4518.questline.core.sync.Pull
@@ -10,8 +11,10 @@ import io.github.ezio4518.questline.core.sync.SyncProblem
 import io.github.ezio4518.questline.core.sync.SyncRow
 import io.github.ezio4518.questline.core.sync.SyncStore
 import io.github.ezio4518.questline.core.testing.FakeClock
+import io.github.ezio4518.questline.core.testing.FakeStopSource
 import io.github.ezio4518.questline.core.testing.FakeSyncServer
 import io.github.ezio4518.questline.core.testing.InMemorySessionStore
+import io.github.ezio4518.questline.core.testing.InMemorySettingsRepository
 import io.github.ezio4518.questline.core.testing.InMemoryTaskRepository
 import io.github.ezio4518.questline.core.testing.RecordingLogger
 import io.github.ezio4518.questline.core.testing.testQuests
@@ -94,7 +97,8 @@ class AccountViewModelTest {
         val quests = testQuests(InMemoryTaskRepository(), backgroundScope, clock)
         val scope: CoroutineScope = backgroundScope
         val sync = SyncEngine({ server }, NoRows, RecordingLogger())
-        val backup = Backup(account, sync, quests, scope, clock)
+        val stops = RemoteStops(InMemorySettingsRepository(), FakeStopSource())
+        val backup = Backup(account, sync, quests, scope, stops, clock)
         return AccountViewModel(account, backup, { erased++ }, quests, main).also { model ->
             backgroundScope.launch { model.state.collect() }
             runCurrent()

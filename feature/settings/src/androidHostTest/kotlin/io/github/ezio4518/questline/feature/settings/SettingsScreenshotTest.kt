@@ -104,6 +104,16 @@ class SettingsScreenshotTest {
     }
 
     @Test
+    fun panelAndBackupArePaused() {
+        val backup = BackupState(User("me", "me@example.com"), problem = SyncProblem.PAUSED)
+        shoot(
+            AppSettings(panel = PanelSettings(isOn = true)),
+            health = PanelHealth(isPaused = true),
+            account = AccountState(backup)
+        )
+    }
+
+    @Test
     fun loginHasEnded() {
         paparazzi.unsafeUpdateConfig(DeviceConfig.PIXEL_6A)
         shoot(

@@ -12,6 +12,7 @@ class PanelHealthTest {
         assertEquals(null, health.problem(PanelSettings(isOn = false)))
         assertEquals(PanelProblem.NOT_ALLOWED, health.problem(on))
         assertEquals(PanelProblem.STOPPED, health.copy(isAllowed = true).problem(on))
+        assertEquals(PanelProblem.PAUSED, health.copy(isPaused = true).problem(on))
         assertEquals(null, PanelHealth().problem(on))
     }
 
