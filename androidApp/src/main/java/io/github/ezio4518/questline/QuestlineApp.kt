@@ -12,6 +12,7 @@ import io.github.ezio4518.questline.system.CalendarCheck
 import io.github.ezio4518.questline.system.DayCheck
 import io.github.ezio4518.questline.system.RegularSync
 import io.github.ezio4518.questline.system.SoonSync
+import io.github.ezio4518.questline.update.UpdateCheck
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -35,6 +36,8 @@ class QuestlineApp : Application() {
         koin.get<MissedDays>().startIn(scope)
         koin.get<NoticeEngine>().startIn(scope)
         scope.launch(Dispatchers.IO) { DayCheck.schedule(this@QuestlineApp) }
+        // The debug app has no release that could replace it.
+        if (!isDebuggable) scope.launch(Dispatchers.IO) { UpdateCheck.schedule(this@QuestlineApp) }
         scope.launch(Dispatchers.IO) { CalendarCheck.follow(this@QuestlineApp, koin.get()) }
         scope.launch(Dispatchers.IO) { RegularSync.follow(this@QuestlineApp, koin.get()) }
         scope.launch(Dispatchers.IO) {

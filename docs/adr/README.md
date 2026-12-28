@@ -27,3 +27,4 @@ A decision that changes gets a new page. The old one stays, and its status names
 | 19 | [No Maestro, and no feature flags yet](0019-no-maestro.md) | In use, open for a veto. The flags are replaced by 21 |
 | 20 | [Clarity records the screens, and the app hides every text itself](0020-hidden-recordings.md) | In use, open for a veto |
 | 21 | [Feature flags only stop things](0021-remote-stops.md) | In use, open for a veto |
+| 22 | [The app updates itself from GitHub](0022-updates-by-itself.md) | Asked for by the owner. The way is open for a veto |

@@ -57,6 +57,7 @@ import io.github.ezio4518.questline.logging.PostHogStops
 import io.github.ezio4518.questline.logging.ScreenRecording
 import io.github.ezio4518.questline.panel.PanelCareOnPhone
 import io.github.ezio4518.questline.panel.PanelLinks
+import io.github.ezio4518.questline.panel.PanelService
 import io.github.ezio4518.questline.system.CalendarOnPhone
 import io.github.ezio4518.questline.system.NoticeCareOnPhone
 import io.github.ezio4518.questline.system.NoticeLinks
@@ -64,6 +65,8 @@ import io.github.ezio4518.questline.system.PhoneNotifier
 import io.github.ezio4518.questline.system.StoredNoticeLog
 import io.github.ezio4518.questline.system.StoredSession
 import io.github.ezio4518.questline.system.SystemAlarm
+import io.github.ezio4518.questline.update.ReleaseFeed
+import io.github.ezio4518.questline.update.Updates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -102,6 +105,10 @@ val appModule = module {
         if (context.isDebuggable) LocalStops() else PostHogStops(get(), context.versionCode())
     }
     single { RemoteStops(get(), get()) }
+    single {
+        val context = androidContext()
+        Updates(context, ReleaseFeed(RELEASES), context.versionCode(), get(), PanelService::isOpen)
+    }
     single { AnalyticsTracker(get(), get(), get()) }
     single { ScreenRecording(get(), get()) }
     single { PermissionAnswers(get(), get()) }

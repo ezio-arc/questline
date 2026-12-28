@@ -26,8 +26,10 @@ android {
 
     defaultConfig {
         applicationId = "io.github.ezio4518.questline"
-        versionCode = 1
-        versionName = "1.0"
+        // Each release has a number of its own, from tools/release.sh. Phones only take a higher one.
+        val release = providers.gradleProperty("release").orNull?.toInt()
+        versionCode = release ?: 1
+        versionName = if (release == null) "1.0" else "1.0.$release"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -52,6 +54,7 @@ androidComponents {
 dependencies {
     implementation(project(":androidPanel"))
     implementation(project(":androidSystem"))
+    implementation(project(":androidUpdate"))
     implementation(project(":feature:components"))
     implementation(project(":feature:onboarding"))
     implementation(project(":feature:prompts"))

@@ -102,6 +102,7 @@ class PanelService : Service() {
         scope.cancel()
         windows?.remove()
         isRunning = false
+        isOpen = false
         super.onDestroy()
     }
 
@@ -116,8 +117,17 @@ class PanelService : Service() {
 
     private fun showWindows() {
         visit.startIn(scope)
-        val windows = PanelWindows(overlayContext(), onOpen = visit::open, onHide = visit::end)
-            .also { this.windows = it }
+        val windows = PanelWindows(
+            overlayContext(),
+            onOpen = {
+                isOpen = true
+                visit.open()
+            },
+            onHide = {
+                isOpen = false
+                visit.end()
+            }
+        ).also { this.windows = it }
         val models = ViewModelProvider(
             windows.viewModelStoreOwner,
             viewModelFactory {
@@ -195,6 +205,11 @@ class PanelService : Service() {
     companion object {
         @Volatile
         internal var isRunning = false
+            private set
+
+        /** Whether the user looks at the panel. */
+        @Volatile
+        var isOpen = false
             private set
 
         /**

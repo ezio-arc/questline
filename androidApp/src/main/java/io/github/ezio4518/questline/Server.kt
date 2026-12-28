@@ -15,5 +15,8 @@ internal const val GOOGLE_WEB_CLIENT =
 /** Lets the app send events to our PostHog project, and read nothing. Also public. */
 internal const val POSTHOG_TOKEN = "phc_mnnBWUM2ZafL4tf2U8rkotH8qtbAyRH4euwXqCnTknwy"
 
+/** Where the app gets its next version from. */
+internal const val RELEASES = "https://github.com/ezio4518/questline/releases"
+
 /** Lets the app send recordings to our Clarity project. Also public. */
 internal const val CLARITY_PROJECT = "zzn1n2yprn"

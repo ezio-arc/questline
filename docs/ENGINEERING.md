@@ -85,6 +85,7 @@ questline/
 ├── androidApp/    # activity, DI wiring
 ├── androidPanel/  # overlay service, handle window, panel window, panel health
 ├── androidSystem/ # alarms, notifications, boot receiver, share-to-app, backup hooks
+├── androidUpdate/ # brings each new release on the phone, not for Google Play
 └── iosApp/        # V1.5: CMP shell + Swift widgets/Live Activities target
 ```
 
@@ -236,6 +237,7 @@ task or meeting changed · alarm rings · boot · update · clock or time zone c
 
 - GitHub Actions: PR → lint + unit + screenshot; main → assemble + Play **internal** track (Gradle Play Publisher). Tags → closed beta track.
 - Build types: `debug`, `beta`, `release`. Secrets via GitHub OIDC → no keys in repo.
+- Until the app is on Google Play, `tools/release.sh` counts the version up and publishes the APK on GitHub, and the app installs it by itself ([releases.md](releases.md), [decision 22](adr/0022-updates-by-itself.md)).
 - Versioning: semver + Play versionCode from CI run number.
 
 ## 10. Milestones

@@ -26,8 +26,10 @@ import io.github.ezio4518.questline.core.model.NoticeProblem
 import io.github.ezio4518.questline.core.model.PanelProblem
 import io.github.ezio4518.questline.core.model.Ritual
 import io.github.ezio4518.questline.core.model.TaskId
+import io.github.ezio4518.questline.core.model.UpdateStep
 import io.github.ezio4518.questline.core.words.NoticeTexts
 import io.github.ezio4518.questline.core.words.PanelTexts
+import io.github.ezio4518.questline.core.words.UpdateTexts
 import io.github.ezio4518.questline.feature.components.CheerHost
 import io.github.ezio4518.questline.feature.components.MeetingActions
 import io.github.ezio4518.questline.feature.components.Notice
@@ -78,6 +80,7 @@ private sealed interface Screen {
  * @param panelProblem is shown on Today and leads to Settings.
  * @param offer stands on Today until [onOfferAnswer] gets the answer.
  * @param noticeProblem is shown on Today, and a tap on it calls [onNoticeFix].
+ * @param updateStep is shown on Today, and a tap on it calls [onUpdate].
  */
 @Composable
 fun QuestlineShell(
@@ -91,6 +94,8 @@ fun QuestlineShell(
     onOfferAnswer: (Offer, Boolean) -> Unit = { _, _ -> },
     noticeProblem: NoticeProblem? = null,
     onNoticeFix: (NoticeProblem) -> Unit = {},
+    updateStep: UpdateStep? = null,
+    onUpdate: () -> Unit = {},
     prompts: PromptsViewModel = koinViewModel(),
     rituals: OpenRitual = koinViewModel(),
     missed: MissedDays = koinInject()
@@ -103,7 +108,8 @@ fun QuestlineShell(
     val message by prompts.message.collectAsStateWithLifecycle()
     val banners = listOfNotNull(
         noticeProblem?.let { Banner(NoticeTexts.problem(it)) { onNoticeFix(it) } },
-        panelProblem?.let(PanelTexts::problem)?.let { Banner(it) { tab = Tab.SETTINGS } }
+        panelProblem?.let(PanelTexts::problem)?.let { Banner(it) { tab = Tab.SETTINGS } },
+        updateStep?.let { Banner(UpdateTexts.step(it), onUpdate) }
     )
     val meetings = remember(calendar, prompts) { meetingActions(calendar, prompts) }
     val screen = @Composable { screen: Screen ->

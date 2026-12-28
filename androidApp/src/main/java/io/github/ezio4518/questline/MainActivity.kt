@@ -50,6 +50,10 @@ import io.github.ezio4518.questline.feature.shell.offer
 import io.github.ezio4518.questline.logging.ScreenRecording
 import io.github.ezio4518.questline.panel.PanelService
 import io.github.ezio4518.questline.panel.canShowPanel
+import io.github.ezio4518.questline.update.UpdateCheck
+import io.github.ezio4518.questline.update.Updates
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -73,6 +77,7 @@ class MainActivity : ComponentActivity() {
     private val answers: PermissionAnswers by inject()
     private val recording: ScreenRecording by inject()
     private val stops: RemoteStops by inject()
+    private val updates: Updates by inject()
     private val prompts: PromptsViewModel by viewModel()
     private val rituals: OpenRitual by viewModel()
 
@@ -111,6 +116,7 @@ class MainActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 noticeCare.check()
                 calendar.check()
+                updates.look()
                 keepPanelOn()
             }
         }
@@ -127,6 +133,7 @@ class MainActivity : ComponentActivity() {
             settings?.takeIf { knowsUser }?.let {
                 SystemBars(it.isDark(isSystemInDarkTheme()))
                 val health by panelCare.health.collectAsStateWithLifecycle()
+                val updateStep by updates.step.collectAsStateWithLifecycle()
                 val noticeProblem by noticeProblem.collectAsStateWithLifecycle(null)
                 QuestlineTheme(it) {
                     QuestlineShell(
@@ -138,7 +145,9 @@ class MainActivity : ComponentActivity() {
                         offer = it.offer,
                         onOfferAnswer = ::answer,
                         noticeProblem = noticeProblem,
-                        onNoticeFix = ::fix
+                        onNoticeFix = ::fix,
+                        updateStep = updateStep,
+                        onUpdate = { lifecycleScope.launch { updates.goOn() } }
                     )
                 }
             }
@@ -152,6 +161,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         answers.appLeft()
+        if (!isDebuggable && !isChangingConfigurations) {
+            // The scope of the activity can end before the disk answers.
+            get<CoroutineScope>().launch(Dispatchers.IO) {
+                UpdateCheck.soon(applicationContext)
+            }
+        }
         super.onStop()
     }
 
