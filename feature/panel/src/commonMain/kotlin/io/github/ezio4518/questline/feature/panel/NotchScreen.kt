@@ -19,6 +19,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -32,9 +34,11 @@ import io.github.ezio4518.questline.core.model.EventLink
 import io.github.ezio4518.questline.core.rules.QuickAdd
 import io.github.ezio4518.questline.core.words.countdownText
 import io.github.ezio4518.questline.core.words.longText
+import io.github.ezio4518.questline.feature.components.LocalRowCursor
 import io.github.ezio4518.questline.feature.components.ProgressRing
 import io.github.ezio4518.questline.feature.components.QuickAddBar
 import io.github.ezio4518.questline.feature.components.QuickAddInput
+import io.github.ezio4518.questline.feature.components.RowCursor
 import io.github.ezio4518.questline.feature.components.SmallRing
 import io.github.ezio4518.questline.feature.components.TaskAction
 import io.github.ezio4518.questline.feature.components.UpNextChip
@@ -88,17 +92,28 @@ fun NotchScreen(
         if (ears != null && place.notch != null) {
             EarsRow(ears, place.notch, Modifier.align(Alignment.TopCenter).fadedOut(openness))
         }
-        Box(Modifier.fillMaxSize().fadedIn(openness)) {
-            if (today != null) {
-                Day(today, place, onAction, onEventOpen) {
-                    messageBar()
-                    QuickAddBar(onClick = { onDraftChange(QuickAddInput()) })
+        val cursor = remember { RowCursor() }
+        CompositionLocalProvider(LocalRowCursor provides cursor) {
+            Box(Modifier.fillMaxSize().fadedIn(openness)) {
+                if (today != null) {
+                    Day(today, place, onAction, onEventOpen) {
+                        messageBar()
+                        QuickAddBar(onClick = { onDraftChange(QuickAddInput()) })
+                    }
+                    val isFree = draft == null && prompt == null
+                    LaunchedEffect(isFree) { if (isFree) cursor.listen() else cursor.pause() }
+                    if (draft != null) {
+                        PanelQuickAdd(
+                            draft,
+                            today.date,
+                            onDraftChange,
+                            onAdd,
+                            Modifier.inside(place)
+                        )
+                    }
                 }
-                if (draft != null) {
-                    PanelQuickAdd(draft, today.date, onDraftChange, onAdd, Modifier.inside(place))
-                }
+                if (prompt != null) PanelPrompt(prompt, onAnswer, Modifier.inside(place))
             }
-            if (prompt != null) PanelPrompt(prompt, onAnswer, Modifier.inside(place))
         }
     }
 }

@@ -1,6 +1,7 @@
 package io.github.ezio4518.questline.feature.components
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
@@ -11,13 +12,14 @@ fun TaskMenu(
     task: TaskRowState,
     onAction: (TaskAction) -> Unit,
     modifier: Modifier = Modifier,
-    description: String? = null
+    description: String? = null,
+    state: RowMenuState = remember { RowMenuState() }
 ) {
     val words = QuestlineTheme.words
     val items = task.menu.map { action ->
         RowMenuItem(words.label(action), action.icon) { onAction(action) }
     }
-    RowMenu(items, description, modifier)
+    RowMenu(items, description, modifier, state)
 }
 
 private val TaskAction.icon: ImageVector

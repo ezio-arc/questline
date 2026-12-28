@@ -10,10 +10,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -31,16 +28,16 @@ import androidx.compose.ui.unit.dp
 internal fun RowMenu(
     items: List<RowMenuItem>,
     description: String?,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    state: RowMenuState = remember { RowMenuState() }
 ) {
-    var isOpen by remember { mutableStateOf(false) }
     Box(modifier) {
         Box(
             modifier = Modifier
-                .size(48.dp)
+                .size(touchTarget)
                 .clip(CircleShape)
                 .then(if (description == null) Modifier.clearAndSetSemantics {} else Modifier)
-                .clickable(role = Role.Button) { isOpen = true },
+                .clickable(role = Role.Button) { state.isOpen = true },
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -50,12 +47,12 @@ internal fun RowMenu(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+        DropdownMenu(expanded = state.isOpen, onDismissRequest = { state.isOpen = false }) {
             for (item in items) {
                 DropdownMenuItem(
                     text = { Text(item.text) },
                     onClick = {
-                        isOpen = false
+                        state.isOpen = false
                         item.onClick()
                     },
                     leadingIcon = { Icon(item.icon, contentDescription = null) }

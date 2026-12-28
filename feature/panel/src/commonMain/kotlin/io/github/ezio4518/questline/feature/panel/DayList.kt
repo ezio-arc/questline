@@ -17,6 +17,7 @@ import androidx.compose.ui.unit.dp
 import io.github.ezio4518.questline.core.model.Tier
 import io.github.ezio4518.questline.feature.components.CleanSweepCard
 import io.github.ezio4518.questline.feature.components.Fold
+import io.github.ezio4518.questline.feature.components.RowKeys
 import io.github.ezio4518.questline.feature.components.TaskAction
 import io.github.ezio4518.questline.feature.components.TaskRowState
 import io.github.ezio4518.questline.feature.components.rememberSectionDrag
@@ -51,29 +52,34 @@ internal fun DayList(
     }
     var showsTomorrow by remember(today.date) { mutableStateOf(false) }
     var showsDone by remember(today.date) { mutableStateOf(true) }
-    LazyColumn(modifier = modifier, state = listState, contentPadding = contentPadding) {
-        top()
-        if (tiers.all { it.tasks.isEmpty() } && today.mainTotal == 0) {
-            item(key = "empty") {
-                Text(
-                    text = QuestlineTheme.words.emptyToday,
-                    modifier = Modifier.padding(vertical = 40.dp),
-                    style = MaterialTheme.typography.titleMedium
-                )
-            }
-        } else {
-            for (tier in TIERS) {
-                if (tier == Tier.MAIN && today.isSwept) {
-                    item(key = "swept") { CleanSweepCard(Modifier.padding(top = Spacing.l)) }
-                } else {
-                    tierList(tier, drag, onAction)
+    val rows = tiers.flatMap { it.tasks } +
+        (if (today.isSwept && showsTomorrow) today.tomorrow else emptyList()) +
+        (if (showsDone) today.done else emptyList())
+    RowKeys(rows, listState, onAction, modifier) {
+        LazyColumn(state = listState, contentPadding = contentPadding) {
+            top()
+            if (tiers.all { it.tasks.isEmpty() } && today.mainTotal == 0) {
+                item(key = "empty") {
+                    Text(
+                        text = QuestlineTheme.words.emptyToday,
+                        modifier = Modifier.padding(vertical = 40.dp),
+                        style = MaterialTheme.typography.titleMedium
+                    )
+                }
+            } else {
+                for (tier in TIERS) {
+                    if (tier == Tier.MAIN && today.isSwept) {
+                        item(key = "swept") { CleanSweepCard(Modifier.padding(top = Spacing.l)) }
+                    } else {
+                        tierList(tier, drag, onAction)
+                    }
+                }
+                if (today.isSwept) {
+                    tomorrow(today.tomorrow, showsTomorrow, { showsTomorrow = it }, onAction)
                 }
             }
-            if (today.isSwept) {
-                tomorrow(today.tomorrow, showsTomorrow, { showsTomorrow = it }, onAction)
-            }
+            doneToday(today.done, showsDone, { showsDone = !showsDone }, onAction)
         }
-        doneToday(today.done, showsDone, { showsDone = !showsDone }, onAction)
     }
 }
 

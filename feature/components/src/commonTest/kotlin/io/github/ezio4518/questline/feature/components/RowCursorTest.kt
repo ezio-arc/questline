@@ -1,0 +1,78 @@
+package io.github.ezio4518.questline.feature.components
+
+import androidx.compose.ui.input.key.Key
+import io.github.ezio4518.questline.core.model.Outcome
+import io.github.ezio4518.questline.core.model.TaskId
+import io.github.ezio4518.questline.core.model.Tier
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+
+class RowCursorTest {
+    private val visa = row("visa")
+    private val gym = row("gym")
+    private val taxes = row("taxes", Tier.SIDE)
+    private val done = row("done").copy(outcome = Outcome.entries.first(), place = Place.DONE)
+    private val rows = listOf(visa, gym, taxes, done)
+
+    @Test
+    fun downStartsAtTheTop() = assertEquals(RowStep(visa.id), press(Key.DirectionDown, at = null))
+
+    @Test
+    fun upStartsAtTheBottom() = assertEquals(RowStep(done.id), press(Key.DirectionUp, at = null))
+
+    @Test
+    fun itStopsAtBothEnds() {
+        assertEquals(RowStep(visa.id), press(Key.DirectionUp, visa))
+        assertEquals(RowStep(done.id), press(Key.DirectionDown, done))
+    }
+
+    @Test
+    fun spaceFinishesATaskAndOpensItAgain() {
+        val finish = TaskAction.ChangeDone(visa.id, true)
+        assertEquals(RowStep(visa.id, finish), press(Key.Spacebar, visa))
+        val reopen = TaskAction.ChangeDone(done.id, false)
+        assertEquals(RowStep(done.id, reopen), press(Key.Spacebar, done))
+    }
+
+    @Test
+    fun rightPushesOnlyWhatIsOpenToday() {
+        assertEquals(RowStep(visa.id, TaskAction.Push(visa.id)), press(Key.DirectionRight, visa))
+        assertEquals(RowStep(done.id), press(Key.DirectionRight, done))
+    }
+
+    @Test
+    fun theCursorStaysWithATaskThatMoves() {
+        val spot = rows.spotOf(gym.id)
+        assertEquals(RowSpot(gym.id, 0, Place.TODAY), spot?.after(listOf(gym, visa, taxes, done)))
+    }
+
+    @Test
+    fun theCursorGoesOnWhenItsTaskIsDoneOrGone() {
+        val spot = rows.spotOf(visa.id)
+        val finished = visa.copy(outcome = Outcome.entries.first(), place = Place.DONE)
+        assertEquals(gym.id, spot?.after(listOf(gym, taxes, finished, done))?.task)
+        assertEquals(gym.id, rows.spotOf(taxes.id)?.after(listOf(visa, gym))?.task)
+        assertNull(spot?.after(emptyList()))
+    }
+
+    @Test
+    fun altMovesATaskInsideItsTier() {
+        val up = TaskAction.Move(gym.id, Tier.MAIN, below = null, Direction.UP)
+        assertEquals(RowStep(gym.id, up), press(Key.DirectionUp, gym, isAlt = true))
+        assertEquals(RowStep(gym.id), press(Key.DirectionDown, gym, isAlt = true))
+        assertEquals(RowStep(done.id), press(Key.DirectionUp, done, isAlt = true))
+    }
+
+    @Test
+    fun otherKeysAreNotForTheRows() {
+        assertNull(press(Key.A, visa))
+        assertNull(press(Key.Spacebar, at = null))
+        assertNull(rowStep(Key.DirectionDown, isAlt = false, at = null, rows = emptyList()))
+    }
+
+    private fun press(key: Key, at: TaskRowState?, isAlt: Boolean = false) =
+        rowStep(key, isAlt, at?.id, rows)
+
+    private fun row(id: String, tier: Tier = Tier.MAIN) = TaskRowState(TaskId(id), id, tier)
+}

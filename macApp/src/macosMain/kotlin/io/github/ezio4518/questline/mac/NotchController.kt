@@ -152,7 +152,7 @@ class NotchController(
         val typed = event.typedText()
         if (event.keyCode == ESCAPE_KEY) {
             goBack()
-        } else if (typed.isNotEmpty() && !isAsking()) {
+        } else if (typed.isNotBlank() && !isAsking()) {
             // The next letters can come before the text field is there.
             state.draft = QuickAddInput(state.draft?.text.orEmpty() + typed)
         } else {

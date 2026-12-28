@@ -77,10 +77,16 @@ fun <K> LazyListScope.section(
             modifier = Modifier.padding(bottom = Spacing.s),
             animateItemModifier = moving()
         ) { isLifted ->
-            val handle = Modifier.longPressDraggableHandle(
-                onDragStarted = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
-                onDragStopped = { drag.onDropped(task.id.value) }
-            )
+            val onLift = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) }
+            val onDrop = { drag.onDropped(task.id.value) }
+            val handle = if (LocalRowCursor.current == null) {
+                Modifier.longPressDraggableHandle(
+                    onDragStarted = { onLift() },
+                    onDragStopped = onDrop
+                )
+            } else {
+                Modifier.draggableHandle(onDragStarted = { onLift() }, onDragStopped = onDrop)
+            }
             TaskRow(
                 task = task,
                 onAction = onAction,

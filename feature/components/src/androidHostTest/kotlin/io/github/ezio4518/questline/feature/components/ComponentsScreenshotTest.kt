@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
@@ -86,6 +87,12 @@ class ComponentsScreenshotTest {
 
     @Test
     fun rowsLight() = shoot(dark = false) { Rows() }
+
+    @Test
+    fun rowsForAKeyboard() {
+        val cursor = RowCursor().apply { spot = rows.spotOf(rows[1].id) }
+        shoot { CompositionLocalProvider(LocalRowCursor provides cursor) { Rows() } }
+    }
 
     @Test
     fun rowsLargestFont() {

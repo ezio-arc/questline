@@ -1,6 +1,6 @@
 # Questline on the Mac: plan
 
-**Status:** the owner chose all three suggestions of section 10 on 28 December 2026. M1 is done. M2 is built and waits for a day of real use. M3 is built except for the keyboard and the right click.
+**Status:** the owner chose all three suggestions of section 10 on 28 December 2026. M1 is done. M2 is built and waits for a day of real use. M3 is built.
 
 Move the pointer into the notch, and the day opens out of it. Move away, and it is gone. It is the edge panel of the phone, at the one edge that every new MacBook has.
 
@@ -107,10 +107,12 @@ The phone's design system stays: colours, the five text sizes, the 4-point grid,
 
 | Phone | Mac |
 |---|---|
+| Tap on a row | ↑ and ↓ go through the rows |
 | Swipe right: done | Click the circle, or Space |
 | Swipe left: push | Button on hover, or → |
 | Hold and drag | Drag right away, or ⌥↑ and ⌥↓ |
 | Three dots | Also a right click |
+| Tap on Push in a question | Enter. Esc keeps the task |
 | Pull the handle | Hover, or the shortcut (⌃⌥Q. macOS uses ⌃⌥Space itself, to change the keyboard language) |
 | Add button | Just type: the first letter opens the quick-add |
 
@@ -178,7 +180,7 @@ Each one ends with something that can be used.
 |---|---|---|
 | **M1 Base** (done) | `macosArm64` for all modules, `iosMain` becomes `appleMain`, the font, a Mac job on GitHub | The rule tests run on the Mac, and Android is unchanged |
 | **M2 Notch window** (built) | `macApp`, own window, hover, shortcut, Esc, displays, full screen | It opens 50 times out of 50 on purpose, and never while working for an hour |
-| **M3 The day in it** (built, without arrow keys, Space and right click) | `DayList`, `NotchScreen`, ears, keyboard, hover, prompts, cheers, real database | A day can be run from the notch alone |
+| **M3 The day in it** (built) | `DayList`, `NotchScreen`, ears, keyboard, hover, prompts, cheers, real database | A day can be run from the notch alone |
 | **M4 The whole app** | Menu bar icon, normal window, settings, start at login | Everything of the phone app can be reached |
 | **M5 Same list everywhere** | Login, sync, signing, updates | A task from the phone is in the notch, and the other way round |
 | **M6 Around it** | Calendar, notices, usage | The next meeting is in the ear, and a reminder rings |
