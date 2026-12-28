@@ -33,6 +33,8 @@ class SettingsTexts internal constructor(words: Words) {
 
     val data = "Data"
     val shareUsage = "Share anonymous usage"
+    val shareUsageDetailWithoutRecordings =
+        "Which features get used. Never your tasks, notes or calendar."
     val shareUsageDetail =
         "Which features get used, crashes, and recordings of the screens with every text hidden. " +
             "Never your tasks, notes or calendar."

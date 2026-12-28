@@ -1,6 +1,6 @@
 # Questline on the Mac: plan
 
-**Status:** the owner chose all three suggestions of section 10 on 28 December 2026. M1 is done. M2 is built and waits for a day of real use. M3 is built.
+**Status:** the owner chose all three suggestions of section 10 on 28 December 2026. All six steps are built. They wait for a day of real use.
 
 Move the pointer into the notch, and the day opens out of it. Move away, and it is gone. It is the edge panel of the phone, at the one edge that every new MacBook has.
 
@@ -23,7 +23,7 @@ The trial ran on a MacBook Pro (M3 Pro, macOS 26.3, notch of 185 × 32 points) w
 | Does typing work? | Yes, `Pay rent tmrw 9am !` and the parser reads it. Only plain keys, see section 7 |
 | Is Xcode needed? | Not for the trial. The compiler only wants to read its version, and that check can be turned off |
 
-**Not tried yet:** login, calendar, notifications.
+**Not tried in the trial:** login, calendar, notifications.
 
 ## 2. What others do
 
@@ -140,7 +140,7 @@ The phone's design system stays: colours, the five text sizes, the 4-point grid,
 |---|---|---|
 | Storage, settings | Room, DataStore | The same, in `~/Library/Application Support/Questline` |
 | Calendar | `CalendarContract` | EventKit |
-| Notices, alarm | `AlarmManager`, notifications | `UNUserNotificationCenter`, which rings by itself |
+| Notices, alarm | `AlarmManager`, notifications | `UNUserNotificationCenter` for the notifications, and a wait of our own for the alarm ([decision 25](../adr/0025-around-the-mac.md)) |
 | Login | Credential Manager | The browser with Supabase, and back by a `questline://` link |
 | Secret of the login | Keystore | Keychain |
 | Background work | WorkManager | A timer. The app runs all the time anyway |
@@ -183,7 +183,7 @@ Each one ends with something that can be used.
 | **M3 The day in it** (built) | `DayList`, `NotchScreen`, ears, keyboard, hover, prompts, cheers, real database | A day can be run from the notch alone |
 | **M4 The whole app** (built) | Menu bar icon, normal window, settings, start at login | Everything of the phone app can be reached |
 | **M5 Same list everywhere** (built) | Login, sync, signing, updates | A task from the phone is in the notch, and the other way round |
-| **M6 Around it** | Calendar, notices, usage | The next meeting is in the ear, and a reminder rings |
+| **M6 Around it** (built) | Calendar, notices, usage | The next meeting is in the ear, and a reminder rings |
 
 Speed limits, the same way as for the phone panel: first frame below 100 ms, below 1% CPU while closed, below 150 MB.
 
@@ -207,6 +207,8 @@ curl -L https://github.com/ezio4518/questline/releases/latest/download/Questline
 ditto -x -k /tmp/Questline.zip /Applications
 open /Applications/Questline.app
 ```
+
+Questline asks for the calendar and for notifications when you turn them on, in the first pages or in Settings. The calendar is the one of the Calendar app: a Google account has to be in System Settings → Internet Accounts, with Calendars on.
 
 A download by the browser is blocked at first, as Apple doesn't know our key. Then "Open Anyway" in System Settings → Privacy & Security helps. After that, the app updates itself.
 

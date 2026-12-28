@@ -19,5 +19,5 @@ object MacTexts {
     const val IN_FULL_SCREEN = "Open in full-screen apps too"
     const val IN_FULL_SCREEN_DETAIL = "Otherwise only ⌃⌥Q opens it there"
     const val AT_LOGIN = "Start with the Mac"
-    const val AT_LOGIN_DETAIL = "Without it, the notch is empty after a restart"
+    const val AT_LOGIN_DETAIL = "Without it, no reminder rings after a restart"
 }

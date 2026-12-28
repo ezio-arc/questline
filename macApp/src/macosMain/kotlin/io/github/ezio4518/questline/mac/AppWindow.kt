@@ -33,8 +33,13 @@ private const val LEAST_HEIGHT = 520.0
  * The whole app. Questline is in the Dock only while this window is open.
  *
  * @param onLook the user came to this window.
+ * @param onLeave the user went to another one, or to another app.
  */
-class AppWindow(private val onLook: () -> Unit, content: @Composable () -> Unit) {
+class AppWindow(
+    private val onLook: () -> Unit,
+    private val onLeave: () -> Unit,
+    content: @Composable () -> Unit
+) {
     val window = NSWindow(
         contentRect = NSMakeRect(0.0, 0.0, WIDTH, HEIGHT),
         styleMask = NSWindowStyleMaskTitled or
@@ -98,6 +103,7 @@ class AppWindow(private val onLook: () -> Unit, content: @Composable () -> Unit)
 
         override fun windowDidResignKey(notification: NSNotification) {
             host.isFocused = false
+            onLeave()
         }
 
         override fun windowWillClose(notification: NSNotification) {

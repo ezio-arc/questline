@@ -19,6 +19,9 @@ data class OnboardingState(
 
     val isLast: Boolean get() = step == steps.last()
 
+    /** The edge panel and its helpers are only there on a phone. */
+    val isPhone: Boolean get() = IntroStep.PANEL in steps
+
     val hasPanel: Boolean get() = settings.panel.isOn && panel.isAllowed
 }
 

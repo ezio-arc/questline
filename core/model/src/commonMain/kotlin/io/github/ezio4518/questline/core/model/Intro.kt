@@ -17,12 +17,12 @@ enum class IntroStep {
     PUSHES,
     RHYTHM,
 
-    /** What the phone has to allow. */
+    /** What the device has to allow. */
     PHONE,
     FIRST_TASK;
 
     companion object {
         val ON_PHONE: List<IntroStep> = entries - NOTCH
-        val ON_MAC: List<IntroStep> = listOf(WELCOME, TIERS, NOTCH, PUSHES, RHYTHM, FIRST_TASK)
+        val ON_MAC: List<IntroStep> = entries - PANEL
     }
 }

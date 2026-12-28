@@ -7,9 +7,9 @@ object CalendarTexts {
     const val TITLE = "Calendar"
     const val SHOW = "Show my calendar"
     const val DETAIL =
-        "Meetings and free time beside your tasks. They are only read, and never leave your phone."
+        "Meetings and free time beside your tasks. They are only read, and never leave your device."
     const val OFFER = "See your meetings here"
-    const val OFFER_DETAIL = "Questline can read this phone's calendar and show your free time."
+    const val OFFER_DETAIL = "Questline can read this device's calendar and show your free time."
     const val CONNECT = "Connect"
 
     /** For an event without a title. */
@@ -31,6 +31,6 @@ object CalendarTexts {
 
     fun problem(problem: CalendarProblem): String = when (problem) {
         CalendarProblem.NOT_ALLOWED -> "Calendar needs reconnecting"
-        CalendarProblem.NO_CALENDAR -> "This phone has no calendar. Add your Google account."
+        CalendarProblem.NO_CALENDAR -> "This device has no calendar. Add your Google account."
     }
 }

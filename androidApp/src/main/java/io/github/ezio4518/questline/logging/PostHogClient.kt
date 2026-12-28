@@ -6,12 +6,9 @@ import com.posthog.PostHogEvent
 import com.posthog.PostHogInterface
 import com.posthog.android.PostHogAndroid
 import com.posthog.android.PostHogAndroidConfig
-import io.github.ezio4518.questline.POSTHOG_TOKEN
+import io.github.ezio4518.questline.core.analytics.PostHogProject
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
-
-/** The project is in the EU, and its events can't be moved to another region. */
-private const val HOST = "https://eu.i.posthog.com"
 
 /** PostHog adds these by itself. No number of ours needs them. */
 private val surplus = setOf(
@@ -34,8 +31,8 @@ class PostHogClient(context: Context) {
 }
 
 private fun config() = PostHogAndroidConfig(
-    projectToken = POSTHOG_TOKEN,
-    host = HOST,
+    projectToken = PostHogProject.TOKEN,
+    host = PostHogProject.HOST,
     captureApplicationLifecycleEvents = false,
     captureDeepLinks = false,
     captureScreenViews = false,

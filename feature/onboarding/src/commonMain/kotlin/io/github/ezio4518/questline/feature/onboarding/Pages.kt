@@ -131,12 +131,14 @@ private fun Rhythm(state: OnboardingState, actions: OnboardingActions) {
     }
 }
 
-/** What the phone has to allow, each with its reason. */
+/** What the device has to allow, each with its reason. */
 @Composable
 private fun Allowances(state: OnboardingState, actions: OnboardingActions) {
     val texts = QuestlineTheme.words.onboarding
     RowGroup(texts.chooseAny) {
-        Allowance(PanelTexts.TITLE, PanelTexts.DETAIL, state.hasPanel, actions.onPanelAsk)
+        if (state.isPhone) {
+            Allowance(PanelTexts.TITLE, PanelTexts.DETAIL, state.hasPanel, actions.onPanelAsk)
+        }
         if (state.hasPanel) {
             Allowance(
                 title = texts.battery,
@@ -148,8 +150,10 @@ private fun Allowances(state: OnboardingState, actions: OnboardingActions) {
         Allowance(texts.notices, texts.noticesDetail, state.notices.isAllowed) {
             actions.onNoticeFix(NoticeProblem.BLOCKED)
         }
-        Allowance(texts.alarms, texts.alarmsDetail, state.notices.isExact) {
-            actions.onNoticeFix(NoticeProblem.LATE)
+        if (state.isPhone) {
+            Allowance(texts.alarms, texts.alarmsDetail, state.notices.isExact) {
+                actions.onNoticeFix(NoticeProblem.LATE)
+            }
         }
         Allowance(
             title = CalendarTexts.SHOW,

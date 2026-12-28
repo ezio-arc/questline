@@ -19,8 +19,8 @@ object NoticeTexts {
 
     const val ALLOWED = "Allowed"
     const val BLOCKED = "Blocked"
-    const val ON_THIS_PHONE = "On this phone"
-    const val ON_THIS_PHONE_DETAIL = "Your phone has to let the app show them."
+    const val ON_THIS_DEVICE = "On this device"
+    const val ON_THIS_DEVICE_DETAIL = "Your device has to let the app show them."
 
     const val EXACT = "On the minute"
     const val EXACT_ON = "Yes"

@@ -1,17 +1,34 @@
+@file:OptIn(ExperimentalForeignApi::class)
+
 package io.github.ezio4518.questline.mac
 
+import io.github.ezio4518.questline.core.analytics.Analytics
+import io.github.ezio4518.questline.core.analytics.AnalyticsTracker
+import io.github.ezio4518.questline.core.analytics.PermissionAnswers
+import io.github.ezio4518.questline.core.analytics.PostHogOverHttp
+import io.github.ezio4518.questline.core.analytics.UsageNotesStore
+import io.github.ezio4518.questline.core.analytics.UsageSender
 import io.github.ezio4518.questline.core.data.Backup
 import io.github.ezio4518.questline.core.data.CalendarFeed
 import io.github.ezio4518.questline.core.data.LoginItem
+import io.github.ezio4518.questline.core.data.NoticeCare
 import io.github.ezio4518.questline.core.data.OwnChanges
+import io.github.ezio4518.questline.core.data.PhoneCalendar
 import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.data.RemoteStops
+import io.github.ezio4518.questline.core.data.StopSource
 import io.github.ezio4518.questline.core.data.Storage
 import io.github.ezio4518.questline.core.data.openSettingsRepository
 import io.github.ezio4518.questline.core.data.openStorage
 import io.github.ezio4518.questline.core.logging.Logger
 import io.github.ezio4518.questline.core.model.IntroStep
 import io.github.ezio4518.questline.core.model.TaskId
+import io.github.ezio4518.questline.core.notices.AlarmClock
+import io.github.ezio4518.questline.core.notices.NoticeEngine
+import io.github.ezio4518.questline.core.notices.NoticeLogStore
+import io.github.ezio4518.questline.core.notices.NoticeReports
+import io.github.ezio4518.questline.core.notices.Notifier
+import io.github.ezio4518.questline.core.notices.PhoneOutlets
 import io.github.ezio4518.questline.core.sync.Account
 import io.github.ezio4518.questline.core.sync.SessionStore
 import io.github.ezio4518.questline.core.sync.Supabase
@@ -34,12 +51,18 @@ import io.github.ezio4518.questline.feature.settings.SettingsViewModel
 import io.github.ezio4518.questline.feature.today.TodayViewModel
 import io.github.ezio4518.questline.feature.upcoming.UpcomingViewModel
 import io.github.ezio4518.questline.feature.vault.VaultViewModel
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.useContents
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import org.koin.core.module.dsl.viewModel
+import org.koin.dsl.bind
 import org.koin.dsl.module
+import platform.EventKit.EKEventStore
 import platform.Foundation.NSBundle
+import platform.Foundation.NSProcessInfo
+import platform.UserNotifications.UNUserNotificationCenter
 
 /** Who gets what. Each `single` is made once, when somebody first asks for it. */
 internal val macModule = module {
@@ -55,11 +78,30 @@ internal val macModule = module {
     single<SessionStore> { SessionInKeychain(get()) }
     single { Account(get(), get()) }
     single { SyncEngine({ user -> SupabaseSyncClient(get(), get(), user) }, get(), get()) }
-    single { RemoteStops(get(), NoStops) }
+    single { UsageSender(version, build, "macOS", systemVersion()) }
+    single<UsageNotesStore> { UsageNotesOnMac() }
+    single { PostHogOverHttp(get(), get(), get(), get()) }
+    single<Analytics> { if (hasReleaseSignature()) get<PostHogOverHttp>() else ConsoleAnalytics }
+    single<StopSource> { if (hasReleaseSignature()) get<PostHogOverHttp>() else NoStops }
+    single { RemoteStops(get(), get()) }
+    single { AnalyticsTracker(get(), get(), get()) }
+    single { PermissionAnswers(get(), get()) }
     single { Backup(get(), get(), get(), get(), get()) }
     single { OwnChanges(get(), get(), get(), get()) }
     single { SyncOnMac(get(), get(), get(), get()) }
-    single { CalendarFeed(NoCalendar, get(), get()) }
+    single { EKEventStore() }
+    single<PhoneCalendar> { CalendarOnMac(get()) }
+    single { CalendarFeed(get(), get(), get()) }
+    single { CalendarAccessOnMac(get(), get(), get(), get(), get()) }
+    single { UNUserNotificationCenter.currentNotificationCenter() }
+    single<NoticeCare> { NoticeCareOnMac(get(), get()) }
+    single<NoticeLogStore> { NoticeLogOnMac() }
+    single<AlarmClock> { AlarmOnMac(get()) { get<NoticeEngine>().tick() } }
+    single { NotifierOnMac(get(), get(), get()) } bind Notifier::class
+    single { NoticeReports(get(), get()) }
+    single { PhoneOutlets(get(), get()) }
+    single { NoticeEngine(get(), get(), get<CalendarFeed>().snapshots, get(), get(), get()) }
+    single { NoticesOnMac(get(), get(), get(), get(), get()) }
     single<LoginItem> { LoginItemOnMac(get()) }
     single { MissedDays(get()) }
     viewModel { TodayViewModel(get(), get<CalendarFeed>().snapshots) }
@@ -75,18 +117,30 @@ internal val macModule = module {
         OnboardingViewModel(
             quests = get(),
             repository = get(),
-            care = PhoneCare(NoEdgePanel, NoNotices),
+            care = PhoneCare(NoEdgePanel, get()),
             saved = get(),
-            onLeave = { _, _ -> },
+            onLeave = get<AnalyticsTracker>()::introStepLeft,
             pages = IntroStep.ON_MAC
         )
     }
-    viewModel { SettingsViewModel(get(), NoEdgePanel, NoNotices, get(), aboutApp(), get()) }
+    viewModel { SettingsViewModel(get(), NoEdgePanel, get(), get(), aboutApp(), get()) }
 }
 
 private fun aboutApp() = AboutApp(
-    version = NSBundle.mainBundle
-        .objectForInfoDictionaryKey("CFBundleShortVersionString") as? String ?: "",
+    version = version,
     hasWallpaperColors = false,
-    groups = setOf(SettingsGroup.BACKUP, SettingsGroup.NOTCH)
+    alarmsNeedPermission = false,
+    recordsScreens = false,
+    groups = SettingsGroup.entries.toSet() - SettingsGroup.EDGE_PANEL
 )
+
+private val version: String get() = info("CFBundleShortVersionString").orEmpty()
+
+private val build: Int get() = info("CFBundleVersion")?.toIntOrNull() ?: 0
+
+private fun info(key: String) = NSBundle.mainBundle.objectForInfoDictionaryKey(key) as? String
+
+/** Such as `26.3.0`. */
+private fun systemVersion(): String = NSProcessInfo.processInfo.operatingSystemVersion.useContents {
+    "$majorVersion.$minorVersion.$patchVersion"
+}

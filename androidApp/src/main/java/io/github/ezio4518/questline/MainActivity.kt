@@ -30,14 +30,13 @@ import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.data.RemoteStops
 import io.github.ezio4518.questline.core.data.SettingsRepository
 import io.github.ezio4518.questline.core.data.Stoppable
+import io.github.ezio4518.questline.core.data.problems
 import io.github.ezio4518.questline.core.logging.Logger
 import io.github.ezio4518.questline.core.logging.debug
 import io.github.ezio4518.questline.core.model.CalendarProblem
 import io.github.ezio4518.questline.core.model.Intro
 import io.github.ezio4518.questline.core.model.NoticeKind
 import io.github.ezio4518.questline.core.model.NoticeProblem
-import io.github.ezio4518.questline.core.model.Task
-import io.github.ezio4518.questline.core.model.TaskStatus
 import io.github.ezio4518.questline.feature.components.TaskAction
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.isDark
@@ -54,7 +53,6 @@ import io.github.ezio4518.questline.update.UpdateCheck
 import io.github.ezio4518.questline.update.Updates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -84,6 +82,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var calendar: CalendarAccess
     private lateinit var export: ExportAccess
     private var knowsUser by mutableStateOf(false)
+    private val noticeProblem by lazy { noticeCare.problems(quests, settingsRepository) }
     private val google by lazy { GoogleAccess(this, logger) }
 
     private val permission = registerForActivityResult(RequestPermission()) { isGiven ->
@@ -213,21 +212,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Only a user with a reminder, or with a notice before meetings, has something to lose. */
-    private val noticeProblem: Flow<NoticeProblem?> by lazy {
-        combine(
-            quests.snapshots,
-            settingsRepository.settings,
-            noticeCare.health
-        ) { snapshot, settings, health ->
-            val muted = settings.mutedNotices
-            val reminds =
-                NoticeKind.REMINDER !in muted && snapshot.state.tasks.any { it.hasReminder }
-            val saysEvents = NoticeKind.EVENT_SOON !in muted && settings.calendar.isOn
-            health.problem.takeIf { reminds || saysEvents }
-        }.distinctUntilChanged()
-    }
-
     private fun fix(problem: NoticeProblem) = when (problem) {
         NoticeProblem.BLOCKED ->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -249,6 +233,3 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
     }
 }
-
-private val Task.hasReminder: Boolean
-    get() = status == TaskStatus.Open && plannedDate != null && reminderTime != null

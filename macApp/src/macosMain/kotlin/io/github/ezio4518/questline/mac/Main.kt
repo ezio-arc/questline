@@ -9,13 +9,22 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.ezio4518.questline.core.analytics.AnalyticsTracker
+import io.github.ezio4518.questline.core.analytics.PermissionAnswers
 import io.github.ezio4518.questline.core.data.CalendarFeed
+import io.github.ezio4518.questline.core.data.NoticeCare
 import io.github.ezio4518.questline.core.data.Quests
+import io.github.ezio4518.questline.core.data.RemoteStops
 import io.github.ezio4518.questline.core.data.SettingsRepository
 import io.github.ezio4518.questline.core.data.Surface as Sender
+import io.github.ezio4518.questline.core.data.problems
 import io.github.ezio4518.questline.core.model.AppSettings
+import io.github.ezio4518.questline.core.model.CalendarProblem
 import io.github.ezio4518.questline.core.model.Intro
+import io.github.ezio4518.questline.core.model.NoticeKind
+import io.github.ezio4518.questline.core.model.Ritual
 import io.github.ezio4518.questline.core.model.TaskId
+import io.github.ezio4518.questline.core.notices.NoticeAction
 import io.github.ezio4518.questline.core.words.words
 import io.github.ezio4518.questline.feature.components.TaskAction
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
@@ -28,21 +37,27 @@ import io.github.ezio4518.questline.feature.prompts.Prompt
 import io.github.ezio4518.questline.feature.prompts.PromptAnswer
 import io.github.ezio4518.questline.feature.prompts.PromptsViewModel
 import io.github.ezio4518.questline.feature.rituals.MissedDays
+import io.github.ezio4518.questline.feature.rituals.OpenRitual
+import io.github.ezio4518.questline.feature.shell.Offer
 import io.github.ezio4518.questline.feature.shell.QuestlineShell
 import io.github.ezio4518.questline.feature.shell.ShellState
 import io.github.ezio4518.questline.feature.shell.Tab
 import io.github.ezio4518.questline.feature.today.TodayViewModel
+import kotlin.time.Duration.Companion.hours
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.koin.core.Koin
 import org.koin.core.context.startKoin
 import platform.AppKit.NSApplication
 import platform.AppKit.NSApplicationActivationPolicy
 
+private val STOPS_EVERY = 1.hours
+
 /** Lives as long as the program. */
-private class QuestlineOnMac(koin: Koin) {
+private class QuestlineOnMac(private val koin: Koin) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val background: CoroutineScope = koin.get()
     private val repository: SettingsRepository = koin.get()
@@ -50,11 +65,19 @@ private class QuestlineOnMac(koin: Koin) {
     private val missed: MissedDays = koin.get()
     private val look = SystemLook()
     private val sync: SyncOnMac = koin.get()
+    private val stops: RemoteStops = koin.get()
+    private val calendar: CalendarAccessOnMac = koin.get()
+    private val notices: NoticesOnMac = koin.get()
+    private val noticeCare: NoticeCare = koin.get()
+    private val answers: PermissionAnswers = koin.get()
+    private val analytics: AnalyticsTracker = koin.get()
+    private val noticeProblem = noticeCare.problems(quests, repository)
 
     private val notchDay =
         TodayViewModel(quests, koin.get<CalendarFeed>().snapshots, Sender.PANEL)
     private val notchPrompts = PromptsViewModel(quests, SavedStateHandle(), Sender.PANEL)
     private val prompts = PromptsViewModel(quests, SavedStateHandle(), Sender.APP)
+    private val rituals = OpenRitual(SavedStateHandle())
     private val shell = ShellState()
 
     private val notch = NotchController(
@@ -63,7 +86,7 @@ private class QuestlineOnMac(koin: Koin) {
         stopAsking = { notchPrompts.answer(PromptAnswer.Close) },
         onLook = sync::refresh
     ) { notch, place -> InNotch(notch, place) }
-    private val laterWindow = lazy { AppWindow(onLook = sync::refresh) { InWindow() } }
+    private val laterWindow = lazy { AppWindow(::look, answers::appLeft) { InWindow() } }
     private val window by laterWindow
     private val google = GoogleOnMac(koin.get(), koin.get()) { window.window }
     private val updates = UpdatesOnMac(scope, koin.get()) {
@@ -77,7 +100,12 @@ private class QuestlineOnMac(koin: Koin) {
         NSApplication.sharedApplication.mainMenu = mainMenu.menu
         notch.start()
         registerHotKey(notch::toggle)
+        // Before the first command, because nobody repeats what came out of it.
+        analytics.startIn(background)
+        analytics.watch(koin.get<CalendarFeed>().state, background)
         missed.startIn(background)
+        notices.start(::follow)
+        noticeCare.check()
         sync.start()
         updates.start()
         scope.launch {
@@ -85,7 +113,43 @@ private class QuestlineOnMac(koin: Koin) {
             if (byUser) open()
         }
         scope.launch {
+            while (true) {
+                stops.refresh()
+                delay(STOPS_EVERY)
+            }
+        }
+        scope.launch {
             repository.settings.collect { notch.opensInFullScreen = it.notch.opensInFullScreen }
+        }
+    }
+
+    /** The user is back, maybe from the System Settings. */
+    private fun look() {
+        sync.refresh()
+        noticeCare.check()
+        calendar.check()
+    }
+
+    private fun follow(answer: NoticeAnswer) {
+        answer.event?.let { return calendar.open(it) }
+        prompts.closeTask()
+        answer.task?.let { id ->
+            val pushes = answer.action == NoticeAction.PUSH_IN_APP
+            prompts.act(if (pushes) TaskAction.Push(id) else TaskAction.Open(id))
+        }
+        when (answer.kind) {
+            NoticeKind.LOCK_IN -> rituals.show(Ritual.LOCK_IN)
+            NoticeKind.WRAP_UP -> rituals.show(Ritual.WRAP_UP)
+            NoticeKind.CALENDAR_BROKEN -> calendar.fix(CalendarProblem.NOT_ALLOWED)
+            else -> Unit
+        }
+        open()
+    }
+
+    private fun answer(offer: Offer, isWanted: Boolean) {
+        if (offer == Offer.CALENDAR && isWanted) return calendar.connect()
+        scope.launch {
+            repository.update { it.copy(calendar = it.calendar.answered(isOn = false)) }
         }
     }
 
@@ -114,7 +178,7 @@ private class QuestlineOnMac(koin: Koin) {
                     showsDay = settings.notch.showsDay,
                     onAppOpen = ::open,
                     onEarsChange = { notch.hasEars = it },
-                    onEventOpen = NoCalendar::open
+                    onEventOpen = calendar::open
                 )
             }
         }
@@ -124,19 +188,25 @@ private class QuestlineOnMac(koin: Koin) {
     private fun InWindow() {
         val stored by repository.settings.collectAsStateWithLifecycle(null)
         val settings = stored ?: return
+        val problem by noticeProblem.collectAsStateWithLifecycle(null)
         val isDark = settings.isDark(look.isDark)
         QuestlineTheme(dark = isDark, words = settings.wording.words) {
             val background = MaterialTheme.colorScheme.background
             LaunchedEffect(background) { window.paint(background, isDark) }
             Surface(Modifier.fillMaxSize(), color = background) {
                 QuestlineShell(
-                    calendar = NoCalendar,
+                    calendar = calendar,
                     google = google,
                     onExport = { export.export(it, window.window) },
                     showsIntro = settings.intro == Intro.OPEN,
+                    offer = Offer.CALENDAR.takeIf { settings.calendar.run { isOffered && !isOn } },
+                    onOfferAnswer = ::answer,
+                    noticeProblem = problem,
+                    onNoticeFix = { noticeCare.openNotificationSettings() },
                     hasKeyboard = true,
                     state = shell,
-                    prompts = prompts
+                    prompts = prompts,
+                    rituals = rituals
                 )
             }
         }

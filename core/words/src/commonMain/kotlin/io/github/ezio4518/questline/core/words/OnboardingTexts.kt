@@ -41,7 +41,7 @@ class OnboardingTexts internal constructor(private val words: Words) {
         IntroStep.NOTCH -> "One look away"
         IntroStep.PUSHES -> "Nothing gets lost"
         IntroStep.RHYTHM -> "Your day"
-        IntroStep.PHONE -> "What your phone should allow"
+        IntroStep.PHONE -> "What your device should allow"
         IntroStep.FIRST_TASK -> "What's the one thing you need to do today?"
     }
 

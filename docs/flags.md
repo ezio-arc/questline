@@ -20,7 +20,7 @@ Example: version 7 has a panel that crashes. `stop-panel-7` ends it today. Versi
 
 ## When it arrives
 
-- The app asks when it opens, and in the background every 6 hours. With the edge panel on, it asks about once an hour
+- The app asks when it opens, and in the background every 6 hours. With the edge panel on, and on a Mac, it asks about once an hour
 - It asks at most once an hour, unless Android ended the app in between
 - The phone keeps the last answer, so a stop also holds offline. Without any answer, everything runs
 

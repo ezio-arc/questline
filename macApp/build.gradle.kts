@@ -5,6 +5,7 @@ import org.gradle.api.tasks.Sync
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.questline.code.quality)
 }
 
@@ -34,6 +35,8 @@ kotlin {
             implementation(project(":core:rules"))
             implementation(project(":core:words"))
             implementation(project(":core:logging"))
+            implementation(project(":core:analytics"))
+            implementation(project(":core:notices"))
             implementation(project(":core:data"))
             implementation(project(":core:sync"))
             implementation(project(":feature:components"))
@@ -58,6 +61,7 @@ kotlin {
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
+            implementation(project(":core:testing"))
         }
     }
 }

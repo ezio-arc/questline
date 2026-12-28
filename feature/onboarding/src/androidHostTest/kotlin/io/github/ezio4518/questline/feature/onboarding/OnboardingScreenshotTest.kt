@@ -22,13 +22,14 @@ class OnboardingScreenshotTest {
         step: IntroStep,
         settings: AppSettings = AppSettings(),
         login: IntroLogin = IntroLogin(),
-        dark: Boolean = true
+        dark: Boolean = true,
+        steps: List<IntroStep> = IntroStep.ON_PHONE
     ) = paparazzi.snapshot {
         QuestlineTheme(dark = dark, words = settings.wording.words) {
             OnboardingScreen(
                 state = OnboardingState(
                     step = step,
-                    steps = if (step == IntroStep.NOTCH) IntroStep.ON_MAC else IntroStep.ON_PHONE,
+                    steps = steps,
                     settings = settings,
                     panel = PanelHealth(isAllowed = settings.panel.isOn, isSpared = false),
                     notices = NoticeHealth(isAllowed = true, isExact = false)
@@ -62,7 +63,7 @@ class OnboardingScreenshotTest {
     fun panelLight() = shoot(IntroStep.PANEL, dark = false)
 
     @Test
-    fun notch() = shoot(IntroStep.NOTCH)
+    fun notch() = shoot(IntroStep.NOTCH, steps = IntroStep.ON_MAC)
 
     @Test
     fun pushes() = shoot(IntroStep.PUSHES)
@@ -72,6 +73,9 @@ class OnboardingScreenshotTest {
 
     @Test
     fun phone() = shoot(IntroStep.PHONE, AppSettings(panel = PanelSettings(isOn = true)))
+
+    @Test
+    fun allowancesOnAMac() = shoot(IntroStep.PHONE, steps = IntroStep.ON_MAC)
 
     @Test
     fun firstTaskClassic() = shoot(IntroStep.FIRST_TASK, CLASSIC)

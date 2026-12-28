@@ -80,6 +80,7 @@ fun SettingsScreen(
             if (SettingsGroup.NOTICES in groups) {
                 NoticeRows(
                     health = state.noticeHealth,
+                    kinds = state.about.noticeKinds,
                     muted = state.settings.mutedNotices,
                     alarmsNeedPermission = state.about.alarmsNeedPermission,
                     onChange = onChange,
@@ -101,6 +102,7 @@ fun SettingsScreen(
             Appearance(state.settings, state.about.hasWallpaperColors, texts, onChange)
             DataRows(
                 shareUsage = state.settings.shareUsage.takeIf { SettingsGroup.USAGE in groups },
+                recordsScreens = state.about.recordsScreens,
                 texts = texts,
                 onChange = onChange,
                 onExport = onExport
@@ -168,6 +170,7 @@ private fun Appearance(
 @Composable
 private fun DataRows(
     shareUsage: Boolean?,
+    recordsScreens: Boolean,
     texts: SettingsTexts,
     onChange: OnChange,
     onExport: (ExportFormat) -> Unit
@@ -190,7 +193,11 @@ private fun DataRows(
                 title = texts.shareUsage,
                 checked = shareUsage,
                 onCheckedChange = { on -> onChange { it.copy(shareUsage = on) } },
-                detail = texts.shareUsageDetail
+                detail = if (recordsScreens) {
+                    texts.shareUsageDetail
+                } else {
+                    texts.shareUsageDetailWithoutRecordings
+                }
             )
         }
     }

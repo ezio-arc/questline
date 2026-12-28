@@ -9,10 +9,15 @@ import io.github.ezio4518.questline.feature.components.SwitchRow
 import io.github.ezio4518.questline.feature.components.ValueRow
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 
-/** What the app may say. The first two are switches on a screen of Android. */
+/**
+ * What the app may say. The first two are switches of the device.
+ *
+ * @param kinds the ones that this device can have.
+ */
 @Composable
 internal fun NoticeRows(
     health: NoticeHealth,
+    kinds: List<NoticeKind>,
     muted: Set<NoticeKind>,
     alarmsNeedPermission: Boolean,
     onChange: OnChange,
@@ -21,10 +26,10 @@ internal fun NoticeRows(
 ) {
     RowGroup(NoticeTexts.TITLE) {
         ValueRow(
-            title = NoticeTexts.ON_THIS_PHONE,
+            title = NoticeTexts.ON_THIS_DEVICE,
             value = if (health.isAllowed) NoticeTexts.ALLOWED else NoticeTexts.BLOCKED,
             onClick = onOpen,
-            detail = NoticeTexts.ON_THIS_PHONE_DETAIL.takeIf { !health.isAllowed }
+            detail = NoticeTexts.ON_THIS_DEVICE_DETAIL.takeIf { !health.isAllowed }
         )
         if (alarmsNeedPermission) {
             ValueRow(
@@ -34,7 +39,7 @@ internal fun NoticeRows(
                 detail = NoticeTexts.EXACT_DETAIL.takeIf { !health.isExact }
             )
         }
-        for (kind in NoticeKind.entries) {
+        for (kind in kinds) {
             SwitchRow(
                 title = NoticeTexts.name(kind, QuestlineTheme.words),
                 checked = kind !in muted,

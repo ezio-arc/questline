@@ -1,5 +1,6 @@
 package io.github.ezio4518.questline.logging
 
+import io.github.ezio4518.questline.core.analytics.stopsFor
 import io.github.ezio4518.questline.core.data.StopSource
 import io.github.ezio4518.questline.core.data.Stoppable
 import kotlin.time.Duration.Companion.seconds
@@ -39,6 +40,3 @@ class PostHogStops(private val client: PostHogClient, private val build: Int) : 
         current.value = stopsFor(build) { client.postHog.isFeatureEnabled(it) }
     }
 }
-
-internal fun stopsFor(build: Int, isOn: (String) -> Boolean): Set<Stoppable> =
-    Stoppable.entries.filter { isOn(it.key) || isOn("${it.key}-$build") }.toSet()

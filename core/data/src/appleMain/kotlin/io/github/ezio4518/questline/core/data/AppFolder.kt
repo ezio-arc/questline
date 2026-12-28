@@ -10,7 +10,7 @@ private const val FOLDER_NAME = "Questline"
 
 /** The folder that Apple's systems back up and don't show to the user. */
 @OptIn(ExperimentalForeignApi::class)
-internal fun appFolder(): String {
+fun appFolder(): String {
     val files = NSFileManager.defaultManager
     val parent = files.URLForDirectory(
         directory = NSApplicationSupportDirectory,
