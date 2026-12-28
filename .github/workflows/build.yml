@@ -105,6 +105,9 @@ jobs:
       - name: Run the shared tests on the Mac
         run: ./gradlew macosArm64Test --continue --stacktrace
 
+      - name: Build the Mac app
+        run: ./gradlew :macApp:bundleApp --stacktrace
+
   # The tables on the server and who may read them, on the Postgres version that Supabase runs.
   database:
     if: github.event_name == 'push' || github.event.pull_request.head.repo.fork

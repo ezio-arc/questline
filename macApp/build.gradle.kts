@@ -1,0 +1,75 @@
+import org.gradle.api.tasks.Exec
+import org.gradle.api.tasks.Sync
+
+plugins {
+    alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.questline.code.quality)
+}
+
+// The same as in KmpLibraryConventionPlugin, for a Mac without Xcode.
+val ignoreXcodeVersion = "ignoreXcodeVersionCheck=true"
+
+kotlin {
+    macosArm64 {
+        compilations.named("main") {
+            cinterops.register("hotkey") {
+                extraOpts("-Xoverride-konan-properties", ignoreXcodeVersion)
+            }
+        }
+        binaries {
+            executable {
+                baseName = "Questline"
+                entryPoint = "io.github.ezio4518.questline.mac.main"
+            }
+            configureEach {
+                freeCompilerArgs += "-Xoverride-konan-properties=$ignoreXcodeVersion"
+            }
+        }
+    }
+    sourceSets {
+        commonMain.dependencies {
+            implementation(project(":core:model"))
+            implementation(project(":core:rules"))
+            implementation(project(":core:words"))
+            implementation(project(":core:logging"))
+            implementation(project(":core:data"))
+            implementation(project(":feature:components"))
+            implementation(project(":feature:prompts"))
+            implementation(project(":feature:today"))
+            implementation(project(":feature:panel"))
+            implementation(libs.compose.runtime)
+            implementation(libs.compose.foundation)
+            implementation(libs.compose.ui)
+            implementation(libs.compose.material3)
+            implementation(libs.lifecycle.runtime.compose)
+            implementation(libs.lifecycle.viewmodel.savedstate)
+            implementation(libs.kotlinx.coroutines.core)
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+        }
+    }
+}
+
+// The program, its font and its description, in the folder that macOS calls an app.
+val contents = layout.buildDirectory.dir("Questline.app/Contents")
+val layOutApp = tasks.register<Sync>("layOutApp") {
+    into(contents)
+    from("src/bundle/Info.plist")
+    from("src/bundle/Questline.icns") { into("Resources") }
+    from("../feature/components/src/androidMain/res/font/space_grotesk.ttf") { into("Resources") }
+    from(tasks.named("linkReleaseExecutableMacosArm64")) {
+        include("Questline.kexe")
+        rename { "Questline" }
+        into("MacOS")
+    }
+}
+
+// macOS starts no program on Apple silicon without a signature. This one names nobody.
+tasks.register<Exec>("bundleApp") {
+    group = "build"
+    description = "Makes build/Questline.app"
+    dependsOn(layOutApp)
+    commandLine("codesign", "--force", "--sign", "-", contents.get().asFile.parent)
+}

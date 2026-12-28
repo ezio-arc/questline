@@ -1,6 +1,6 @@
 # Questline on the Mac: plan
 
-**Status:** the owner chose all three suggestions of section 9 on 28 December 2026. Step M1 is done, the others are not.
+**Status:** the owner chose all three suggestions of section 10 on 28 December 2026. M1 is done. M2 is built and waits for a day of real use. M3 is built except for the keyboard and the right click.
 
 Move the pointer into the notch, and the day opens out of it. Move away, and it is gone. It is the edge panel of the phone, at the one edge that every new MacBook has.
 
@@ -23,7 +23,7 @@ The trial ran on a MacBook Pro (M3 Pro, macOS 26.3, notch of 185 × 32 points) w
 | Does typing work? | Yes, `Pay rent tmrw 9am !` and the parser reads it. Only plain keys, see section 7 |
 | Is Xcode needed? | Not for the trial. The compiler only wants to read its version, and that check can be turned off |
 
-**Not tried yet:** the hover with a real hand, full screen apps, the real database, login, calendar, notifications.
+**Not tried yet:** login, calendar, notifications.
 
 ## 2. What others do
 
@@ -71,8 +71,14 @@ Paid ones, from their own pages and comparisons: NotchNook (file tray, calendar,
 | Without a notch: a floating card at the top middle, by shortcut only | A hover zone there would cover the menus of other apps |
 | Hidden from screen sharing, with a switch | Tasks are private |
 | Reduce Motion: it fades and doesn't grow | Accessibility |
+| The hover alone doesn't take the keyboard. A click in the panel or the shortcut does | A pointer that rests in the notch must not catch what is typed for another app |
+| Esc closes only what is on top: menu, question, quick-add, panel | The back gesture of the phone does the same |
 
-**Opening:** the black shape grows out of the notch with a spring, and the content fades in during the second half. One number from 0 to 1 drives it all, as `PanelState.openness` does on the phone.
+The switches come with the settings in M4, and so does hiding from screen sharing: whether macOS still allows that has to be tried first.
+
+**Full screen without a permission:** macOS doesn't tell one app about the full screen of another. But the Dock has a window on each display that isn't in full screen, and the public list of windows shows it.
+
+**Opening:** the black shape grows out of the notch in 250 ms, and the content fades in during the second half. One number from 0 to 1 drives it all, as `PanelState.openness` does on the phone.
 
 ## 4. Design
 
@@ -105,7 +111,7 @@ The phone's design system stays: colours, the five text sizes, the 4-point grid,
 | Swipe left: push | Button on hover, or → |
 | Hold and drag | Drag right away, or ⌥↑ and ⌥↓ |
 | Three dots | Also a right click |
-| Pull the handle | Hover, or the shortcut (⌃⌥Space, can be changed) |
+| Pull the handle | Hover, or the shortcut (⌃⌥Q. macOS uses ⌃⌥Space itself, to change the keyboard language) |
 | Add button | Just type: the first letter opens the quick-add |
 
 ## 5. What is shared
@@ -159,7 +165,7 @@ The phone's design system stays: colours, the five text sizes, the 4-point grid,
 | A new Compose version breaks the native Mac window | Our own window code of about 300 lines (from Compose, Apache 2.0). Compose is only raised together with the Mac tests |
 | Typing takes plain keys only: no emoji window, accents, Hindi input or dictation | `NSTextInputClient` in our window. If that is not enough, a native text field in the quick-add |
 | Sharpness goes wrong between displays. The trial drew at half size once, because it took the scale of the other display | Read the scale again whenever the window or a display changes |
-| VoiceOver can't read it | To be checked in M2. The normal window has the same problem, so this decides about the technology |
+| VoiceOver can't read it, because Compose doesn't describe its screens to macOS on this target | Open. The normal window of M4 has the same problem, so it is decided there |
 | Without Apple's $99 a year, macOS blocks the downloaded app at first | `curl` in the Terminal avoids it, or "Open Anyway" in the settings. The own Mac isn't affected |
 | macOS may ask for permissions again after each update | Sign with a certificate of our own, always the same one. To be checked in M5 |
 | The hidden space tricks of other apps break with macOS updates | Only public interfaces. So nothing on the lock screen |
@@ -171,8 +177,8 @@ Each one ends with something that can be used.
 | Step | Contents | Done when |
 |---|---|---|
 | **M1 Base** (done) | `macosArm64` for all modules, `iosMain` becomes `appleMain`, the font, a Mac job on GitHub | The rule tests run on the Mac, and Android is unchanged |
-| **M2 Notch window** | `macApp`, own window, hover, shortcut, Esc, displays, full screen | It opens 50 times out of 50 on purpose, and never while working for an hour |
-| **M3 The day in it** | `DayList`, `NotchScreen`, ears, keyboard, hover, prompts, cheers, real database | A day can be run from the notch alone |
+| **M2 Notch window** (built) | `macApp`, own window, hover, shortcut, Esc, displays, full screen | It opens 50 times out of 50 on purpose, and never while working for an hour |
+| **M3 The day in it** (built, without arrow keys, Space and right click) | `DayList`, `NotchScreen`, ears, keyboard, hover, prompts, cheers, real database | A day can be run from the notch alone |
 | **M4 The whole app** | Menu bar icon, normal window, settings, start at login | Everything of the phone app can be reached |
 | **M5 Same list everywhere** | Login, sync, signing, updates | A task from the phone is in the notch, and the other way round |
 | **M6 Around it** | Calendar, notices, usage | The next meeting is in the ear, and a reminder rings |
@@ -181,7 +187,16 @@ Speed limits, the same way as for the phone panel: first frame below 100 ms, bel
 
 **Later:** drop a link or a file on the notch to make a task, a focus timer in the ear, iOS.
 
-## 9. Choices of the owner
+## 9. Build and start it
+
+```
+./gradlew :macApp:bundleApp
+open macApp/build/Questline.app
+```
+
+Its tasks are in `~/Library/Application Support/Questline`. Until M5 they are not the ones of the phone.
+
+## 10. Choices of the owner
 
 | # | Question | Chosen |
 |---|---|---|
