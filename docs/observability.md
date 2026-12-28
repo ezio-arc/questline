@@ -1,6 +1,6 @@
 # Events and metrics
 
-Each success metric of the product spec (section 3) as a formula over the events in section 10. Every formula counts people (`user`) or tasks inside one time window. No event ever holds a title, a note or calendar content.
+Each success metric of the product spec (section 3) as a formula over the events in section 10. Every formula counts people (`user`) or tasks inside one time window. No event ever holds a title, a note or calendar content. The queries for the dashboards are in [dashboards.md](dashboards.md).
 
 | Metric | Formula | Target |
 |---|---|---|
