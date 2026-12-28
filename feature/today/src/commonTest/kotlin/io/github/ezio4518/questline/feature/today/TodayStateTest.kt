@@ -1,5 +1,6 @@
 package io.github.ezio4518.questline.feature.today
 
+import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.CalendarProblem
 import io.github.ezio4518.questline.core.model.CalendarSnapshot
 import io.github.ezio4518.questline.core.model.Settings
@@ -60,6 +61,21 @@ class TodayStateTest {
         assertEquals("call the bank", fake.today.titles(Tier.MAIN).last())
         assertFalse(fake.today.tiers.any { list -> list.tasks.any { it.title == "pay rent" } })
         assertEquals(listOf("pay rent"), fake.today.tomorrow.map { it.title })
+    }
+
+    @Test
+    fun oneAreaHidesTheOthersAndLeavesTheProgressAlone() {
+        assertFalse(fake.today.hasAreas)
+        add("send the report #work")
+        add("call mum #personal")
+        val work = fake.today.only(Area.WORK)
+
+        assertTrue(fake.today.hasAreas)
+        assertEquals(listOf("send the report"), work.titles(Tier.SIDE))
+        assertEquals(emptyList(), work.done)
+        assertEquals(fake.today.mainTotal, work.mainTotal)
+        assertFalse(work.isSwept)
+        assertEquals(fake.today, fake.today.only(null))
     }
 
     @Test

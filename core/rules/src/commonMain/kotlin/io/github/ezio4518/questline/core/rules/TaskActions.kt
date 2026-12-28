@@ -161,5 +161,6 @@ private fun Task.with(details: TaskDetails): Task = copy(
     dueDate = details.dueDate,
     reminderTime = details.reminderTime,
     estimateMin = details.estimateMin,
-    repeatRule = details.repeatRule
+    repeatRule = details.repeatRule,
+    area = details.area
 )

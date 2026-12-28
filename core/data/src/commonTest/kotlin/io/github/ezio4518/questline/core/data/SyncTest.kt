@@ -1,6 +1,7 @@
 package io.github.ezio4518.questline.core.data
 
 import androidx.room3.Room
+import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.Rank
 import io.github.ezio4518.questline.core.model.RepeatRule
 import io.github.ezio4518.questline.core.model.Settings
@@ -364,6 +365,25 @@ class SyncTest {
         server.put(RowKey("habit", "h"), JsonObject(emptyMap()))
         server.put(key, body)
         assertEquals(SyncOutcome.Failed(SyncProblem.APP_TOO_OLD), a.sync())
+    }
+
+    /** The server has tasks from before there were areas. */
+    @Test
+    fun aTaskWithoutTheAreaFieldCanStillBeRead() = runTest {
+        val a = Phone()
+        val id = a.add("Visa")
+        a.synced()
+        val key = RowKey(TASK, id.value)
+        server.put(key, JsonObject(server.rows.getValue(key) - "area"))
+
+        val b = Phone()
+        b.synced()
+        assertNull(b.task(id).area)
+
+        b.edit(id, MORNING + 1.hours) { it.copy(area = Area.WORK) }
+        b.synced()
+        a.synced()
+        assertEquals(Area.WORK, a.task(id).area)
     }
 
     @Test

@@ -1,6 +1,7 @@
 package io.github.ezio4518.questline.feature.today
 
 import androidx.compose.runtime.Immutable
+import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.CalendarProblem
 import io.github.ezio4518.questline.core.model.CalendarSnapshot
 import io.github.ezio4518.questline.core.model.EventItem
@@ -64,6 +65,21 @@ data class TodayState(
             val nothingLeft = tiers.none { it.key == Tier.MAIN && it.tasks.isNotEmpty() }
             return nothingLeft && mainTotal > 0 && mainDone == mainTotal
         }
+
+    /** Without any, a choice between areas would only take room. */
+    val hasAreas: Boolean
+        get() = (tiers.flatMap { it.tasks } + done + tomorrow).any { it.area != null }
+
+    /** The same day with the tasks of [area] alone, or with all of them for null. */
+    fun only(area: Area?): TodayState {
+        if (area == null) return this
+        fun List<TaskRowState>.ofArea() = filter { it.area == area }
+        return copy(
+            tiers = tiers.map { Section(it.key, it.tasks.ofArea()) },
+            done = done.ofArea(),
+            tomorrow = tomorrow.ofArea()
+        )
+    }
 
     val isEmpty: Boolean get() = done.isEmpty() && tiers.all { it.tasks.isEmpty() }
 }

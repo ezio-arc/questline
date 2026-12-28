@@ -224,7 +224,7 @@ AC:
 - [ ] Completed → fold with 400 ms animation; fold expandable.
 
 ### F3. Tasks
-Fields: title (req, 140 chars), notes, scheduled day, due date, reminder time, estimate (5–480 min, opt), repeat, checklist (≤20), area (V2).
+Fields: title (req, 140 chars), notes, scheduled day, due date, reminder time, estimate (5–480 min, opt), repeat, checklist (≤20), area (Work or Personal).
 
 Quick-add grammar (V1):
 | Input | Parsed as |
@@ -237,6 +237,7 @@ Quick-add grammar (V1):
 | `?` anywhere | Bonus Quest |
 | `every day`, `weekdays`, `every mon` | Repeat |
 | `30m`, `1h` | Estimate |
+| `#work`, `#personal` | Area |
 | no date word | Today, bottom of Side Quest |
 
 Parsed tokens highlight live; tap highlight to remove.
@@ -488,7 +489,7 @@ Dashboards: activation funnel, panel share of completions, ghost rate, ritual ad
 - **V2-5 Widgets + tile**: Today widget (Main Quest w/ checkboxes), Up Next widget, Quick-add widget, Quick Settings tile. Reuse panel components; respect wording mode.
 - **V2-6 Voice add + richer parsing**: durations, "every other week", "end of month", areas (`#work`).
 - **V2-7 Google Tasks two-way sync** (covers old Google Reminders): Google owns title/notes/due/done; app owns tier/rank/push count (Google Tasks has no priority field). Task also shown in Calendar appears once, as task.
-- **V2-8 Areas**: coloured tags (≤10); panel/Today filter; optional time-based auto-filter (Work, weekdays 10:00–19:00).
+- **V2-8 Areas**: done so far: Work and Personal, typed as `#work` / `#personal`, with a filter in Today, the panel and the notch. Still open: own areas (≤10) with colours; optional time-based auto-filter (Work, weekdays 10:00–19:00).
 
 ### V2.2 — Inputs & insights
 - **V2-9 Inbox + connectors**: one Inbox; triage to Today/Vault/Let it go. **Jira first** (priority + due date map to Main/Side suggestion). Gmail starred → Inbox. Connector items never enter Today without user action. GitHub stays V3.

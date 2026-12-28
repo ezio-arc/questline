@@ -227,6 +227,7 @@ private fun QuickAdd.label(
     QuickAdd.Kind.TIER -> words.tier(QuickAdd.tierOf(typed.substring(token.range)))
     QuickAdd.Kind.REPEAT -> repeatRule?.text()
     QuickAdd.Kind.ESTIMATE -> estimateMin?.let(::minutesText)
+    QuickAdd.Kind.AREA -> area?.text
 }.orEmpty()
 
 /** Colours the understood parts inside the text field, and leaves the text itself alone. */

@@ -1,5 +1,6 @@
 package io.github.ezio4518.questline.core.rules
 
+import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.ChecklistItemId
 import io.github.ezio4518.questline.core.model.EventId
 import io.github.ezio4518.questline.core.model.RepeatRule
@@ -94,7 +95,8 @@ data class TaskDetails(
     val dueDate: LocalDate? = null,
     val reminderTime: LocalTime? = null,
     val estimateMin: Int? = null,
-    val repeatRule: RepeatRule? = null
+    val repeatRule: RepeatRule? = null,
+    val area: Area? = null
 ) {
     /** Checked before a task is made, so a typing mistake is an answer and not a crash. */
     internal fun problem(): Refusal? = when {
@@ -108,7 +110,7 @@ data class TaskDetails(
 }
 
 val Task.details: TaskDetails
-    get() = TaskDetails(title, notes, dueDate, reminderTime, estimateMin, repeatRule)
+    get() = TaskDetails(title, notes, dueDate, reminderTime, estimateMin, repeatRule, area)
 
 /**
  * @property plannedDate null adds it to the Vault.
@@ -122,13 +124,17 @@ data class NewTask(
     val tokenCount: Int = 0
 )
 
+/** The user looks at [area] alone, so a line that names none belongs there and stays in sight. */
+fun QuickAdd.orIn(area: Area?): QuickAdd = copy(area = this.area ?: area)
+
 /** A line that names no day belongs to today. */
 fun QuickAdd.toNewTask(): NewTask = NewTask(
     details = TaskDetails(
         title = title,
         reminderTime = reminderTime,
         estimateMin = estimateMin,
-        repeatRule = repeatRule
+        repeatRule = repeatRule,
+        area = area
     ),
     plannedDate = plannedDate,
     tier = tier,

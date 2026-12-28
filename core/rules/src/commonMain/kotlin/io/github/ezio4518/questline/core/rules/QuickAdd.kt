@@ -1,5 +1,6 @@
 package io.github.ezio4518.questline.core.rules
 
+import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.RepeatRule
 import io.github.ezio4518.questline.core.model.Task
 import io.github.ezio4518.questline.core.model.Tier
@@ -22,11 +23,12 @@ data class QuickAdd(
     val reminderTime: LocalTime?,
     val estimateMin: Int?,
     val repeatRule: RepeatRule?,
+    val area: Area?,
     val tokens: List<Token>
 ) {
     data class Token(val range: IntRange, val kind: Kind)
 
-    enum class Kind { DATE, TIME, TIER, REPEAT, ESTIMATE }
+    enum class Kind { DATE, TIME, TIER, REPEAT, ESTIMATE, AREA }
 
     companion object {
         /** The tier that [marks] ask for, such as `!` or `??`. */
@@ -67,6 +69,7 @@ fun parseQuickAdd(text: String, today: LocalDate, ignored: Set<IntRange> = empty
         reminderTime = found.firstValue<LocalTime>(),
         estimateMin = found.firstValue<Int>(),
         repeatRule = repeatRule,
+        area = found.firstValue<Area>(),
         tokens = found.map { QuickAdd.Token(it.range, it.kind) }.sortedBy { it.range.first }
     )
 }
@@ -130,6 +133,9 @@ private fun matchOf(word: String, range: IntRange, today: LocalDate): Match? =
         ?: dateOf(word, today)?.let { Match(range, QuickAdd.Kind.DATE, it) }
         ?: timeOf(word)?.let { Match(range, QuickAdd.Kind.TIME, it) }
         ?: estimateOf(word)?.let { Match(range, QuickAdd.Kind.ESTIMATE, it) }
+        ?: AREAS[word]?.let { Match(range, QuickAdd.Kind.AREA, it) }
+
+private val AREAS = Area.entries.associateBy { "#${it.name.lowercase()}" }
 
 private val WEEKDAYS =
     RepeatRule(DayOfWeek.entries.toSet() - setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY))

@@ -42,6 +42,9 @@ class TodayScreenshotTest {
     fun morning() = shoot(sampleToday().copy(ritual = Ritual.LOCK_IN))
 
     @Test
+    fun areas() = shoot(sampleTodayWithAreas())
+
+    @Test
     fun light() = shoot(dark = false)
 
     @Test

@@ -32,13 +32,16 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.CalendarProblem
 import io.github.ezio4518.questline.core.model.EventLink
 import io.github.ezio4518.questline.core.model.Ritual
 import io.github.ezio4518.questline.core.model.Tier
 import io.github.ezio4518.questline.core.rules.QuickAdd
+import io.github.ezio4518.questline.core.rules.orIn
 import io.github.ezio4518.questline.core.words.freeTimeText
 import io.github.ezio4518.questline.core.words.longText
+import io.github.ezio4518.questline.feature.components.AreaFilter
 import io.github.ezio4518.questline.feature.components.CalendarNotice
 import io.github.ezio4518.questline.feature.components.CleanSweepCard
 import io.github.ezio4518.questline.feature.components.Notice
@@ -71,8 +74,11 @@ fun TodayScreen(
     banner: (@Composable () -> Unit)? = null,
     messageBar: @Composable () -> Unit = {}
 ) {
+    var chosenArea by rememberSaveable { mutableStateOf<Area?>(null) }
+    val area = chosenArea.takeIf { today.hasAreas }
+    val shown = today.only(area)
     val listState = rememberLazyListState()
-    val drag = rememberSectionDrag(today.tiers, listState) { task, tier, below ->
+    val drag = rememberSectionDrag(shown.tiers, listState) { task, tier, below ->
         onAction(TaskAction.Move(task.id, tier, below?.id))
         true
     }
@@ -81,9 +87,9 @@ fun TodayScreen(
     Scaffold(
         modifier = modifier,
         snackbarHost = messageBar,
-        bottomBar = { QuickAdder(today.date, onAdd) }
+        bottomBar = { QuickAdder(today.date, { onAdd(it.orIn(area)) }) }
     ) { insets ->
-        val rows = today.tiers.flatMap { it.tasks } + if (showDone) today.done else emptyList()
+        val rows = shown.tiers.flatMap { it.tasks } + if (showDone) shown.done else emptyList()
         RowKeys(rows, listState, onAction, Modifier.padding(insets)) {
             LazyColumn(
                 state = listState,
@@ -103,8 +109,13 @@ fun TodayScreen(
                         )
                     }
                 }
+                if (today.hasAreas) {
+                    item(key = "areas", contentType = "areas") {
+                        AreaFilter(area, { chosenArea = it }, Modifier.padding(top = Spacing.m))
+                    }
+                }
                 tasks(today, drag, onAction)
-                doneToday(today.done, showDone, { showDone = !showDone }, onAction)
+                doneToday(shown.done, showDone, { showDone = !showDone }, onAction)
             }
         }
     }

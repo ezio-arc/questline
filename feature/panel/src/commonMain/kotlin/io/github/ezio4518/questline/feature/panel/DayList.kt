@@ -14,7 +14,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.Tier
+import io.github.ezio4518.questline.feature.components.AreaFilter
 import io.github.ezio4518.questline.feature.components.CleanSweepCard
 import io.github.ezio4518.questline.feature.components.Fold
 import io.github.ezio4518.questline.feature.components.RowKeys
@@ -34,18 +36,22 @@ private val TIERS = listOf(Tier.MAIN, Tier.SIDE)
 /**
  * The tasks of the day, for the edge panel of a phone and the notch of a Mac.
  *
+ * @param area the only one that is shown, or null for all of them.
  * @param top what comes before the tasks and scrolls with them.
  */
 @Composable
 internal fun DayList(
     today: TodayState,
+    area: Area?,
+    onAreaChoose: (Area?) -> Unit,
     onAction: (TaskAction) -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
     top: LazyListScope.() -> Unit = {}
 ) {
     val listState = rememberLazyListState()
-    val tiers = today.tiers.filter { it.key in TIERS }
+    val shown = today.only(area)
+    val tiers = shown.tiers.filter { it.key in TIERS }
     val drag = rememberSectionDrag(tiers, listState) { task, tier, below ->
         onAction(TaskAction.Move(task.id, tier, below?.id))
         true
@@ -53,12 +59,15 @@ internal fun DayList(
     var showsTomorrow by remember(today.date) { mutableStateOf(false) }
     var showsDone by remember(today.date) { mutableStateOf(true) }
     val rows = tiers.flatMap { it.tasks } +
-        (if (today.isSwept && showsTomorrow) today.tomorrow else emptyList()) +
-        (if (showsDone) today.done else emptyList())
+        (if (today.isSwept && showsTomorrow) shown.tomorrow else emptyList()) +
+        (if (showsDone) shown.done else emptyList())
     RowKeys(rows, listState, onAction, modifier) {
         LazyColumn(state = listState, contentPadding = contentPadding) {
             top()
-            if (tiers.all { it.tasks.isEmpty() } && today.mainTotal == 0) {
+            if (today.hasAreas) {
+                item(key = "areas") { AreaFilter(area, onAreaChoose) }
+            }
+            if (area == null && tiers.all { it.tasks.isEmpty() } && today.mainTotal == 0) {
                 item(key = "empty") {
                     Text(
                         text = QuestlineTheme.words.emptyToday,
@@ -75,10 +84,10 @@ internal fun DayList(
                     }
                 }
                 if (today.isSwept) {
-                    tomorrow(today.tomorrow, showsTomorrow, { showsTomorrow = it }, onAction)
+                    tomorrow(shown.tomorrow, showsTomorrow, { showsTomorrow = it }, onAction)
                 }
             }
-            doneToday(today.done, showsDone, { showsDone = !showsDone }, onAction)
+            doneToday(shown.done, showsDone, { showsDone = !showsDone }, onAction)
         }
     }
 }

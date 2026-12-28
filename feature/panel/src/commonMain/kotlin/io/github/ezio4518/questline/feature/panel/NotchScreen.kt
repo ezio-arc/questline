@@ -22,7 +22,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -32,8 +36,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.EventLink
 import io.github.ezio4518.questline.core.rules.QuickAdd
+import io.github.ezio4518.questline.core.rules.orIn
 import io.github.ezio4518.questline.core.words.PanelTexts
 import io.github.ezio4518.questline.core.words.countdownText
 import io.github.ezio4518.questline.core.words.longText
@@ -97,11 +103,13 @@ fun NotchScreen(
         if (ears != null && place.notch != null) {
             EarsRow(ears, place.notch, Modifier.align(Alignment.TopCenter).fadedOut(openness))
         }
+        var chosenArea by rememberSaveable { mutableStateOf<Area?>(null) }
+        val area = chosenArea.takeIf { today?.hasAreas == true }
         val cursor = remember { RowCursor() }
         CompositionLocalProvider(LocalRowCursor provides cursor) {
             Box(Modifier.fillMaxSize().fadedIn(openness)) {
                 if (today != null) {
-                    Day(today, place, onAction, onEventOpen) {
+                    Day(today, area, { chosenArea = it }, place, onAction, onEventOpen) {
                         messageBar()
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             QuickAddBar(
@@ -120,7 +128,7 @@ fun NotchScreen(
                             draft,
                             today.date,
                             onDraftChange,
-                            onAdd,
+                            { onAdd(it.orIn(area)) },
                             Modifier.inside(place)
                         )
                     }
@@ -204,6 +212,8 @@ private fun EarsRow(ears: Ears, notch: DpSize, modifier: Modifier = Modifier) {
 @Composable
 private fun Day(
     today: TodayState,
+    area: Area?,
+    onAreaChoose: (Area?) -> Unit,
     place: NotchPlace,
     onAction: (TaskAction) -> Unit,
     onEventOpen: (EventLink) -> Unit,
@@ -230,6 +240,8 @@ private fun Day(
         }
         DayList(
             today = today,
+            area = area,
+            onAreaChoose = onAreaChoose,
             onAction = onAction,
             contentPadding = PaddingValues(bottom = Spacing.l),
             modifier = Modifier.weight(1f).fillMaxHeight()

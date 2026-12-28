@@ -177,6 +177,7 @@ private fun Fields(
         FieldRow(Field.REMINDER, DetailsTexts.REMINDER, details.reminderTime?.text())
         FieldRow(Field.ESTIMATE, DetailsTexts.ESTIMATE, details.estimateMin?.let(::minutesText))
         FieldRow(Field.REPEAT, DetailsTexts.REPEAT, details.repeatRule?.text())
+        FieldRow(Field.AREA, DetailsTexts.AREA, details.area?.text)
     }
 }
 

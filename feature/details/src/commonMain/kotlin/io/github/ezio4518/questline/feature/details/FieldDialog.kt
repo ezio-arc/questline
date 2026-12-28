@@ -1,6 +1,7 @@
 package io.github.ezio4518.questline.feature.details
 
 import androidx.compose.runtime.Composable
+import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.RepeatRule
 import io.github.ezio4518.questline.core.model.Task
 import io.github.ezio4518.questline.core.rules.TaskDetails
@@ -80,8 +81,25 @@ internal fun FieldDialog(
             onDismiss = onDismiss,
             label = { it?.text() ?: DetailsTexts.NONE }
         )
+
+        Field.AREA -> AreaDialog(
+            chosen = details.area,
+            onChoose = { area -> onEdit { it.copy(area = area) } },
+            onDismiss = onDismiss
+        )
     }
 }
+
+@Composable
+private fun AreaDialog(chosen: Area?, onChoose: (Area?) -> Unit, onDismiss: () -> Unit) =
+    ChoiceDialog(
+        title = DetailsTexts.AREA,
+        choices = listOf(null) + Area.entries,
+        chosen = chosen,
+        onChoose = onChoose,
+        onDismiss = onDismiss,
+        label = { it?.text ?: DetailsTexts.NONE }
+    )
 
 private val MORNING = LocalTime(9, 0)
 

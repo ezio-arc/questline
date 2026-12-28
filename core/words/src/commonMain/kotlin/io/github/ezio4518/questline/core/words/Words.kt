@@ -68,7 +68,9 @@ interface Words {
     val quickAddDefault: String get() = "No date word? It lands today, in ${tier(Tier.SIDE)}."
     val quickAddDefaultInVault: String get() = "No date word? It waits in $vault."
     val quickAddHelp: String
-        get() = "Type ! for ${tier(Tier.MAIN)}, ? for ${tier(Tier.BONUS)}"
+        get() = "Type ! for ${tier(Tier.MAIN)}, ? for ${tier(Tier.BONUS)}, " +
+            "#work or #personal for its area"
+    val allAreas: String get() = "All"
     val titleTooLong: String
         get() = "A title can have ${Task.MAX_TITLE_LENGTH} characters at most"
     val add: String get() = "Add"

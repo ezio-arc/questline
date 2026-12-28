@@ -30,6 +30,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,9 +49,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
+import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.EventLink
 import io.github.ezio4518.questline.core.model.PanelSide
 import io.github.ezio4518.questline.core.rules.QuickAdd
+import io.github.ezio4518.questline.core.rules.orIn
 import io.github.ezio4518.questline.core.words.PanelTexts
 import io.github.ezio4518.questline.core.words.longText
 import io.github.ezio4518.questline.feature.components.CalendarNotice
@@ -102,6 +108,8 @@ fun PanelScreen(
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val width = panelWidth(maxWidth)
+        var chosenArea by rememberSaveable { mutableStateOf<Area?>(null) }
+        val area = chosenArea.takeIf { today?.hasAreas == true }
         Scrim(openness, onClose)
         Surface(
             modifier = Modifier
@@ -117,14 +125,16 @@ fun PanelScreen(
             color = MaterialTheme.colorScheme.background
         ) {
             if (today != null) {
-                Day(today, onAction, onAppOpen, onEventOpen) {
+                Day(today, area, { chosenArea = it }, onAction, onAppOpen, onEventOpen) {
                     messageBar()
                     QuickAddBar(
                         onClick = { onDraftChange(QuickAddInput()) },
                         modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.m)
                     )
                 }
-                if (draft != null) PanelQuickAdd(draft, today.date, onDraftChange, onAdd)
+                if (draft != null) {
+                    PanelQuickAdd(draft, today.date, onDraftChange, { onAdd(it.orIn(area)) })
+                }
             }
             if (prompt != null) PanelPrompt(prompt, onAnswer)
         }
@@ -185,6 +195,8 @@ private fun Modifier.closedBySwipe(side: PanelSide, onClose: () -> Unit): Modifi
 @Composable
 private fun Day(
     today: TodayState,
+    area: Area?,
+    onAreaChoose: (Area?) -> Unit,
     onAction: (TaskAction) -> Unit,
     onAppOpen: () -> Unit,
     onEventOpen: (EventLink) -> Unit,
@@ -194,6 +206,8 @@ private fun Day(
         Header(today, onAppOpen)
         DayList(
             today = today,
+            area = area,
+            onAreaChoose = onAreaChoose,
             onAction = onAction,
             contentPadding = PaddingValues(horizontal = Spacing.l, vertical = Spacing.s),
             modifier = Modifier.weight(1f)

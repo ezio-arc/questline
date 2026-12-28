@@ -24,6 +24,7 @@ fun tasksAsCsv(tasks: List<Task>, words: Words, zone: TimeZone): String {
     val columns = listOf(
         Column("Title") { it.title },
         Column("List") { words.tier(it.tier) },
+        Column("Area") { it.area?.text },
         Column("Status") { it.status.text() },
         Column("Planned") { it.plannedDate ?: words.vault.takeIf { _ -> it.isOpen } },
         Column("Due") { it.dueDate },

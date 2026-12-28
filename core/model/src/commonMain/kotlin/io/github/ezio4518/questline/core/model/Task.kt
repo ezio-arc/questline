@@ -16,6 +16,7 @@ import kotlinx.datetime.LocalTime
  * @property needsDecision true from the third push until the user picks one of the four choices.
  * @property overdue true once a Main Quest task was pushed. It drives the red tag.
  * @property untouchedDays how many days a Bonus task rolled over with no change by the user.
+ * @property area null for a task that the user gave none.
  * @property repeatOf the finished task that this one repeats.
  */
 data class Task(
@@ -38,7 +39,8 @@ data class Task(
     val needsDecision: Boolean = false,
     val overdue: Boolean = false,
     val untouchedDays: Int = 0,
-    val repeatOf: TaskId? = null
+    val repeatOf: TaskId? = null,
+    val area: Area? = null
 ) {
     init {
         require(title.isNotBlank()) { "A title can't be blank" }
@@ -68,6 +70,9 @@ data class Task(
 
 /** Priority is the tier and then the rank. There is no high, medium or low. */
 enum class Tier { MAIN, SIDE, BONUS }
+
+/** The part of life that a task belongs to. Its name is stored and synced. */
+enum class Area { WORK, PERSONAL }
 
 /** Who owns the task. Connectors such as Google Tasks add their own value later. */
 enum class TaskSource { APP }

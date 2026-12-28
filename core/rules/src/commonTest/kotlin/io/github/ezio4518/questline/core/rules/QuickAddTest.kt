@@ -1,5 +1,6 @@
 package io.github.ezio4518.questline.core.rules
 
+import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.RepeatRule
 import io.github.ezio4518.questline.core.model.Tier
 import kotlin.test.Test
@@ -40,6 +41,22 @@ class QuickAddTest {
             )
             assertEquals(row, actual)
         }
+    }
+
+    @Test
+    fun aHashNamesTheArea() {
+        val typed = parseQuickAdd("call Ravi #Work 5pm #personal", TODAY)
+        assertEquals(Area.WORK, typed.area)
+        assertEquals("call Ravi #personal", typed.title)
+        assertEquals(Area.WORK, typed.toNewTask().details.area)
+        assertEquals("work out", parseQuickAdd("work out", TODAY).title)
+    }
+
+    @Test
+    fun aTypedAreaWinsOverTheOneThatIsLookedAt() {
+        val typed = parseQuickAdd("gym #personal", TODAY)
+        assertEquals(Area.PERSONAL, typed.orIn(Area.WORK).area)
+        assertEquals(Area.WORK, parseQuickAdd("gym", TODAY).orIn(Area.WORK).area)
     }
 
     /** The grammar table of the product spec, section 6 F3. */

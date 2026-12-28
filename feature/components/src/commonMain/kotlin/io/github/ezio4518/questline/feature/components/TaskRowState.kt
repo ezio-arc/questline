@@ -1,6 +1,7 @@
 package io.github.ezio4518.questline.feature.components
 
 import androidx.compose.runtime.Immutable
+import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.Outcome
 import io.github.ezio4518.questline.core.model.Task
 import io.github.ezio4518.questline.core.model.TaskId
@@ -26,12 +27,13 @@ data class TaskRowState(
     val reminderTime: LocalTime? = null,
     val estimateMin: Int? = null,
     val outcome: Outcome? = null,
+    val area: Area? = null,
     val place: Place = if (outcome == null) Place.TODAY else Place.DONE
 ) {
     val isDone: Boolean get() = outcome != null
 
     internal val hasBadges: Boolean
-        get() = isDone || overdue || pushCount > 0 || hasPlan
+        get() = isDone || overdue || pushCount > 0 || hasPlan || area != null
 
     private val hasPlan: Boolean get() = reminderTime != null || estimateMin != null
 }
@@ -45,6 +47,7 @@ fun Task.toRowState(today: LocalDate): TaskRowState = TaskRowState(
     reminderTime = reminderTime,
     estimateMin = estimateMin,
     outcome = (status as? TaskStatus.Done)?.outcome,
+    area = area,
     place = place(today)
 )
 

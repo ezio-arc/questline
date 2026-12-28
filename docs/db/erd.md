@@ -34,6 +34,7 @@ erDiagram
         instant createdAt
         instant updatedAt
         instant deletedAt "a deleted row stays, for the sync"
+        text area "WORK, PERSONAL or none"
     }
     PUSH_EVENT {
         text id PK

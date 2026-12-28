@@ -1,5 +1,6 @@
 package io.github.ezio4518.questline.core.words
 
+import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.PushEvent
 import io.github.ezio4518.questline.core.model.Task
 import kotlinx.datetime.LocalDate
@@ -13,6 +14,7 @@ object DetailsTexts {
     const val REMINDER = "Reminder"
     const val ESTIMATE = "Estimate"
     const val REPEAT = "Repeat"
+    const val AREA = "Area"
     const val NONE = "None"
     const val NOTES = "Notes"
     const val ADD_NOTES = "Add notes"
@@ -21,6 +23,13 @@ object DetailsTexts {
     const val ADD_STEP = "Add a step"
     const val PUSH_HISTORY = "Push history"
 }
+
+/** The same in every wording. */
+val Area.text: String
+    get() = when (this) {
+        Area.WORK -> "Work"
+        Area.PERSONAL -> "Personal"
+    }
 
 /** `Pushed from Mon 21 Dec`, or `Not finished on Mon 21 Dec` when the day did it. */
 fun PushEvent.text(today: LocalDate): String {

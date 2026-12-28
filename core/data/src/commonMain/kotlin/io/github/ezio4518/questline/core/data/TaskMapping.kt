@@ -38,7 +38,8 @@ internal fun Task.toEntity(now: Instant): TaskEntity {
         source = source,
         sourceId = sourceId,
         createdAt = createdAt,
-        updatedAt = now
+        updatedAt = now,
+        area = area
     )
 }
 
@@ -66,7 +67,8 @@ internal fun TaskEntity.toModel(): Task = Task(
     needsDecision = needsDecision,
     overdue = overdue,
     untouchedDays = untouchedDays,
-    repeatOf = repeatOf?.let(::TaskId)
+    repeatOf = repeatOf?.let(::TaskId),
+    area = area
 )
 
 private fun RepeatRule.toText(): String = days.sorted().joinToString(",") { it.name }

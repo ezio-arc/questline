@@ -20,6 +20,7 @@ import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.prompts.Prompt
 import io.github.ezio4518.questline.feature.today.TodayState
 import io.github.ezio4518.questline.feature.today.sampleToday
+import io.github.ezio4518.questline.feature.today.sampleTodayWithAreas
 import kotlinx.datetime.LocalDate
 import org.junit.Rule
 import org.junit.Test
@@ -63,6 +64,9 @@ class PanelScreenshotTest {
 
     @Test
     fun classicAndLight() = shoot(words = ClassicWords, dark = false)
+
+    @Test
+    fun areas() = shoot(sampleTodayWithAreas())
 
     @Test
     fun halfOpen() = shoot(openness = 0.5f)

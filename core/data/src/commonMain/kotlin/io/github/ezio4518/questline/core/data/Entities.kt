@@ -4,6 +4,7 @@ import androidx.room3.Entity
 import androidx.room3.ForeignKey
 import androidx.room3.Index
 import androidx.room3.PrimaryKey
+import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.Outcome
 import io.github.ezio4518.questline.core.model.TaskSource
 import io.github.ezio4518.questline.core.model.Tier
@@ -61,7 +62,8 @@ internal data class TaskEntity(
     val sourceId: String?,
     val createdAt: Instant,
     val updatedAt: Instant,
-    val deletedAt: Instant? = null
+    val deletedAt: Instant? = null,
+    val area: Area? = null
 )
 
 internal enum class StoredStatus { OPEN, DONE, DROPPED }

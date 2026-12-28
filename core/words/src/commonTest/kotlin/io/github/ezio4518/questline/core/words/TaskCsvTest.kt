@@ -1,5 +1,6 @@
 package io.github.ezio4518.questline.core.words
 
+import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.Outcome
 import io.github.ezio4518.questline.core.model.Rank
 import io.github.ezio4518.questline.core.model.Task
@@ -28,14 +29,16 @@ class TaskCsvTest {
             dueDate = LocalDate(2026, 12, 31),
             reminderTime = LocalTime(9, 0),
             estimateMin = 45,
+            area = Area.WORK,
             pushCount = 2,
             status = TaskStatus.Done(created, Outcome.EARLY),
             notes = "Shoes"
         )
         assertEquals(
             listOf(
-                "\uFEFFTitle,List,Status,Planned,Due,Reminder,Minutes,Pushes,Closed,Created,Notes",
-                "Gym,Main Quest,Done early,2026-12-26,2026-12-31,09:00,45,2," +
+                "\uFEFFTitle,List,Area,Status,Planned,Due,Reminder,Minutes,Pushes," +
+                    "Closed,Created,Notes",
+                "Gym,Main Quest,Work,Done early,2026-12-26,2026-12-31,09:00,45,2," +
                     "2026-12-24 09:05,2026-12-24 09:05,Shoes",
                 ""
             ),
@@ -45,7 +48,7 @@ class TaskCsvTest {
 
     @Test
     fun aTaskWithoutADayIsInTheVault() {
-        assertEquals("Gym,Side Quest,Open,The Vault,,,,0,,2026-12-24 09:05,", linesOf(gym)[1])
+        assertEquals("Gym,Side Quest,,Open,The Vault,,,,0,,2026-12-24 09:05,", linesOf(gym)[1])
     }
 
     @Test
@@ -53,7 +56,7 @@ class TaskCsvTest {
         val lines = linesOf(gym.copy(title = """Buy "fresh" milk, now""", notes = "one\ntwo"))
         assertEquals(
             listOf(
-                """"Buy ""fresh"" milk, now",Side Quest,Open,The Vault,,,,0,,2026-12-24 09:05,"one""",
+                """"Buy ""fresh"" milk, now",Side Quest,,Open,The Vault,,,,0,,2026-12-24 09:05,"one""",
                 """two""""
             ),
             lines.slice(1..2)

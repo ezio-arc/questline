@@ -4,6 +4,7 @@ import androidx.room3.Room
 import androidx.room3.useReaderConnection
 import androidx.room3.useWriterConnection
 import androidx.sqlite.SQLiteException
+import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.ChecklistItem
 import io.github.ezio4518.questline.core.model.ChecklistItemId
 import io.github.ezio4518.questline.core.model.DayState
@@ -95,7 +96,8 @@ class RoomTaskRepositoryTest {
             sourceId = "source",
             needsDecision = true,
             overdue = true,
-            untouchedDays = 1
+            untouchedDays = 1,
+            area = Area.WORK
         )
         val tasks = listOf(
             open,

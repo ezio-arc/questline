@@ -4,6 +4,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.CalendarId
 import io.github.ezio4518.questline.core.model.CalendarSnapshot
 import io.github.ezio4518.questline.core.model.DayRecord
@@ -25,6 +26,8 @@ import io.github.ezio4518.questline.core.rules.RuleContext
 import io.github.ezio4518.questline.core.rules.State
 import io.github.ezio4518.questline.core.rules.after
 import io.github.ezio4518.questline.core.rules.decide
+import io.github.ezio4518.questline.feature.components.Section
+import io.github.ezio4518.questline.feature.components.TaskRowState
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlinx.datetime.DateTimeUnit
@@ -57,6 +60,22 @@ internal class FakeToday(private val now: Now) {
 /** The same day on every run, for previews and screenshots: Thursday 24 December, 1:22 pm. */
 /** Also for the pictures of the edge panel. */
 fun sampleToday(): TodayState = FakeToday(sampleNow()).today
+
+/** The same, with an area for some of the tasks. */
+fun sampleTodayWithAreas(): TodayState {
+    fun TaskRowState.withArea() = copy(
+        area = when (id.value.last()) {
+            in "bei" -> Area.WORK
+            in "acd" -> Area.PERSONAL
+            else -> null
+        }
+    )
+    val today = sampleToday()
+    return today.copy(
+        tiers = today.tiers.map { tier -> Section(tier.key, tier.tasks.map { it.withArea() }) },
+        done = today.done.map { it.withArea() }
+    )
+}
 
 internal fun sampleNow(): Now {
     val zone = TimeZone.of("Asia/Kolkata")
