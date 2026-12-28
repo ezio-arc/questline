@@ -24,11 +24,14 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 
 private val RING_SIZE = 46.dp
 private val RING_WIDTH = 4.dp
+private val SMALL_RING_SIZE = 14.dp
+private val SMALL_RING_WIDTH = 3.dp
 private const val FULL_TURN = 360f
 private const val TOP = -90f
 
@@ -48,8 +51,8 @@ fun ProgressRing(done: Int, total: Int, modifier: Modifier = Modifier) {
         modifier = modifier
             .size(RING_SIZE * LocalDensity.current.fontScale)
             .drawBehind {
-                drawRing(colors.surfaceContainerHighest, turn = 1f)
-                drawRing(colors.primary, turn = fraction)
+                drawRing(colors.surfaceContainerHighest, turn = 1f, RING_WIDTH)
+                drawRing(colors.primary, turn = fraction, RING_WIDTH)
             }
             .clearAndSetSemantics {
                 progressBarRangeInfo =
@@ -66,9 +69,22 @@ fun ProgressRing(done: Int, total: Int, modifier: Modifier = Modifier) {
     }
 }
 
-private fun DrawScope.drawRing(color: Color, turn: Float) {
+/** The ring alone, for a place that is as low as a line of text. The numbers belong beside it. */
+@Composable
+fun SmallRing(done: Int, total: Int, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val fraction = if (total == 0) 0f else done.toFloat() / total
+    Box(
+        modifier.size(SMALL_RING_SIZE).drawBehind {
+            drawRing(colors.surfaceContainerHighest, turn = 1f, SMALL_RING_WIDTH)
+            drawRing(colors.primary, turn = fraction, SMALL_RING_WIDTH)
+        }
+    )
+}
+
+private fun DrawScope.drawRing(color: Color, turn: Float, thickness: Dp) {
     if (turn == 0f) return
-    val width = RING_WIDTH.toPx()
+    val width = thickness.toPx()
     drawArc(
         color = color,
         startAngle = TOP,

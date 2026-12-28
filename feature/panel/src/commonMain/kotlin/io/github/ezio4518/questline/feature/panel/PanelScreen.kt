@@ -22,9 +22,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.AbsoluteRoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -32,10 +30,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -53,29 +47,20 @@ import androidx.compose.ui.unit.coerceAtMost
 import androidx.compose.ui.unit.dp
 import io.github.ezio4518.questline.core.model.EventLink
 import io.github.ezio4518.questline.core.model.PanelSide
-import io.github.ezio4518.questline.core.model.Tier
 import io.github.ezio4518.questline.core.rules.QuickAdd
 import io.github.ezio4518.questline.core.words.PanelTexts
 import io.github.ezio4518.questline.core.words.longText
 import io.github.ezio4518.questline.feature.components.CalendarNotice
-import io.github.ezio4518.questline.feature.components.CleanSweepCard
-import io.github.ezio4518.questline.feature.components.Fold
 import io.github.ezio4518.questline.feature.components.ProgressRing
 import io.github.ezio4518.questline.feature.components.QuestlineIcons
 import io.github.ezio4518.questline.feature.components.QuickAddBar
 import io.github.ezio4518.questline.feature.components.QuickAddInput
 import io.github.ezio4518.questline.feature.components.TaskAction
-import io.github.ezio4518.questline.feature.components.TaskRowState
 import io.github.ezio4518.questline.feature.components.UpNextChip
-import io.github.ezio4518.questline.feature.components.rememberSectionDrag
-import io.github.ezio4518.questline.feature.components.taskRows
-import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.Spacing
-import io.github.ezio4518.questline.feature.components.tierList
 import io.github.ezio4518.questline.feature.prompts.Prompt
 import io.github.ezio4518.questline.feature.prompts.PromptAnswer
 import io.github.ezio4518.questline.feature.today.TodayState
-import io.github.ezio4518.questline.feature.today.doneToday
 import kotlin.math.roundToInt
 
 private const val PART_OF_THE_WINDOW = 0.85f
@@ -85,9 +70,6 @@ private val CORNER = 24.dp
 
 /** For each second. */
 private val FAST = 400.dp
-
-/** Bonus Quest stays in the app. The panel is for what the day is about. */
-private val TIERS = listOf(Tier.MAIN, Tier.SIDE)
 
 /** The handle needs it to know how far a finger has to go. */
 fun panelWidth(window: Dp): Dp = (window * PART_OF_THE_WINDOW).coerceAtMost(WIDEST)
@@ -208,43 +190,15 @@ private fun Day(
     onEventOpen: (EventLink) -> Unit,
     bottom: @Composable ColumnScope.() -> Unit
 ) {
-    val listState = rememberLazyListState()
-    val tiers = today.tiers.filter { it.key in TIERS }
-    val drag = rememberSectionDrag(tiers, listState) { task, tier, below ->
-        onAction(TaskAction.Move(task.id, tier, below?.id))
-        true
-    }
-    var showsTomorrow by remember(today.date) { mutableStateOf(false) }
-    var showsDone by remember(today.date) { mutableStateOf(true) }
     Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
         Header(today, onAppOpen)
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            state = listState,
-            contentPadding = PaddingValues(horizontal = Spacing.l, vertical = Spacing.s)
+        DayList(
+            today = today,
+            onAction = onAction,
+            contentPadding = PaddingValues(horizontal = Spacing.l, vertical = Spacing.s),
+            modifier = Modifier.weight(1f)
         ) {
             calendar(today, onAppOpen, onEventOpen)
-            if (tiers.all { it.tasks.isEmpty() } && today.mainTotal == 0) {
-                item(key = "empty") {
-                    Text(
-                        text = QuestlineTheme.words.emptyToday,
-                        modifier = Modifier.padding(vertical = 40.dp),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                }
-            } else {
-                for (tier in TIERS) {
-                    if (tier == Tier.MAIN && today.isSwept) {
-                        item(key = "swept") { CleanSweepCard(Modifier.padding(top = Spacing.l)) }
-                    } else {
-                        tierList(tier, drag, onAction)
-                    }
-                }
-                if (today.isSwept) {
-                    tomorrow(today.tomorrow, showsTomorrow, { showsTomorrow = it }, onAction)
-                }
-            }
-            doneToday(today.done, showsDone, { showsDone = !showsDone }, onAction)
         }
         bottom()
     }
@@ -260,32 +214,6 @@ private fun LazyListScope.calendar(
         item(key = "calendar") { CalendarNotice(it, onClick = onAppOpen) }
     }
     today.upNext?.let { item(key = "up next") { UpNextChip(it, onEventOpen) } }
-}
-
-/** The day is won, so the next one can be looked at. */
-private fun LazyListScope.tomorrow(
-    tasks: List<TaskRowState>,
-    isOpen: Boolean,
-    onOpenChange: (Boolean) -> Unit,
-    onAction: (TaskAction) -> Unit
-) {
-    item(key = "tomorrow") {
-        val words = QuestlineTheme.words
-        Fold(
-            text = "${words.rituals.tomorrow} · ${tasks.size}",
-            isOpen = isOpen,
-            onToggle = { onOpenChange(!isOpen) },
-            color = MaterialTheme.colorScheme.primary
-        )
-        if (isOpen && tasks.isEmpty()) {
-            Text(
-                text = words.rituals.nothingTomorrow,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
-    }
-    if (isOpen) taskRows(tasks, onAction)
 }
 
 @Composable
