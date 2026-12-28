@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import io.github.ezio4518.questline.core.model.Task
+import io.github.ezio4518.questline.core.rules.CopiedMessage
 import io.github.ezio4518.questline.core.rules.QuickAdd
 import io.github.ezio4518.questline.core.rules.parseQuickAdd
 import kotlinx.datetime.LocalDate
@@ -12,10 +13,15 @@ import kotlinx.datetime.LocalDate
  * What the user typed, and the highlights that they tapped away.
  *
  * @property ignored places in [text] that stay part of the title.
+ * @property notes come with the task from another app, and can't be changed here.
  */
 @Immutable
-data class QuickAddInput(val text: String = "", val ignored: Set<IntRange> = emptySet()) {
-    fun read(today: LocalDate): QuickAdd = parseQuickAdd(text, today, ignored)
+data class QuickAddInput(
+    val text: String = "",
+    val ignored: Set<IntRange> = emptySet(),
+    val notes: String? = null
+) {
+    fun read(today: LocalDate): QuickAdd = parseQuickAdd(text, today, ignored).copy(notes = notes)
 
     fun without(token: QuickAdd.Token): QuickAddInput =
         copy(ignored = ignored.plusElement(token.range))
@@ -36,7 +42,7 @@ data class QuickAddInput(val text: String = "", val ignored: Set<IntRange> = emp
                 else -> null
             }
         }
-        return QuickAddInput(newText, kept.toSet())
+        return copy(text = newText, ignored = kept.toSet())
     }
 
     companion object {
@@ -51,11 +57,21 @@ data class QuickAddInput(val text: String = "", val ignored: Set<IntRange> = emp
             }
         }
 
+        /** What the message asks for stands behind its title, where the user can tap it away. */
+        fun of(message: CopiedMessage, today: LocalDate): QuickAddInput {
+            val title = plain(message.title, today)
+            return title.copy(
+                text = (listOf(title.text) + message.asks).joinToString(" "),
+                notes = message.notes
+            )
+        }
+
         /** Android can keep only simple values, such as a list of texts and numbers. */
-        val Saver: Saver<QuickAddInput, Any> = listSaver<QuickAddInput, Any>(
+        val Saver: Saver<QuickAddInput, Any> = listSaver<QuickAddInput, Any?>(
             save = { input ->
                 buildList {
                     add(input.text)
+                    add(input.notes)
                     input.ignored.forEach {
                         add(it.first)
                         add(it.last)
@@ -63,8 +79,8 @@ data class QuickAddInput(val text: String = "", val ignored: Set<IntRange> = emp
                 }
             },
             restore = { saved ->
-                val places = saved.drop(1).chunked(2) { (from, to) -> (from as Int)..(to as Int) }
-                QuickAddInput(saved.first() as String, places.toSet())
+                val places = saved.drop(2).chunked(2) { (from, to) -> (from as Int)..(to as Int) }
+                QuickAddInput(saved[0] as String, places.toSet(), saved[1] as String?)
             }
         )
     }

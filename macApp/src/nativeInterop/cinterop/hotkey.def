@@ -5,16 +5,22 @@ linkerOpts = -framework Carbon
 #include <Carbon/Carbon.h>
 
 static OSStatus hotKeyPressed(EventHandlerCallRef next, EventRef event, void *action) {
-    ((void (*)(int)) action)(0);
-    return noErr;
+    EventHotKeyID id;
+    OSStatus status = GetEventParameter(event, kEventParamDirectObject, typeEventHotKeyID, NULL, sizeof(id), NULL, &id);
+    if (status == noErr) ((void (*)(int)) action)((int) id.id);
+    return status;
 }
 
-// Calls the action for Control, Option and the key in any app. The interface is old, but it is the
-// only one that macOS allows without a permission. Returns 0 when the keys are free.
-static int registerControlOption(unsigned int keyCode, void (*action)(int)) {
+// Calls the action with the id of each key below that is pressed, in any app. The interface is old,
+// but it is the only one that macOS allows without a permission.
+static void onHotKey(void (*action)(int)) {
     EventTypeSpec pressed = { kEventClassKeyboard, kEventHotKeyPressed };
-    EventHotKeyID id = { 'Qstl', 1 };
-    EventHotKeyRef ref;
     InstallEventHandler(GetApplicationEventTarget(), hotKeyPressed, 1, &pressed, (void *) action, NULL);
-    return RegisterEventHotKey(keyCode, controlKey | optionKey, id, GetApplicationEventTarget(), 0, &ref);
+}
+
+// For Control, Option and the key. Returns 0 when they are free.
+static int registerControlOption(unsigned int keyCode, unsigned int id) {
+    EventHotKeyRef ref;
+    EventHotKeyID hotKey = { 'Qstl', id };
+    return RegisterEventHotKey(keyCode, controlKey | optionKey, hotKey, GetApplicationEventTarget(), 0, &ref);
 }

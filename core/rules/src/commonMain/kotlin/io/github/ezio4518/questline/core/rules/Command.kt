@@ -131,6 +131,7 @@ fun QuickAdd.orIn(area: Area?): QuickAdd = copy(area = this.area ?: area)
 fun QuickAdd.toNewTask(): NewTask = NewTask(
     details = TaskDetails(
         title = title,
+        notes = notes,
         reminderTime = reminderTime,
         estimateMin = estimateMin,
         repeatRule = repeatRule,

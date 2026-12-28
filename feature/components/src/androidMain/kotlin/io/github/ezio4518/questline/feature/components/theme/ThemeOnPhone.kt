@@ -12,6 +12,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import io.github.ezio4518.questline.core.model.AppSettings
 import io.github.ezio4518.questline.core.words.words
+import io.github.ezio4518.questline.feature.components.LocalCopied
+import io.github.ezio4518.questline.feature.components.copiedOnPhone
 import io.github.ezio4518.questline.feature.components.phoneHaptics
 
 /** [QuestlineTheme] as the user set it. */
@@ -23,7 +25,11 @@ fun QuestlineTheme(settings: AppSettings, content: @Composable () -> Unit) {
         colorScheme = LocalContext.current.colorScheme(settings, dark),
         words = settings.wording.words
     ) {
-        CompositionLocalProvider(LocalHapticFeedback provides phoneHaptics(), content = content)
+        CompositionLocalProvider(
+            LocalHapticFeedback provides phoneHaptics(),
+            LocalCopied provides copiedOnPhone(),
+            content = content
+        )
     }
 }
 

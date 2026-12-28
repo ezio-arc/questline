@@ -10,9 +10,9 @@ complexity:
 
 Compose:
   # The theme and the wording mode, which every component below the root needs, and where a tick
-  # tells the celebration to start.
+  # tells the celebration to start. What the user copied is a service of the system, like the clipboard.
   CompositionLocalAllowlist:
-    allowedCompositionLocals: LocalSignalColors,LocalWords,LocalCheers,LocalRowCursor
+    allowedCompositionLocals: LocalSignalColors,LocalWords,LocalCheers,LocalRowCursor,LocalCopied
   # Asking for the keyboard has to wait until the text field is on the screen.
   UnnecessaryLaunchedEffect:
     allowedCallReceiverTypes: ['androidx.compose.ui.focus.FocusRequester']

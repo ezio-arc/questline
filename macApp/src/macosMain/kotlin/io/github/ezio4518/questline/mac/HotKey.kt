@@ -2,25 +2,33 @@
 
 package io.github.ezio4518.questline.mac
 
+import io.github.ezio4518.questline.mac.hotkey.onHotKey
 import io.github.ezio4518.questline.mac.hotkey.registerControlOption
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.staticCFunction
 
 private const val Q_KEY = 12u
+private const val V_KEY = 9u
 
-// A C function can't hold on to anything, so what it calls has to be here.
-private var onPress: () -> Unit = {}
+/** Keys that work in any app, together with Control and Option. */
+enum class HotKey(internal val code: UInt) {
+    /** ⌃⌥Q */
+    OPEN(Q_KEY),
 
-/**
- * Calls [action] for ⌃⌥Q in any app.
- *
- * @return false when another app has these keys already.
- */
-fun registerHotKey(action: () -> Unit): Boolean {
-    onPress = action
-    return registerControlOption(Q_KEY, staticCFunction(::pressed)) == 0
+    /** ⌃⌥V */
+    ADD_COPIED(V_KEY)
 }
 
-// With a number that nobody needs, because Kotlin can't tell which function is meant without one.
-@Suppress("UnusedParameter")
-private fun pressed(unused: Int) = onPress()
+// A C function can't hold on to anything, so what it calls has to be here.
+private var onPress: (HotKey) -> Unit = {}
+
+/** Calls [action] for each [HotKey] that no other app has already. */
+fun registerHotKeys(action: (HotKey) -> Unit) {
+    onPress = action
+    onHotKey(staticCFunction(::pressed))
+    HotKey.entries.forEach { registerControlOption(it.code, it.ordinal.toUInt()) }
+}
+
+private fun pressed(id: Int) {
+    HotKey.entries.getOrNull(id)?.let(onPress)
+}

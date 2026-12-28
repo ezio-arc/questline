@@ -35,6 +35,7 @@ private const val RING_ENDS = 282.0
 /** The way to the app without the notch. */
 class MenuBarItem(
     private val onNotchOpen: () -> Unit,
+    private val onCopiedAdd: () -> Unit,
     private val onAppOpen: () -> Unit,
     private val onSettingsOpen: () -> Unit
 ) : NSObject() {
@@ -44,10 +45,9 @@ class MenuBarItem(
         item.button?.image = icon()
         item.button?.toolTip = "Questline"
         item.menu = NSMenu().apply {
-            // It only shows the shortcut. The keys work through registerHotKey.
-            addItem(entry(MacTexts.OPEN_NOTCH, "openNotch", "q"))
-            itemAtIndex(0)?.keyEquivalentModifierMask =
-                NSEventModifierFlagControl or NSEventModifierFlagOption
+            // They only show the shortcuts. The keys work through registerHotKeys.
+            addItem(entry(MacTexts.OPEN_NOTCH, "openNotch", "q").withHotKey())
+            addItem(entry(MacTexts.ADD_COPIED, "addCopied", "v").withHotKey())
             addItem(entry(MacTexts.OPEN, "openApp", ""))
             addItem(entry(MacTexts.SETTINGS, "openSettings", ""))
             addItem(NSMenuItem.separatorItem())
@@ -58,8 +58,15 @@ class MenuBarItem(
     private fun entry(title: String, action: String, key: String) =
         NSMenuItem(title, NSSelectorFromString(action), key).also { it.target = this }
 
+    private fun NSMenuItem.withHotKey() = apply {
+        keyEquivalentModifierMask = NSEventModifierFlagControl or NSEventModifierFlagOption
+    }
+
     @ObjCAction
     fun openNotch() = onNotchOpen()
+
+    @ObjCAction
+    fun addCopied() = onCopiedAdd()
 
     @ObjCAction
     fun openApp() = onAppOpen()

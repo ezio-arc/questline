@@ -34,6 +34,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -49,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.ezio4518.questline.core.rules.QuickAdd
+import io.github.ezio4518.questline.core.rules.readMessage
 import io.github.ezio4518.questline.core.words.DetailsTexts
 import io.github.ezio4518.questline.core.words.Words
 import io.github.ezio4518.questline.core.words.minutesText
@@ -67,7 +69,6 @@ import kotlinx.datetime.LocalDate
  *
  * @param fieldModifier for the text field alone, such as a request for the keyboard.
  * @param hint says where the task goes when no day is typed.
- * @param notes come with the task and can't be changed here.
  */
 @Composable
 fun QuickAddForm(
@@ -78,8 +79,7 @@ fun QuickAddForm(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
     fieldModifier: Modifier = Modifier,
-    hint: String = QuestlineTheme.words.quickAddDefault,
-    notes: String? = null
+    hint: String = QuestlineTheme.words.quickAddDefault
 ) {
     val words = QuestlineTheme.words
     val read = remember(input, today) { input.read(today) }
@@ -104,7 +104,8 @@ fun QuickAddForm(
         Understood(input.text, read, today, hint, onTokenRemove = {
             onInputChange(input.without(it))
         })
-        notes?.let {
+        if (input.text.isEmpty()) FromCopied(today, onInputChange)
+        input.notes?.let {
             Text(
                 text = "${DetailsTexts.NOTES}: $it",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -120,6 +121,21 @@ fun QuickAddForm(
             TextButton(onClick = onCancel) { Text(words.cancel) }
             Button(onClick = { onAdd(read) }, enabled = read.canBeAdded) { Text(words.add) }
         }
+    }
+}
+
+@Composable
+private fun FromCopied(today: LocalDate, onRead: (QuickAddInput) -> Unit) {
+    val copied = LocalCopied.current ?: return
+    // Android answers only the window that has the keyboard.
+    val isFocused = LocalWindowInfo.current.isWindowFocused
+    if (remember(isFocused) { copied.isThere() }) {
+        TextButton(
+            onClick = {
+                copied.read()?.let { readMessage(it.text, it.isFromWork) }
+                    ?.let { onRead(QuickAddInput.of(it, today)) }
+            }
+        ) { Text(QuestlineTheme.words.fromCopied) }
     }
 }
 

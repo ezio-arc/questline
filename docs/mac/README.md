@@ -114,6 +114,7 @@ The phone's design system stays: colours, the five text sizes, the 4-point grid,
 | Three dots | Also a right click |
 | Tap on Push in a question | Enter. Esc keeps the task |
 | Pull the handle | Hover, or the shortcut (⌃⌥Q. macOS uses ⌃⌥Space itself, to change the keyboard language) |
+| Select a text, then "Add to Questline" | Copy it, then ⌃⌥V |
 | Add button | Just type: the first letter opens the quick-add |
 
 ## 5. What is shared

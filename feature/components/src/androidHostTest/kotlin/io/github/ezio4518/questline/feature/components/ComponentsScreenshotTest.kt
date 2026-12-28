@@ -120,9 +120,8 @@ class ComponentsScreenshotTest {
     @Composable
     private fun Form(text: String, notes: String? = null) {
         QuickAddForm(
-            input = QuickAddInput(text),
+            input = QuickAddInput(text, notes = notes),
             today = LocalDate(2026, 12, 24),
-            notes = notes,
             onInputChange = {},
             onAdd = {},
             onCancel = {}
@@ -131,6 +130,15 @@ class ComponentsScreenshotTest {
 
     @Test
     fun quickAddEmpty() = shoot { Form("") }
+
+    @Test
+    fun quickAddEmptyWithACopiedText() = shoot {
+        val copied = object : Copied {
+            override fun isThere() = true
+            override fun read() = null
+        }
+        CompositionLocalProvider(LocalCopied provides copied) { Form("") }
+    }
 
     @Test
     fun quickAddUnderstood() = shoot { Form("pay rent tmrw 9am 30m !") }

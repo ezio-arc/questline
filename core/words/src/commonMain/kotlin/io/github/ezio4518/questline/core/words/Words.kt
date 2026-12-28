@@ -70,6 +70,7 @@ interface Words {
     val quickAddHelp: String
         get() = "Type ! for ${tier(Tier.MAIN)}, ? for ${tier(Tier.BONUS)}, " +
             "#work or #personal for its area"
+    val fromCopied: String get() = "Fill from what I copied"
     val allAreas: String get() = "All"
     val titleTooLong: String
         get() = "A title can have ${Task.MAX_TITLE_LENGTH} characters at most"

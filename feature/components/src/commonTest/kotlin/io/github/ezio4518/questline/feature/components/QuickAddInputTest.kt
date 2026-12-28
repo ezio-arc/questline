@@ -1,11 +1,13 @@
 package io.github.ezio4518.questline.feature.components
 
 import androidx.compose.runtime.saveable.SaverScope
+import io.github.ezio4518.questline.core.rules.CopiedMessage
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 
 class QuickAddInputTest {
     private val today = LocalDate(2026, 12, 24)
@@ -51,6 +53,21 @@ class QuickAddInputTest {
         assertEquals(text, plain.title())
         assertEquals(text, plain.edited("$text sun").title())
         assertEquals(LocalDate(2026, 12, 27), plain.edited("$text sun").read(today).plannedDate)
+    }
+
+    @Test
+    fun aMessageStandsAsAQuickAddLine() {
+        val message =
+            CopiedMessage("Fix 9am report", listOf("tomorrow", "5pm", "#work"), "All of it")
+        val input = QuickAddInput.of(message, today)
+        val read = input.read(today)
+        assertEquals("Fix 9am report tomorrow 5pm #work", input.text)
+        assertEquals("Fix 9am report", read.title)
+        assertEquals(LocalTime(17, 0), read.reminderTime)
+        assertEquals("All of it", input.edited("Fix it tomorrow").read(today).notes)
+
+        val saved = with(QuickAddInput.Saver) { SaverScope { true }.save(input) }
+        assertEquals(input, QuickAddInput.Saver.restore(saved!!))
     }
 
     @Test

@@ -14,8 +14,8 @@ import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.data.SettingsRepository
 import io.github.ezio4518.questline.core.data.Surface
 import io.github.ezio4518.questline.core.rules.Command
+import io.github.ezio4518.questline.core.rules.CopiedMessage
 import io.github.ezio4518.questline.core.rules.QuickAdd
-import io.github.ezio4518.questline.core.rules.SharedText
 import io.github.ezio4518.questline.core.rules.readShared
 import io.github.ezio4518.questline.core.rules.toNewTask
 import io.github.ezio4518.questline.core.words.ShareTexts
@@ -31,7 +31,7 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 import org.koin.android.ext.android.inject
 
-/** What the user shares from another app becomes a task, above that app. */
+/** What the user shares or selects in another app becomes a task, above that app. */
 class ShareActivity : ComponentActivity() {
     private val quests: Quests by inject()
     private val settingsRepository: SettingsRepository by inject()
@@ -54,21 +54,19 @@ class ShareActivity : ComponentActivity() {
                 QuestlineTheme(it) {
                     QuickAddSheet(
                         today = checkNotNull(ofToday),
-                        onAdd = { typed -> add(typed, shared.notes) },
+                        onAdd = ::add,
                         onDismiss = ::finish,
-                        start = QuickAddInput.plain(shared.title, ofToday),
-                        notes = shared.notes
+                        start = QuickAddInput.of(shared, ofToday)
                     )
                 }
             }
         }
     }
 
-    private fun add(typed: QuickAdd, notes: String?) {
-        val task = typed.toNewTask().let { it.copy(details = it.details.copy(notes = notes)) }
+    private fun add(typed: QuickAdd) {
         // The answer may come after this window is gone.
         appScope.launch(Dispatchers.Main) {
-            when (quests.send(Command.Add(task), Surface.SHARE)) {
+            when (quests.send(Command.Add(typed.toNewTask()), Surface.SHARE)) {
                 is CommandResult.Saved -> say(addedTo(typed.plannedDate, quests.today()))
                 is CommandResult.Failed ->
                     say(settingsRepository.settings.first().wording.words.notSaved)
@@ -81,8 +79,12 @@ class ShareActivity : ComponentActivity() {
         Toast.makeText(applicationContext, text, Toast.LENGTH_SHORT).show()
 }
 
-private val Intent.sharedText: SharedText?
+private val Intent.sharedText: CopiedMessage?
     get() = readShared(
         subject = getCharSequenceExtra(Intent.EXTRA_SUBJECT)?.toString(),
-        text = getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+        text = (
+            getCharSequenceExtra(Intent.EXTRA_TEXT)
+                ?: getCharSequenceExtra(Intent.EXTRA_PROCESS_TEXT)
+            )
+            ?.toString()
     )

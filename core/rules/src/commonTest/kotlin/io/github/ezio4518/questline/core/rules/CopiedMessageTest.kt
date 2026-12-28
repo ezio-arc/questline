@@ -1,0 +1,90 @@
+package io.github.ezio4518.questline.core.rules
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+
+class CopiedMessageTest {
+    private fun read(text: String) = assertNotNull(readMessage(text))
+
+    private fun assertRead(title: String, asks: String, text: String) {
+        val message = read(text)
+        assertEquals(title to asks, message.title to message.asks.joinToString(" "), text)
+    }
+
+    @Test
+    fun aRequestBecomesATask() {
+        assertRead(
+            "Push a fix before the demo",
+            "tomorrow 5pm",
+            "Ravi: hey, can you push a fix before the demo tomorrow 5 pm? also add a test"
+        )
+        assertRead(
+            "Fill in the travel form",
+            "friday",
+            "Hi team, please fill in the travel form by Friday. Finance needs the copies."
+        )
+        assertRead(
+            "Get numbers for Q3 split by country",
+            "",
+            "@sam can we get numbers for Q3 split by country?"
+        )
+    }
+
+    @Test
+    fun theWholeMessageIsInTheNotes() {
+        val text = "Asha: please book the room. Ten people."
+        assertEquals("Book the room", read(text).title)
+        assertEquals(text, read(text).notes)
+        assertNull(read("book the room").notes)
+    }
+
+    @Test
+    fun hinglishDeadlines() {
+        assertRead("Wo PR review kar dena", "tomorrow", "bhai kal tak wo PR review kar dena")
+        assertRead("Call karna", "today 5pm", "aaj 5 baje call karna")
+        assertRead("Call karna", "11am", "11 baje call karna")
+        assertRead("Kal server down tha", "", "kal server down tha")
+    }
+
+    @Test
+    fun aDayThatIsOverIsNoDeadline() {
+        for (text in listOf("Broken since monday", "It failed last friday", "Red every monday")) {
+            assertRead(text, "", text)
+        }
+    }
+
+    @Test
+    fun aShortNameNeedsAWordBefore() {
+        assertRead("The cat sat in the sun", "", "The cat sat in the sun")
+        assertRead("Send it", "saturday", "send it by sat")
+    }
+
+    @Test
+    fun urgentIsAMainTask() {
+        assertRead("Server is down, urgent", "!", "Server is down, urgent!!")
+        assertRead("Not urgent, clean the desk", "", "Not urgent, clean the desk")
+    }
+
+    @Test
+    fun aLinkOrAnAppOfWorkGivesTheArea() {
+        assertRead("Review this", "#work", "Review this https://github.com/acme/app/pull/45")
+        assertRead("Look", "#work", "look https://acme.slack.com/archives/C1/p2")
+        assertRead("Look", "", "look https://notgithub.com/x")
+        assertEquals(listOf("#work"), readMessage("Call Ravi", isFromWork = true)?.asks)
+    }
+
+    @Test
+    fun theTimeOfTheMessageIsNoDeadline() {
+        assertRead("Send the deck", "", "Ravi Kumar  [10:32 AM]\nplease send the deck")
+        assertRead("Send the deck", "6pm", "Ravi Kumar\n  10:32 AM\nplease send the deck by 6pm")
+        assertRead("Buy milk", "", "[24/12, 10:32 am] Mum: buy milk")
+    }
+
+    @Test
+    fun nothingToMakeATaskOf() {
+        assertNull(readMessage(" \n "))
+        assertNull(readMessage("?!"))
+    }
+}

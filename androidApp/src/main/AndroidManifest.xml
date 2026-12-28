@@ -46,6 +46,14 @@
 
                 <data android:mimeType="text/plain" />
             </intent-filter>
+            <!-- In the menu above a selected text. -->
+            <intent-filter android:label="@string/add_selected">
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:mimeType="text/plain" />
+            </intent-filter>
         </activity>
     </application>
 

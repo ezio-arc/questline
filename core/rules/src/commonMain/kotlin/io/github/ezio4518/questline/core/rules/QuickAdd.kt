@@ -15,6 +15,7 @@ import kotlinx.datetime.plus
  *
  * @property title the text without the parts that were understood. It can be empty.
  * @property tokens the parts that were understood, for the live highlight.
+ * @property notes come from another app. Nobody types them.
  */
 data class QuickAdd(
     val title: String,
@@ -24,7 +25,8 @@ data class QuickAdd(
     val estimateMin: Int?,
     val repeatRule: RepeatRule?,
     val area: Area?,
-    val tokens: List<Token>
+    val tokens: List<Token>,
+    val notes: String? = null
 ) {
     data class Token(val range: IntRange, val kind: Kind)
 
@@ -140,9 +142,9 @@ private val AREAS = Area.entries.associateBy { "#${it.name.lowercase()}" }
 private val WEEKDAYS =
     RepeatRule(DayOfWeek.entries.toSet() - setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY))
 
-private val HALVES = setOf("am", "pm")
+internal val HALVES = setOf("am", "pm")
 
-private val DAY_NAMES: Map<String, DayOfWeek> = DayOfWeek.entries.flatMap { day ->
+internal val DAY_NAMES: Map<String, DayOfWeek> = DayOfWeek.entries.flatMap { day ->
     val name = day.name.lowercase()
     val short = when (day) {
         DayOfWeek.TUESDAY -> listOf("tue", "tues")
@@ -172,7 +174,7 @@ private const val LAST_HOUR = 23
 private const val LAST_MINUTE = 59
 
 /** `7am`, `7:30pm` and `19:30`. A bare `7` is only a number. */
-private fun timeOf(word: String): LocalTime? {
+internal fun timeOf(word: String): LocalTime? {
     val (hourText, minuteText, half) = TIME.matchEntire(word)?.destructured ?: return null
     val typed = hourText.toInt()
     val minute = if (minuteText.isEmpty()) 0 else minuteText.toInt()

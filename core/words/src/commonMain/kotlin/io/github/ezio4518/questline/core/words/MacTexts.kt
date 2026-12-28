@@ -4,6 +4,7 @@ package io.github.ezio4518.questline.core.words
 object MacTexts {
     const val OPEN = "Open Questline"
     const val OPEN_NOTCH = "Open the notch"
+    const val ADD_COPIED = "New task from what I copied"
     const val SETTINGS = "Settings…"
     const val HIDE = "Hide Questline"
     const val QUIT = "Quit Questline"

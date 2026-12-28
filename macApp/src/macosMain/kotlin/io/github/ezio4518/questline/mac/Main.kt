@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -25,7 +26,10 @@ import io.github.ezio4518.questline.core.model.NoticeKind
 import io.github.ezio4518.questline.core.model.Ritual
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.notices.NoticeAction
+import io.github.ezio4518.questline.core.rules.readMessage
 import io.github.ezio4518.questline.core.words.words
+import io.github.ezio4518.questline.feature.components.LocalCopied
+import io.github.ezio4518.questline.feature.components.QuickAddInput
 import io.github.ezio4518.questline.feature.components.TaskAction
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.isDark
@@ -85,21 +89,27 @@ private class QuestlineOnMac(private val koin: Koin) {
         isAsking = { notchPrompts.prompt.value.let { it != null && it !is Prompt.FinalBoss } },
         stopAsking = { notchPrompts.answer(PromptAnswer.Close) },
         onLook = sync::refresh
-    ) { notch, place -> InNotch(notch, place) }
-    private val laterWindow = lazy { AppWindow(::look, answers::appLeft) { InWindow() } }
+    ) { notch, place -> WithCopied { InNotch(notch, place) } }
+    private val laterWindow =
+        lazy { AppWindow(::look, answers::appLeft) { WithCopied { InWindow() } } }
     private val window by laterWindow
     private val google = GoogleOnMac(koin.get(), koin.get()) { window.window }
     private val updates = UpdatesOnMac(scope, koin.get()) {
         notch.state.openness > 0f || laterWindow.isInitialized() && window.isOpen
     }
     private val export = ExportOnMac(koin.get(), quests, koin.get(), scope)
-    private val menuBarItem = MenuBarItem(notch::toggle, window::show, ::openSettings)
+    private val menuBarItem = MenuBarItem(notch::toggle, ::addCopied, window::show, ::openSettings)
     private val mainMenu = MainMenu(notch::add, ::openSettings)
 
     fun start(byUser: Boolean) {
         NSApplication.sharedApplication.mainMenu = mainMenu.menu
         notch.start()
-        registerHotKey(notch::toggle)
+        registerHotKeys {
+            when (it) {
+                HotKey.OPEN -> notch.toggle()
+                HotKey.ADD_COPIED -> addCopied()
+            }
+        }
         // Before the first command, because nobody repeats what came out of it.
         analytics.startIn(background)
         analytics.watch(koin.get<CalendarFeed>().state, background)
@@ -151,6 +161,12 @@ private class QuestlineOnMac(private val koin: Koin) {
         scope.launch {
             repository.update { it.copy(calendar = it.calendar.answered(isOn = false)) }
         }
+    }
+
+    private fun addCopied() {
+        // Before the panel opens, while the other app is surely in front.
+        val message = CopiedOnMac.read()?.let { readMessage(it.text, it.isFromWork) }
+        scope.launch { notch.add(message?.let { QuickAddInput.of(it, quests.today()) }) }
     }
 
     fun open(task: TaskId? = null) {
@@ -212,6 +228,10 @@ private class QuestlineOnMac(private val koin: Koin) {
         }
     }
 }
+
+@Composable
+private fun WithCopied(content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalCopied provides CopiedOnMac, content = content)
 
 /** AppKit keeps its delegate only weakly. */
 private lateinit var delegate: AppDelegate

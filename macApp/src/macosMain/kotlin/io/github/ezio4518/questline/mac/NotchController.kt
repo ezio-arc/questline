@@ -91,10 +91,13 @@ class NotchController(
         }
     }
 
-    /** Opens the panel to type a new task. */
-    fun add() {
+    /** Opens the panel to type a new task, which may be [filled] in already. */
+    fun add(filled: QuickAddInput? = null) {
         if (intent !is NotchIntent.Open) toggle()
-        if (!isAsking() && state.draft == null) state.draft = QuickAddInput()
+        if (isAsking()) return
+        // What the user typed by hand stays. A message that was filled in before makes way.
+        val typed = state.draft?.takeIf { it.text.isNotBlank() && it.notes == null }
+        state.draft = typed ?: filled ?: state.draft ?: QuickAddInput()
     }
 
     private fun open(display: Display?, wasInside: Boolean) {
@@ -176,7 +179,7 @@ class NotchController(
             }
         } else if (typed.isNotBlank() && !isAsking()) {
             // The next letters can come before the text field is there.
-            state.draft = QuickAddInput(state.draft?.text.orEmpty() + typed)
+            state.draft = (state.draft ?: QuickAddInput()).let { it.edited(it.text + typed) }
         } else {
             return false
         }
