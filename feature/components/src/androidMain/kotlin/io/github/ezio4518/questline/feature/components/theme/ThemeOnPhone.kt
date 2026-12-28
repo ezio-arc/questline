@@ -7,9 +7,12 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import io.github.ezio4518.questline.core.model.AppSettings
 import io.github.ezio4518.questline.core.words.words
+import io.github.ezio4518.questline.feature.components.phoneHaptics
 
 /** [QuestlineTheme] as the user set it. */
 @Composable
@@ -18,9 +21,10 @@ fun QuestlineTheme(settings: AppSettings, content: @Composable () -> Unit) {
     QuestlineTheme(
         dark = dark,
         colorScheme = LocalContext.current.colorScheme(settings, dark),
-        words = settings.wording.words,
-        content = content
-    )
+        words = settings.wording.words
+    ) {
+        CompositionLocalProvider(LocalHapticFeedback provides phoneHaptics(), content = content)
+    }
 }
 
 fun Context.colorScheme(settings: AppSettings, dark: Boolean): ColorScheme = when {
