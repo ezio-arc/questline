@@ -172,7 +172,7 @@ Chrome, WhatsApp ─ share ─► ShareActivity ─► readShared() ─► quick
 - **Auth**: Credential Manager (Android) → Supabase Auth Google provider. V1.5 adds Apple provider + account linking. The calendar needs no login ([decision 16](adr/0016-phone-calendar.md)).
 - **When it syncs**: when the app opens (the day waits for it at most 3 seconds), 5 seconds after a change (`SoonSync`, waits for a network), and every 6 hours (`RegularSync`), so that reminders fit even when nobody opens the app.
 - **The login on the phone** (`account.xml`): in the app's own folder, not in the backup of the phone, and never in a log. The access token lasts an hour. `Account` renews it, one call at a time, because the server ends a login whose refresh token is used twice.
-- **Sign-in**: Google's own sheet (Credential Manager) gives a token, and Supabase checks it. Google gets the hash of a random number and Supabase the number itself, so a stolen token is no use alone.
+- **Sign-in**: Google's own sheet (Credential Manager) gives a token, and Supabase checks it. Google gets the hash of a random number and Supabase the number itself, so a stolen token is no use alone. The Mac uses the browser and the Keychain instead ([decision 24](adr/0024-mac-login-and-updates.md)).
 - **Sign-out** asks whether the tasks stay on this phone. They are removed only after a backup that worked. **Delete account** removes the login and all rows on the server, and the tasks on the phone stay.
 - **A new phone** goes on with the last day of the backup. The days since then are closed, and Catch-up comes as after a break.
 - **When the server ends the login**, the app says so and keeps all tasks. Without a network it stays signed in.

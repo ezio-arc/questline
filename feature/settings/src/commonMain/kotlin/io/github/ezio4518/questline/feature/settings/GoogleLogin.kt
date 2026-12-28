@@ -1,12 +1,9 @@
 package io.github.ezio4518.questline.feature.settings
 
+import io.github.ezio4518.questline.core.sync.GoogleProof
+
 sealed interface GoogleAnswer {
-    /**
-     * Google says who the user is.
-     *
-     * @property nonce what the token was made for, so that nobody can use it a second time.
-     */
-    class Proof(val idToken: String, val nonce: String) : GoogleAnswer
+    class Proof(val proof: GoogleProof) : GoogleAnswer
 
     data object Cancelled : GoogleAnswer
 

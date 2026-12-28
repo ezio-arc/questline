@@ -13,8 +13,6 @@ import io.github.ezio4518.questline.core.model.EventItem
 import io.github.ezio4518.questline.core.model.EventLink
 import io.github.ezio4518.questline.core.model.NoticeHealth
 import io.github.ezio4518.questline.core.model.PanelHealth
-import io.github.ezio4518.questline.core.sync.Session
-import io.github.ezio4518.questline.core.sync.SessionStore
 import io.github.ezio4518.questline.feature.shell.CalendarActions
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.Flow
@@ -23,11 +21,6 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flowOf
 
 // Ports without a Mac side. The settings hide what depends on them.
-
-internal object NoSession : SessionStore {
-    override suspend fun read(): Session? = null
-    override suspend fun write(session: Session?) = Unit
-}
 
 internal object NoStops : StopSource {
     override val stopped: Flow<Set<Stoppable>> = flowOf(emptySet())

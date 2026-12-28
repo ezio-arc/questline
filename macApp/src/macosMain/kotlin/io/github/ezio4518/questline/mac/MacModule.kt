@@ -3,6 +3,7 @@ package io.github.ezio4518.questline.mac
 import io.github.ezio4518.questline.core.data.Backup
 import io.github.ezio4518.questline.core.data.CalendarFeed
 import io.github.ezio4518.questline.core.data.LoginItem
+import io.github.ezio4518.questline.core.data.OwnChanges
 import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.data.RemoteStops
 import io.github.ezio4518.questline.core.data.Storage
@@ -12,6 +13,7 @@ import io.github.ezio4518.questline.core.logging.Logger
 import io.github.ezio4518.questline.core.model.IntroStep
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.sync.Account
+import io.github.ezio4518.questline.core.sync.SessionStore
 import io.github.ezio4518.questline.core.sync.Supabase
 import io.github.ezio4518.questline.core.sync.SupabaseSyncClient
 import io.github.ezio4518.questline.core.sync.SyncEngine
@@ -50,10 +52,13 @@ internal val macModule = module {
     single { ExportSource(get(), get()) }
     single { Quests(get(), get(), get(), get()) }
     single { Supabase(questlineServer) }
-    single { Account(get(), NoSession) }
+    single<SessionStore> { SessionInKeychain(get()) }
+    single { Account(get(), get()) }
     single { SyncEngine({ user -> SupabaseSyncClient(get(), get(), user) }, get(), get()) }
     single { RemoteStops(get(), NoStops) }
     single { Backup(get(), get(), get(), get(), get()) }
+    single { OwnChanges(get(), get(), get(), get()) }
+    single { SyncOnMac(get(), get(), get(), get()) }
     single { CalendarFeed(NoCalendar, get(), get()) }
     single<LoginItem> { LoginItemOnMac(get()) }
     single { MissedDays(get()) }
@@ -83,5 +88,5 @@ private fun aboutApp() = AboutApp(
     version = NSBundle.mainBundle
         .objectForInfoDictionaryKey("CFBundleShortVersionString") as? String ?: "",
     hasWallpaperColors = false,
-    groups = setOf(SettingsGroup.NOTCH)
+    groups = setOf(SettingsGroup.BACKUP, SettingsGroup.NOTCH)
 )

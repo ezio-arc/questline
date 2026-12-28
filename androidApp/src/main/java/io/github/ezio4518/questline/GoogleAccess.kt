@@ -15,6 +15,7 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingException
 import io.github.ezio4518.questline.core.logging.Logger
 import io.github.ezio4518.questline.core.logging.error
+import io.github.ezio4518.questline.core.sync.GoogleProof
 import io.github.ezio4518.questline.feature.settings.GoogleAnswer
 import io.github.ezio4518.questline.feature.settings.GoogleLogin
 import java.security.MessageDigest
@@ -40,10 +41,8 @@ internal class GoogleAccess(private val activity: Activity, private val logger: 
             if (credential is CustomCredential &&
                 credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
             ) {
-                GoogleAnswer.Proof(
-                    GoogleIdTokenCredential.createFrom(credential.data).idToken,
-                    nonce
-                )
+                val token = GoogleIdTokenCredential.createFrom(credential.data).idToken
+                GoogleAnswer.Proof(GoogleProof.Token(token, nonce))
             } else {
                 GoogleAnswer.Failed
             }

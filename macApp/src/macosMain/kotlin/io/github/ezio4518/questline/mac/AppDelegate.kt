@@ -10,10 +10,11 @@ import platform.CoreServices.keyAELaunchedAsLogInItem
 import platform.CoreServices.keyAEPropData
 import platform.Foundation.NSAppleEventManager
 import platform.Foundation.NSNotification
+import platform.Foundation.NSProcessInfo
 import platform.darwin.NSObject
 
 /**
- * @param onStart hears whether the user opened the app, and not macOS after the login.
+ * @param onStart hears whether the user opened the app, and not macOS after the login or an update.
  * @param onOpen the user opened the app while it was running.
  */
 class AppDelegate(private val onStart: (byUser: Boolean) -> Unit, private val onOpen: () -> Unit) :
@@ -24,7 +25,8 @@ class AppDelegate(private val onStart: (byUser: Boolean) -> Unit, private val on
         val isAfterLogin = event?.eventID == kAEOpenApplication &&
             event.paramDescriptorForKeyword(keyAEPropData)?.enumCodeValue ==
             keyAELaunchedAsLogInItem
-        onStart(!isAfterLogin)
+        val isAfterUpdate = AFTER_UPDATE in NSProcessInfo.processInfo.arguments
+        onStart(!isAfterLogin && !isAfterUpdate)
     }
 
     override fun applicationShouldHandleReopen(

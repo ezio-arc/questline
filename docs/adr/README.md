@@ -29,3 +29,4 @@ A decision that changes gets a new page. The old one stays, and its status names
 | 21 | [Feature flags only stop things](0021-remote-stops.md) | In use, open for a veto |
 | 22 | [The app updates itself from GitHub](0022-updates-by-itself.md) | Asked for by the owner. The way is open for a veto |
 | 23 | [The Mac app is Compose, compiled for the Mac](0023-mac-app.md) | Chosen by the owner |
+| 24 | [The Mac signs in with the browser and updates itself](0024-mac-login-and-updates.md) | In use, open for a veto |

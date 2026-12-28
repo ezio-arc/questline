@@ -4,28 +4,30 @@ The app gets its next version from the GitHub releases of this repository and in
 
 ```
 tools/release.sh --publish          phone, 1 minute after the user
-   │                                leaves the app, or every 6 hours
+   │                                leaves the app, or every 6 hours.
+   │                                Mac, every 6 hours
    ▼                                        │
 GitHub release v7                           ▼
 ├── version.txt  "7"  ◄──────────  is it higher than mine?
-└── questline.apk     ◄──────────  download ──► install while nobody
-                                                looks at the app or panel
+├── questline.apk     ◄──────────  phone ─┬► install while nobody
+└── Questline.zip     ◄──────────  Mac   ─┘  looks at the app or panel
 ```
 
 ## Send a release
 
 1. Merge into `main`, and check out the newest `main`
-2. `tools/release.sh` builds and signs `build/release/questline.apk`, and publishes nothing. Install it on your own phone and try it
+2. `tools/release.sh` builds and signs `build/release/questline.apk` and `Questline.zip`, and publishes nothing. Install them on your own phone and Mac and try them. It needs a Mac with Apple silicon
 3. `tools/release.sh --publish` builds it again and sends it to everybody
 
-The script counts the version up by itself. It stops when the key is not the one of the earlier releases.
+The script counts the version up by itself. It stops when a key is not the one of the earlier releases.
 
-## The key
+## The keys
 
 Every phone refuses an app with another key. **If the key is lost, no phone can update any more**, and every user has to uninstall the app and loses what is not in a backup.
 
 - The key is `~/.android/debug.keystore` on the owner's Mac. Keep a copy in a safe place that is not this repository
-- `QUESTLINE_KEYSTORE` and `QUESTLINE_KEY_PASSWORD` point the script to a copy elsewhere
+- The Mac app has a key too: `~/.android/questline-mac.p12`, made by `tools/mac-key.sh`. The same is true for it
+- `QUESTLINE_KEYSTORE`, `QUESTLINE_MAC_KEY` and `QUESTLINE_KEY_PASSWORD` point the scripts to copies elsewhere
 
 ## What the user sees
 

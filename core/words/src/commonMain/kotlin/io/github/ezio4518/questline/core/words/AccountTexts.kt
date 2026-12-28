@@ -7,8 +7,8 @@ import kotlinx.datetime.LocalDateTime
 object AccountTexts {
     const val TITLE = "Backup"
     const val OFFER =
-        "Keeps your tasks safe, and the same on all your phones. The tasks on this phone go into " +
-            "the account that you choose."
+        "Keeps your tasks safe, and the same on all your devices. The tasks on this device go " +
+            "into the account that you choose."
     const val SIGN_IN = "Sign in with Google"
     const val SIGN_IN_AGAIN = "Sign in"
     const val SIGNING_IN = "Signing in…"
@@ -20,13 +20,13 @@ object AccountTexts {
     const val ACCOUNT = "Google account"
 
     const val OFFLINE =
-        "No connection. Your changes wait on this phone and go up later by themselves."
+        "No connection. Your changes wait on this device and go up later by themselves."
     const val SIGNED_OUT = "Your login has ended. Sign in again to go on. Your tasks are all here."
     const val APP_TOO_OLD =
-        "Another phone has a newer Questline. Update this one to go on. Nothing is lost."
+        "Another device has a newer Questline. Update this one to go on. Nothing is lost."
     const val PAUSED =
         "We found a problem with the backup, so it is off for now. Your tasks are safe on this " +
-            "phone, and it goes on by itself."
+            "device, and it goes on by itself."
     const val FAILED = "The backup didn't work. Questline tries again by itself."
 
     const val SIGN_IN_OFFLINE = "No connection. Try again when you are online."
@@ -40,7 +40,8 @@ object AccountTexts {
     const val NOT_DELETED = "The account couldn't be deleted. Please try again when you are online."
 
     const val SIGN_OUT = "Sign out"
-    const val SIGN_OUT_QUESTION = "What about the tasks on this phone? The backup stays either way."
+    const val SIGN_OUT_QUESTION =
+        "What about the tasks on this device? The backup stays either way."
     const val KEEP = "Keep them"
     const val REMOVE = "Remove them"
 
@@ -48,8 +49,8 @@ object AccountTexts {
     const val DELETE_DETAIL = "Removes the backup from the server"
     const val DELETE_WORD = "DELETE"
     const val DELETE_QUESTION =
-        "This deletes your account and the backup for all phones, and nobody can bring it back. " +
-            "The tasks on this phone stay. Type $DELETE_WORD to go on."
+        "This deletes your account and the backup for all devices, and nobody can bring it back. " +
+            "The tasks on this device stay. Type $DELETE_WORD to go on."
 }
 
 /** `Backed up today, 5:20 pm`, or `Backed up Fri 25 Dec, 5:20 pm`. */

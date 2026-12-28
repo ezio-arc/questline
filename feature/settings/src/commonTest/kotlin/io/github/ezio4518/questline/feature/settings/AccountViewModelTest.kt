@@ -4,6 +4,7 @@ import io.github.ezio4518.questline.core.data.Backup
 import io.github.ezio4518.questline.core.data.RemoteStops
 import io.github.ezio4518.questline.core.sync.Account
 import io.github.ezio4518.questline.core.sync.Backend
+import io.github.ezio4518.questline.core.sync.GoogleProof
 import io.github.ezio4518.questline.core.sync.Pull
 import io.github.ezio4518.questline.core.sync.Supabase
 import io.github.ezio4518.questline.core.sync.SyncEngine
@@ -66,7 +67,7 @@ class AccountViewModelTest {
     private var isOnline = true
     private var status = HttpStatusCode.OK
     private var erased = 0
-    private val proof = GoogleLogin { GoogleAnswer.Proof("token", "nonce") }
+    private val proof = GoogleLogin { GoogleAnswer.Proof(GoogleProof.Token("token", "nonce")) }
 
     @BeforeTest
     fun setMain() = Dispatchers.setMain(main)

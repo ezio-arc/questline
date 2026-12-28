@@ -41,13 +41,19 @@ class Account(
         emitAll(current)
     }
 
-    /** @param nonce the raw one. Google got only its hash, which proves that both belong together. */
-    suspend fun signIn(idToken: String, nonce: String): User = oneAtATime.withLock {
+    suspend fun signIn(proof: GoogleProof): User = oneAtATime.withLock {
         val before = read()
-        val session = login("id_token") {
-            put("provider", "google")
-            put("id_token", idToken)
-            put("nonce", nonce)
+        val session = when (proof) {
+            is GoogleProof.Token -> login("id_token") {
+                put("provider", "google")
+                put("id_token", proof.idToken)
+                put("nonce", proof.nonce)
+            }
+
+            is GoogleProof.Code -> login("pkce") {
+                put("auth_code", proof.code)
+                put("code_verifier", proof.verifier)
+            }
         }
         write(session.copy(syncedAt = before?.syncedAt.takeIf { before?.userId == session.userId }))
         User(session.userId, session.email)

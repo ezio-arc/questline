@@ -23,6 +23,6 @@ enum class IntroStep {
 
     companion object {
         val ON_PHONE: List<IntroStep> = entries - NOTCH
-        val ON_MAC: List<IntroStep> = listOf(TIERS, NOTCH, PUSHES, RHYTHM, FIRST_TASK)
+        val ON_MAC: List<IntroStep> = listOf(WELCOME, TIERS, NOTCH, PUSHES, RHYTHM, FIRST_TASK)
     }
 }

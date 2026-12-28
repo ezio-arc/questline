@@ -169,7 +169,7 @@ The phone's design system stays: colours, the five text sizes, the 4-point grid,
 | Sharpness goes wrong between displays. The trial drew at half size once, because it took the scale of the other display | Read the scale again whenever the window or a display changes |
 | VoiceOver can't read it, because Compose doesn't describe its screens to macOS on this target | Accepted for now, in the notch and in the window. It needs a bridge of our own to Apple's accessibility interface, or a Compose version that brings one |
 | Without Apple's $99 a year, macOS blocks the downloaded app at first | `curl` in the Terminal avoids it, or "Open Anyway" in the settings. The own Mac isn't affected |
-| macOS may ask for permissions again after each update | Sign with a certificate of our own, always the same one. To be checked in M5 |
+| macOS may ask for permissions again after each update | Releases are signed with a key of our own, always the same one ([decision 24](../adr/0024-mac-login-and-updates.md)) |
 | The hidden space tricks of other apps break with macOS updates | Only public interfaces. So nothing on the lock screen |
 
 ## 8. Steps
@@ -182,7 +182,7 @@ Each one ends with something that can be used.
 | **M2 Notch window** (built) | `macApp`, own window, hover, shortcut, Esc, displays, full screen | It opens 50 times out of 50 on purpose, and never while working for an hour |
 | **M3 The day in it** (built) | `DayList`, `NotchScreen`, ears, keyboard, hover, prompts, cheers, real database | A day can be run from the notch alone |
 | **M4 The whole app** (built) | Menu bar icon, normal window, settings, start at login | Everything of the phone app can be reached |
-| **M5 Same list everywhere** | Login, sync, signing, updates | A task from the phone is in the notch, and the other way round |
+| **M5 Same list everywhere** (built) | Login, sync, signing, updates | A task from the phone is in the notch, and the other way round |
 | **M6 Around it** | Calendar, notices, usage | The next meeting is in the ear, and a reminder rings |
 
 Speed limits, the same way as for the phone panel: first frame below 100 ms, below 1% CPU while closed, below 150 MB.
@@ -196,9 +196,21 @@ Speed limits, the same way as for the phone panel: first frame below 100 ms, bel
 open macApp/build/Questline.app
 ```
 
-Its tasks are in `~/Library/Application Support/Questline`. Until M5 they are not the ones of the phone.
+Its tasks are in `~/Library/Application Support/Questline`. After "Sign in with Google" they are the ones of the phone.
 
-## 10. Choices of the owner
+Without a key, macOS sees a new app after each build, and asks again before it gives out the login. `tools/sign-mac.sh macApp/build/Questline.app` signs it with the key of the releases.
+
+## 10. Install a release
+
+```
+curl -L https://github.com/ezio4518/questline/releases/latest/download/Questline.zip -o /tmp/Questline.zip
+ditto -x -k /tmp/Questline.zip /Applications
+open /Applications/Questline.app
+```
+
+A download by the browser is blocked at first, as Apple doesn't know our key. Then "Open Anyway" in System Settings → Privacy & Security helps. After that, the app updates itself.
+
+## 11. Choices of the owner
 
 | # | Question | Chosen |
 |---|---|---|

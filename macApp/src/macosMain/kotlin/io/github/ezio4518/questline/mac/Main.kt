@@ -28,7 +28,6 @@ import io.github.ezio4518.questline.feature.prompts.Prompt
 import io.github.ezio4518.questline.feature.prompts.PromptAnswer
 import io.github.ezio4518.questline.feature.prompts.PromptsViewModel
 import io.github.ezio4518.questline.feature.rituals.MissedDays
-import io.github.ezio4518.questline.feature.settings.GoogleAnswer
 import io.github.ezio4518.questline.feature.shell.QuestlineShell
 import io.github.ezio4518.questline.feature.shell.ShellState
 import io.github.ezio4518.questline.feature.shell.Tab
@@ -50,6 +49,7 @@ private class QuestlineOnMac(koin: Koin) {
     private val quests: Quests = koin.get()
     private val missed: MissedDays = koin.get()
     private val look = SystemLook()
+    private val sync: SyncOnMac = koin.get()
 
     private val notchDay =
         TodayViewModel(quests, koin.get<CalendarFeed>().snapshots, Sender.PANEL)
@@ -60,9 +60,15 @@ private class QuestlineOnMac(koin: Koin) {
     private val notch = NotchController(
         scope = scope,
         isAsking = { notchPrompts.prompt.value.let { it != null && it !is Prompt.FinalBoss } },
-        stopAsking = { notchPrompts.answer(PromptAnswer.Close) }
+        stopAsking = { notchPrompts.answer(PromptAnswer.Close) },
+        onLook = sync::refresh
     ) { notch, place -> InNotch(notch, place) }
-    private val window: AppWindow by lazy { AppWindow { InWindow() } }
+    private val laterWindow = lazy { AppWindow(onLook = sync::refresh) { InWindow() } }
+    private val window by laterWindow
+    private val google = GoogleOnMac(koin.get(), koin.get()) { window.window }
+    private val updates = UpdatesOnMac(scope, koin.get()) {
+        notch.state.openness > 0f || laterWindow.isInitialized() && window.isOpen
+    }
     private val export = ExportOnMac(koin.get(), quests, koin.get(), scope)
     private val menuBarItem = MenuBarItem(notch::toggle, window::show, ::openSettings)
     private val mainMenu = MainMenu(notch::add, ::openSettings)
@@ -72,7 +78,8 @@ private class QuestlineOnMac(koin: Koin) {
         notch.start()
         registerHotKey(notch::toggle)
         missed.startIn(background)
-        background.launch { quests.keepDayOpen() }
+        sync.start()
+        updates.start()
         scope.launch {
             repository.openIntroForNewUser(quests)
             if (byUser) open()
@@ -124,7 +131,7 @@ private class QuestlineOnMac(koin: Koin) {
             Surface(Modifier.fillMaxSize(), color = background) {
                 QuestlineShell(
                     calendar = NoCalendar,
-                    google = { GoogleAnswer.Unavailable },
+                    google = google,
                     onExport = { export.export(it, window.window) },
                     showsIntro = settings.intro == Intro.OPEN,
                     hasKeyboard = true,

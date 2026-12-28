@@ -8,6 +8,7 @@ import io.ktor.client.engine.mock.toByteArray
 import io.ktor.client.request.HttpRequestData
 import io.ktor.client.request.HttpResponseData
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.Url
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -83,7 +84,7 @@ class SupabaseTest {
     private suspend fun HttpRequestData.json(): JsonObject =
         Json.parseToJsonElement(body.toByteArray().decodeToString()).jsonObject
 
-    private suspend fun signIn() = account.signIn("google-token", "nonce")
+    private suspend fun signIn() = account.signIn(GoogleProof.Token("google-token", "nonce"))
 
     private suspend fun problem(block: suspend () -> Unit) =
         assertFailsWith<SyncException> { block() }.problem
@@ -101,6 +102,23 @@ class SupabaseTest {
         assertEquals("access1", asked.last().token)
         assertEquals("me", Account(supabase, memory, clock).session.first()?.userId)
         assertFalse("access1" in "${memory.saved}", "The token must not get into a log")
+    }
+
+    @Test
+    fun aBrowserSignsInWithACode() = runTest {
+        val account = Account(supabase, memory, clock)
+        val page = Url(supabase.googlePage("challenge", "questline://login"))
+        assertEquals("questline://login", page.parameters["redirect_to"])
+        assertEquals("challenge", page.parameters["code_challenge"])
+        assertEquals("s256", page.parameters["code_challenge_method"])
+
+        account.signIn(GoogleProof.Code("code", "verifier"))
+
+        val sent = asked.single()
+        assertEquals("/auth/v1/token?grant_type=pkce", sent.url.encodedPathAndQuery)
+        val proof = """{"auth_code":"code","code_verifier":"verifier"}"""
+        assertEquals(Json.parseToJsonElement(proof), sent.json())
+        assertEquals("access1", memory.saved?.accessToken)
     }
 
     @Test

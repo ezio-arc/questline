@@ -1,10 +1,10 @@
 #!/bin/bash
-# Builds the next release, and with --publish sends it to every phone that has the app.
+# Builds the next release, and with --publish sends it to every phone and Mac that has the app.
 #
-#   tools/release.sh             builds and signs questline.apk, and publishes nothing
-#   tools/release.sh --publish   also puts it on GitHub. The phones install it within hours
+#   tools/release.sh             builds and signs questline.apk and Questline.zip, and publishes nothing
+#   tools/release.sh --publish   also puts them on GitHub. The devices install them within hours
 #
-# Every release needs the same key. With another one, no phone can update any more.
+# Every release needs the same two keys. With other ones, no device can update any more.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -18,6 +18,7 @@ stop() { echo "$1" >&2; exit 1; }
 
 [ -f androidApp/google-services.json ] || stop "androidApp/google-services.json is missing, so crashes would not be reported."
 [ -f "$KEYSTORE" ] || stop "There is no key at $KEYSTORE."
+[ -f "${QUESTLINE_MAC_KEY:-$HOME/.android/questline-mac.p12}" ] || stop "There is no key for the Mac app."
 [ -z "$(git status --porcelain)" ] || stop "Commit your changes first."
 if [ "${1:-}" = --publish ]; then
     git fetch -q origin main
@@ -37,10 +38,15 @@ rm -rf "$OUT" && mkdir -p "$OUT"
 "$tools/apksigner" sign --ks "$KEYSTORE" --ks-pass env:QUESTLINE_KEY_PASSWORD "$OUT/questline.apk"
 "$tools/apksigner" verify --print-certs "$OUT/questline.apk" | grep -q "SHA-1 digest: $SIGNER" ||
     stop "This is not the key of the earlier releases."
+
+./gradlew :macApp:layOutApp -Prelease="$next"
+tools/sign-mac.sh macApp/build/Questline.app
+ditto -c -k --keepParent macApp/build/Questline.app "$OUT/Questline.zip"
+
 echo "$next" > "$OUT/version.txt"
-echo "Built version $next: $OUT/questline.apk"
+echo "Built version $next: $OUT/questline.apk and $OUT/Questline.zip"
 
 if [ "${1:-}" = --publish ]; then
-    gh release create "v$next" "$OUT/questline.apk" "$OUT/version.txt" -R "$REPO" \
+    gh release create "v$next" "$OUT/questline.apk" "$OUT/Questline.zip" "$OUT/version.txt" -R "$REPO" \
         --target "$(git rev-parse HEAD)" --title "Questline 1.0.$next" --generate-notes
 fi

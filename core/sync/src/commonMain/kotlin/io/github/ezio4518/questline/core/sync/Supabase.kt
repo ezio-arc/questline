@@ -11,6 +11,7 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
+import io.ktor.http.encodeURLParameter
 import io.ktor.http.isSuccess
 import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
@@ -39,6 +40,17 @@ class Supabase(private val backend: Backend, client: HttpClient = HttpClient()) 
             connectTimeoutMillis = TIMEOUT_MS
         }
     }
+
+    /**
+     * Where a browser signs the user in with Google.
+     *
+     * @param challenge the SHA-256 of the verifier for [GoogleProof.Code], in Base64 for URLs.
+     * @param wayBack gets the `code`. The server has to know this address.
+     */
+    fun googlePage(challenge: String, wayBack: String): String =
+        "${backend.url}/auth/v1/authorize?provider=google&prompt=select_account" +
+            "&redirect_to=${wayBack.encodeURLParameter()}" +
+            "&code_challenge=$challenge&code_challenge_method=s256"
 
     internal suspend fun get(path: String, token: String): JsonElement =
         send(HttpMethod.Get, path, token, body = null)

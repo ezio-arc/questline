@@ -34,14 +34,16 @@ private const val EDGE = 10.0
  * @param scope of the main thread.
  * @param isAsking a question is open, whose answer would get lost.
  * @param stopAsking closes that question without an answer.
+ * @param onLook the user opens the panel.
  */
 class NotchController(
     private val scope: CoroutineScope,
     private val isAsking: () -> Boolean,
     private val stopAsking: () -> Unit,
+    onLook: () -> Unit,
     content: @Composable (NotchController, NotchPlace) -> Unit
 ) {
-    val state = PanelState(onShownChange = { if (!it) rest() }, onOpen = {})
+    val state = PanelState(onShownChange = { if (!it) rest() }, onOpen = onLook)
 
     /** Whether something is seen beside the closed notch. */
     var hasEars = false

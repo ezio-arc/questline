@@ -47,8 +47,8 @@ class OnboardingTexts internal constructor(private val words: Words) {
 
     fun detail(step: IntroStep): String = when (step) {
         IntroStep.WELCOME ->
-            "A short list of what matters today, one swipe away from any app. Sign in to keep it " +
-                "safe, and the same on all your phones."
+            "A short list of what matters today, right beside any app. Sign in to keep it safe, " +
+                "and the same on all your devices."
 
         IntroStep.TIERS ->
             "${words.tier(Tier.MAIN)} has to happen today. ${words.tier(Tier.SIDE)} can move. " +

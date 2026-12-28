@@ -8,6 +8,7 @@ import io.github.ezio4518.questline.core.data.BackupState
 import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.sync.Account
+import io.github.ezio4518.questline.core.sync.GoogleProof
 import io.github.ezio4518.questline.core.sync.SyncException
 import io.github.ezio4518.questline.core.sync.SyncOutcome
 import io.github.ezio4518.questline.core.sync.SyncProblem
@@ -47,7 +48,7 @@ class AccountViewModel(
 
     fun signIn(google: GoogleLogin) = run {
         val problem = when (val answer = google.ask()) {
-            is GoogleAnswer.Proof -> signIn(answer)
+            is GoogleAnswer.Proof -> signIn(answer.proof)
             GoogleAnswer.Cancelled -> null
             GoogleAnswer.Unavailable -> AccountProblem.NO_GOOGLE
             GoogleAnswer.Failed -> AccountProblem.SIGN_IN_FAILED
@@ -56,8 +57,8 @@ class AccountViewModel(
         problem
     }
 
-    private suspend fun signIn(proof: GoogleAnswer.Proof): AccountProblem? = try {
-        account.signIn(proof.idToken, proof.nonce)
+    private suspend fun signIn(proof: GoogleProof): AccountProblem? = try {
+        account.signIn(proof)
         null
     } catch (e: SyncException) {
         if (e.problem == SyncProblem.OFFLINE) {

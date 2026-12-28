@@ -1,3 +1,4 @@
+import org.apache.tools.ant.filters.ReplaceTokens
 import org.gradle.api.tasks.Exec
 import org.gradle.api.tasks.Sync
 
@@ -65,7 +66,14 @@ kotlin {
 val contents = layout.buildDirectory.dir("Questline.app/Contents")
 val layOutApp = tasks.register<Sync>("layOutApp") {
     into(contents)
-    from("src/bundle/Info.plist")
+    // The same number as the phone app of a release, from tools/release.sh.
+    val release = providers.gradleProperty("release").orNull
+    val tokens = mapOf(
+        "version" to if (release == null) "1.0" else "1.0.$release",
+        "build" to (release ?: "1")
+    )
+    inputs.property("tokens", tokens)
+    from("src/bundle/Info.plist") { filter<ReplaceTokens>("tokens" to tokens) }
     from("src/bundle/Questline.icns") { into("Resources") }
     from("../feature/components/src/androidMain/res/font/space_grotesk.ttf") { into("Resources") }
     from(tasks.named("linkReleaseExecutableMacosArm64")) {

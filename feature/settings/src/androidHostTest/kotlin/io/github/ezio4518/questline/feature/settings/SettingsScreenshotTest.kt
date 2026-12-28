@@ -107,7 +107,7 @@ class SettingsScreenshotTest {
     @Test
     fun onAMac() {
         paparazzi.unsafeUpdateConfig(TALL.copy(screenHeight = 3300))
-        shoot(groups = setOf(SettingsGroup.NOTCH))
+        shoot(groups = setOf(SettingsGroup.BACKUP, SettingsGroup.NOTCH))
     }
 
     @Test

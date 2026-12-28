@@ -29,8 +29,12 @@ private const val HEIGHT = 720.0
 private const val LEAST_WIDTH = 420.0
 private const val LEAST_HEIGHT = 520.0
 
-/** The whole app. Questline is in the Dock only while this window is open. */
-class AppWindow(content: @Composable () -> Unit) {
+/**
+ * The whole app. Questline is in the Dock only while this window is open.
+ *
+ * @param onLook the user came to this window.
+ */
+class AppWindow(private val onLook: () -> Unit, content: @Composable () -> Unit) {
     val window = NSWindow(
         contentRect = NSMakeRect(0.0, 0.0, WIDTH, HEIGHT),
         styleMask = NSWindowStyleMaskTitled or
@@ -41,6 +45,9 @@ class AppWindow(content: @Composable () -> Unit) {
         defer = true
     )
     private val host = ComposeHost(window, content = content)
+
+    /** Also while it is in the Dock. */
+    val isOpen get() = host.isShown
 
     // The window itself holds it only weakly.
     private val events = Events()
@@ -86,6 +93,7 @@ class AppWindow(content: @Composable () -> Unit) {
         NSWindowDelegateProtocol {
         override fun windowDidBecomeKey(notification: NSNotification) {
             host.isFocused = true
+            onLook()
         }
 
         override fun windowDidResignKey(notification: NSNotification) {
