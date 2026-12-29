@@ -9,11 +9,11 @@ import io.github.ezio4518.questline.core.model.EventLink
 import io.github.ezio4518.questline.core.model.PanelSide
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.feature.components.CheerHost
-import io.github.ezio4518.questline.feature.components.QuickAddInput
 import io.github.ezio4518.questline.feature.components.TaskAction
 import io.github.ezio4518.questline.feature.prompts.MessageBar
 import io.github.ezio4518.questline.feature.prompts.PromptsViewModel
 import io.github.ezio4518.questline.feature.today.TodayViewModel
+import io.github.ezio4518.questline.feature.today.shownOn
 
 /**
  * [PanelScreen] on real data.
@@ -33,23 +33,26 @@ fun PanelRoute(
     val today by todayViewModel.state.collectAsStateWithLifecycle()
     val prompt by promptsViewModel.prompt.collectAsStateWithLifecycle()
     val message by promptsViewModel.message.collectAsStateWithLifecycle()
+    val area = state.areas.shownOn(today)
 
     LaunchedEffect(state.goal) {
         val wasIn = state.isIn
         state.goal?.let { state.moveTo(it) }
         val comesIn = state.isIn && !wasIn
         val isEmpty = todayViewModel.state.value?.isEmpty == true
-        if (comesIn && isEmpty && state.draft == null) state.draft = QuickAddInput()
+        if (comesIn && isEmpty && state.draft == null) state.draft = state.newDraft()
     }
     CheerHost(promptsViewModel.cheers, modifier) {
         PanelScreen(
             openness = { state.openness },
             side = side,
             today = today,
+            area = area,
             prompt = prompt,
             draft = state.draft,
             takesKeyboard = state.isIn,
             visit = state.visits,
+            onAreaChoose = { state.areas.area = it },
             onAnswer = promptsViewModel::answer,
             onDraftChange = { state.draft = it },
             onDraftLeave = { state.leaveForm(state::close) },

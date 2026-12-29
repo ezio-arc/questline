@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import io.github.ezio4518.questline.core.rules.QuickAdd
 import io.github.ezio4518.questline.feature.components.QuickAddInput
 import io.github.ezio4518.questline.feature.components.RowCursor
+import io.github.ezio4518.questline.feature.today.AreaChoice
 import io.github.ezio4518.questline.feature.today.TodayViewModel
 
 private const val MOVE_MS = 250
@@ -43,11 +44,18 @@ class PanelState(private val onShownChange: (Boolean) -> Unit, private val onOpe
     /** Null while nobody adds a task. It is kept when the panel closes, so no typing is lost. */
     var draft by mutableStateOf<QuickAddInput?>(null)
 
+    /** The filter of the day. Each visit starts with all tasks. */
+    internal val areas = AreaChoice()
+
     /** The row that the keys are for. Each visit starts with a new one. */
     internal var cursor by mutableStateOf(RowCursor())
         private set
 
     val isOpen: Boolean get() = goal?.openness == 1f
+
+    /** A new task starts in the area that the user looks at. */
+    fun newDraft(filled: QuickAddInput = QuickAddInput()): QuickAddInput =
+        filled.copy(area = filled.area ?: areas.area)
 
     /**
      * For letters that come before the text field is there.
@@ -59,7 +67,7 @@ class PanelState(private val onShownChange: (Boolean) -> Unit, private val onOpe
         if (text.isEmpty() || before == null && text.isBlank()) return false
         // The screen does this too, but the next space can be faster.
         cursor.pause()
-        draft = (before ?: QuickAddInput()).let { it.edited(it.text + text) }
+        draft = (before ?: newDraft()).let { it.edited(it.text + text) }
         return true
     }
 
@@ -106,6 +114,7 @@ class PanelState(private val onShownChange: (Boolean) -> Unit, private val onOpe
     private fun leaveSight() {
         visits++
         cursor = RowCursor()
+        areas.area = null
         onShownChange(false)
     }
 
@@ -132,5 +141,6 @@ internal fun PanelState.leaveForm(close: () -> Unit) {
 internal fun PanelState.add(typed: QuickAdd, today: TodayViewModel) {
     val form = draft
     draft = null
+    areas.showsToo(typed)
     today.add(typed, onFail = { if (draft == null) draft = form })
 }

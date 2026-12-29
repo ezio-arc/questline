@@ -41,15 +41,18 @@ fun sampleToday(): TodayState = with(sampleNow()) {
     todayState(fakeState(this), sampleCalendar(this), this, NAME)
 }
 
+private val SAMPLE_AREAS = mapOf(
+    "Submit visa form" to Area.PERSONAL,
+    "Finish Q4 planning doc" to Area.WORK,
+    "Gym, legs day" to Area.PERSONAL,
+    "Pay electricity bill" to Area.PERSONAL,
+    "Reply to CA about taxes" to Area.WORK,
+    "Watch the Compose layouts talk" to Area.WORK
+)
+
 /** The same, with an area for some of the tasks. */
 fun sampleTodayWithAreas(): TodayState {
-    fun TaskRowState.withArea() = copy(
-        area = when (id.value.last()) {
-            in "bei" -> Area.WORK
-            in "acd" -> Area.PERSONAL
-            else -> null
-        }
-    )
+    fun TaskRowState.withArea() = copy(area = SAMPLE_AREAS[title])
     val today = sampleToday()
     return today.copy(
         tiers = today.tiers.map { tier -> Section(tier.key, tier.tasks.map { it.withArea() }) },

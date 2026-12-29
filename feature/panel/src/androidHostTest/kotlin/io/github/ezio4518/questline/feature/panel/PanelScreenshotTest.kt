@@ -9,6 +9,7 @@ import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.android.resources.Density
 import com.android.resources.ScreenOrientation
+import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.CalendarProblem
 import io.github.ezio4518.questline.core.model.PanelSide
 import io.github.ezio4518.questline.core.model.TaskId
@@ -32,6 +33,7 @@ class PanelScreenshotTest {
 
     private fun shoot(
         today: TodayState = sampleToday(),
+        area: Area? = null,
         prompt: Prompt? = null,
         draft: QuickAddInput? = null,
         words: Words = GenZWords,
@@ -45,10 +47,12 @@ class PanelScreenshotTest {
                     openness = { openness },
                     side = side,
                     today = today,
+                    area = area,
                     prompt = prompt,
                     draft = draft,
                     takesKeyboard = false,
                     visit = 0,
+                    onAreaChoose = {},
                     onAnswer = {},
                     onDraftChange = {},
                     onDraftLeave = {},
@@ -72,6 +76,9 @@ class PanelScreenshotTest {
 
     @Test
     fun areas() = shoot(sampleTodayWithAreas())
+
+    @Test
+    fun oneArea() = shoot(today = sampleTodayWithAreas(), area = Area.WORK)
 
     @Test
     fun halfOpen() = shoot(openness = 0.5f)

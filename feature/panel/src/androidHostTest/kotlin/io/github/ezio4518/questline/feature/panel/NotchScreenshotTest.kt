@@ -12,6 +12,7 @@ import app.cash.paparazzi.Paparazzi
 import com.android.resources.Density
 import com.android.resources.ScreenOrientation
 import io.github.ezio4518.questline.core.data.Decision
+import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.CalendarProblem
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.rules.Command
@@ -41,6 +42,7 @@ class NotchScreenshotTest {
         openness: Float = 1f,
         place: NotchPlace = NotchPlace(DpSize(185.dp, 32.dp)),
         today: TodayState = sampleToday(),
+        area: Area? = null,
         prompt: Prompt? = null,
         draft: QuickAddInput? = null,
         words: Words = GenZWords,
@@ -54,11 +56,13 @@ class NotchScreenshotTest {
                         place = place,
                         ears = today.ears(),
                         today = today,
+                        area = area,
                         prompt = prompt,
                         draft = draft,
                         // An open one asks for the keyboard, which these pictures can't show.
                         isOpen = false,
                         cheers = emptyFlow(),
+                        onAreaChoose = {},
                         onAnswer = {},
                         onDraftChange = {},
                         onDraftLeave = {},
@@ -88,6 +92,9 @@ class NotchScreenshotTest {
 
     @Test
     fun areas() = shoot(today = sampleTodayWithAreas())
+
+    @Test
+    fun oneArea() = shoot(today = sampleTodayWithAreas(), area = Area.WORK)
 
     @Test
     fun classic() = shoot(words = ClassicWords)

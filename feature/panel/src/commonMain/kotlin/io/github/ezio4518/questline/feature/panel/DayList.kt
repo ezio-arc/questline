@@ -29,6 +29,7 @@ import io.github.ezio4518.questline.feature.components.theme.Spacing
 import io.github.ezio4518.questline.feature.components.tierList
 import io.github.ezio4518.questline.feature.today.TodayState
 import io.github.ezio4518.questline.feature.today.doneToday
+import io.github.ezio4518.questline.feature.today.withHidden
 
 /** Bonus Quest stays in the app. The panel is for what the day is about. */
 private val TIERS = listOf(Tier.MAIN, Tier.SIDE)
@@ -54,8 +55,9 @@ internal fun DayList(
     val listState = rememberLazyListState()
     val shown = today.only(area)
     val tiers = shown.tiers.filter { it.key in TIERS }
+    val onRowAction = { action: TaskAction -> onAction(today.withHidden(action, area)) }
     val drag = rememberSectionDrag(tiers, listState) { task, tier, below ->
-        onAction(TaskAction.Move(task.id, tier, below?.id))
+        onRowAction(TaskAction.Move(task.id, tier, below?.id))
         true
     }
     val tomorrow = shown.tomorrow.filter { it.tier in TIERS }
@@ -64,7 +66,7 @@ internal fun DayList(
     val rows = tiers.flatMap { it.tasks } +
         (if (today.isSwept && showsTomorrow) tomorrow else emptyList()) +
         (if (showsDone) shown.done else emptyList())
-    RowKeys(rows, listState, onAction, modifier) {
+    RowKeys(rows, listState, onRowAction, modifier) {
         LazyColumn(state = listState, contentPadding = contentPadding) {
             top()
             if (today.isEmpty) {
@@ -83,7 +85,9 @@ internal fun DayList(
                         item(key = "swept") { CleanSweepCard(Modifier.padding(top = Spacing.l)) }
                     }
                     // A task that the finger brings here needs a row, or the drag would end.
-                    if (!isSwept || !drag.isEmpty(tier)) tierList(tier, drag, onAction)
+                    if (!isSwept || !drag.isEmpty(tier)) {
+                        tierList(tier, drag, onRowAction, area)
+                    }
                 }
                 if (today.isSwept) {
                     tomorrow(tomorrow, showsTomorrow, { showsTomorrow = it }, onAction)

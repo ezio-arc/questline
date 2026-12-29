@@ -20,11 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -70,6 +66,7 @@ private const val DAY_COMES = 0.4f
  *
  * @param openness the same as in [PanelScreen].
  * @param ears null to show nothing beside the closed notch.
+ * @param area the same as in [PanelScreen].
  * @param isOpen false from the moment in which the panel starts to close.
  * @param onDraftLeave the same as in [PanelScreen].
  */
@@ -79,10 +76,12 @@ fun NotchScreen(
     place: NotchPlace,
     ears: Ears?,
     today: TodayState?,
+    area: Area?,
     prompt: Prompt?,
     draft: QuickAddInput?,
     isOpen: Boolean,
     cheers: Flow<Cheer>,
+    onAreaChoose: (Area?) -> Unit,
     onAnswer: (PromptAnswer) -> Unit,
     onDraftChange: (QuickAddInput?) -> Unit,
     onDraftLeave: () -> Unit,
@@ -94,8 +93,6 @@ fun NotchScreen(
     cursor: RowCursor = remember { RowCursor() },
     messageBar: @Composable () -> Unit = {}
 ) {
-    var chosenArea by rememberSaveable { mutableStateOf<Area?>(null) }
-    val area = chosenArea.takeIf { today?.isEmpty == false }
     val isAsked = draft != null || prompt != null
     val isFree = isOpen && !isAsked
     LaunchedEffect(cursor, isFree) { if (isFree) cursor.listen() else cursor.pause() }
@@ -108,7 +105,7 @@ fun NotchScreen(
                         Day(
                             today = today,
                             area = area,
-                            onAreaChoose = { chosenArea = it },
+                            onAreaChoose = onAreaChoose,
                             place = place,
                             onAction = onAction,
                             onAppOpen = onAppOpen,

@@ -73,14 +73,15 @@ fun TodayScreen(
     onCalendarFix: (CalendarProblem) -> Unit,
     modifier: Modifier = Modifier,
     banner: (@Composable () -> Unit)? = null,
+    areas: AreaChoice = rememberSaveable(saver = AreaChoice.Saver) { AreaChoice() },
     messageBar: @Composable () -> Unit = {}
 ) {
-    var chosenArea by rememberSaveable { mutableStateOf<Area?>(null) }
-    val area = chosenArea.takeUnless { today.isEmpty }
+    val area = areas.shownOn(today)
     val shown = today.only(area)
+    val onRowAction = { action: TaskAction -> onAction(today.withHidden(action, area)) }
     val listState = rememberLazyListState()
     val drag = rememberSectionDrag(shown.tiers, listState) { task, tier, below ->
-        onAction(TaskAction.Move(task.id, tier, below?.id))
+        onRowAction(TaskAction.Move(task.id, tier, below?.id))
         true
     }
     var showDone by rememberSaveable { mutableStateOf(false) }
@@ -88,10 +89,19 @@ fun TodayScreen(
     Scaffold(
         modifier = modifier,
         snackbarHost = messageBar,
-        bottomBar = { QuickAdder(today.day, onAdd, area = area) }
+        bottomBar = {
+            QuickAdder(
+                today = today.day,
+                onAdd = { typed, onFail ->
+                    areas.showsToo(typed)
+                    onAdd(typed, onFail)
+                },
+                area = area
+            )
+        }
     ) { insets ->
         val rows = shown.tiers.flatMap { it.tasks } + if (showDone) shown.done else emptyList()
-        RowKeys(rows, listState, onAction, Modifier.padding(insets)) {
+        RowKeys(rows, listState, onRowAction, Modifier.padding(insets)) {
             LazyColumn(
                 state = listState,
                 contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.l)
@@ -115,10 +125,10 @@ fun TodayScreen(
                 }
                 if (!today.isEmpty) {
                     item(key = "areas", contentType = "areas") {
-                        AreaFilter(area, { chosenArea = it }, Modifier.padding(top = Spacing.m))
+                        AreaFilter(area, { areas.area = it }, Modifier.padding(top = Spacing.m))
                     }
                 }
-                tasks(today, drag, onAction)
+                tasks(today, area, drag, onRowAction)
                 doneToday(shown.done, showDone, { showDone = !showDone }, onAction)
             }
         }
@@ -127,6 +137,7 @@ fun TodayScreen(
 
 private fun LazyListScope.tasks(
     today: TodayState,
+    area: Area?,
     drag: SectionDrag<Tier>,
     onAction: (TaskAction) -> Unit
 ) {
@@ -142,7 +153,7 @@ private fun LazyListScope.tasks(
             }
         }
         // A task that the finger brings here needs a row, or the drag would end.
-        if (!isSwept || !drag.isEmpty(tier)) tierList(tier, drag, onAction)
+        if (!isSwept || !drag.isEmpty(tier)) tierList(tier, drag, onAction, area)
     }
 }
 

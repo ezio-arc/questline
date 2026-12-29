@@ -2,6 +2,7 @@ package io.github.ezio4518.questline.feature.today
 
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
+import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.CalendarProblem
 import io.github.ezio4518.questline.core.model.CalendarSnapshot
 import io.github.ezio4518.questline.core.model.Ritual
@@ -25,10 +26,11 @@ class TodayScreenshotTest {
     private fun shoot(
         today: TodayState = sampleToday(),
         words: Words = GenZWords,
-        dark: Boolean = true
+        dark: Boolean = true,
+        area: Area? = null
     ) = paparazzi.snapshot {
         QuestlineTheme(dark = dark, words = words) {
-            TodayScreen(today, {}, { _, _ -> }, {}, {}, {})
+            TodayScreen(today, {}, { _, _ -> }, {}, {}, {}, areas = AreaChoice(area))
         }
     }
 
@@ -43,6 +45,12 @@ class TodayScreenshotTest {
 
     @Test
     fun areas() = shoot(sampleTodayWithAreas())
+
+    @Test
+    fun oneArea() = shoot(sampleTodayWithAreas(), area = Area.WORK)
+
+    @Test
+    fun nothingInOneArea() = shoot(area = Area.WORK)
 
     @Test
     fun light() = shoot(dark = false)

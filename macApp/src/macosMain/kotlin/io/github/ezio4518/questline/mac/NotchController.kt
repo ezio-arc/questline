@@ -98,7 +98,7 @@ class NotchController(
         if (isAsked()) return
         // What the user typed by hand stays. A message that was filled in before makes way.
         val typed = state.draft?.takeIf { !it.isBlank && !it.isFilled }
-        state.draft = typed ?: filled ?: state.draft ?: QuickAddInput()
+        state.draft = typed ?: filled?.let(state::newDraft) ?: state.draft ?: state.newDraft()
     }
 
     private fun open(display: Display?, wasInside: Boolean) {

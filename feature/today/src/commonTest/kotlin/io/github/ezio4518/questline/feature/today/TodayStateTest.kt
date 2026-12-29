@@ -4,12 +4,14 @@ import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.CalendarProblem
 import io.github.ezio4518.questline.core.model.CalendarSnapshot
 import io.github.ezio4518.questline.core.model.Settings
+import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.TaskStatus
 import io.github.ezio4518.questline.core.model.Tier
 import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.rules.State
 import io.github.ezio4518.questline.core.rules.parseQuickAdd
 import io.github.ezio4518.questline.core.rules.toNewTask
+import io.github.ezio4518.questline.feature.components.TaskAction
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -146,5 +148,25 @@ class TodayStateTest {
         assertEquals(5, fake.today.streak)
         assertFalse(today(State()).isSwept)
         assertTrue(today(State()).isEmpty)
+    }
+
+    @Test
+    fun theTopOfOneAreaIsNotAboveTheHiddenTasksBeforeIt() {
+        add("call mum #personal")
+        add("send the report #work")
+        add("fix the build #work")
+        val today = fake.today
+        fun move(title: String, tier: Tier = Tier.SIDE, below: TaskId? = null) =
+            TaskAction.Move(today.idOf(title), tier, below)
+
+        val toTheTop = move("fix the build")
+        val mum = today.idOf("call mum")
+        assertEquals(move("fix the build", below = mum), today.withHidden(toTheTop, Area.WORK))
+        assertEquals(toTheTop, today.withHidden(toTheTop, null))
+
+        val report = move("fix the build", below = today.idOf("send the report"))
+        assertEquals(report, today.withHidden(report, Area.WORK))
+        val toMain = move("fix the build", Tier.MAIN)
+        assertEquals(toMain, today.withHidden(toMain, Area.WORK))
     }
 }

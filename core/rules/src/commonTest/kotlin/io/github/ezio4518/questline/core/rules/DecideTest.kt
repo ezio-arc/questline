@@ -1,5 +1,6 @@
 package io.github.ezio4518.questline.core.rules
 
+import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.DayRecord
 import io.github.ezio4518.questline.core.model.DayState
 import io.github.ezio4518.questline.core.model.Outcome
@@ -446,6 +447,15 @@ class DecideTest {
         val state = state(before).run(Command.Edit(a) { it.copy(title = "New title") })
 
         assertEquals(before.copy(title = "New title"), state.task("a"))
+    }
+
+    @Test
+    fun anAreaCanBeSetAndGoesAlongWithACopy() {
+        val tagged = state(task("a")).run(Command.Edit(a) { it.copy(area = Area.WORK) })
+        assertEquals(Area.WORK, tagged.task("a").area)
+
+        val copied = tagged.run(Command.Duplicate(a))
+        assertEquals(listOf<Area?>(Area.WORK, Area.WORK), copied.tasks.map { it.area })
     }
 
     @Test

@@ -2,8 +2,10 @@ package io.github.ezio4518.questline.feature.panel
 
 import androidx.compose.runtime.BroadcastFrameClock
 import io.github.ezio4518.questline.core.data.Surface
+import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.CalendarSnapshot
 import io.github.ezio4518.questline.core.model.TaskId
+import io.github.ezio4518.questline.core.rules.CopiedMessage
 import io.github.ezio4518.questline.core.testing.FakeClock
 import io.github.ezio4518.questline.core.testing.InMemoryTaskRepository
 import io.github.ezio4518.questline.core.testing.testQuests
@@ -74,6 +76,22 @@ class PanelStateTest {
         assertNull(panel.draft)
         listOf("a", " ", "b").forEach { assertTrue(panel.type(it)) }
         assertEquals("a b", panel.draft?.text)
+    }
+
+    @Test
+    fun everyNewTaskStartsInTheAreaThatIsShown() {
+        panel.open()
+        panel.areas.area = Area.WORK
+        assertEquals(Area.WORK, panel.newDraft().area)
+        panel.type("a")
+        assertEquals(Area.WORK, panel.draft?.read(TODAY)?.area)
+
+        val message = CopiedMessage("Rent", listOf("#personal"), notes = "")
+        val filled = panel.newDraft(QuickAddInput.of(message, TODAY))
+        assertEquals(Area.PERSONAL, filled.read(TODAY).area)
+
+        panel.hide()
+        assertNull(panel.areas.area)
     }
 
     /** Or the space of a quick "a b" is Done for the task at the cursor. */
@@ -193,5 +211,20 @@ class PanelStateTest {
         panel.add(TYPED.read(TODAY), today)
         runCurrent()
         assertNull(panel.draft)
+    }
+
+    @Test
+    fun aNewTaskOfAnotherAreaIsNotHidden() = runTest(main) {
+        Dispatchers.setMain(main)
+        val clock = FakeClock(Instant.fromEpochSeconds(0))
+        val quests = testQuests(InMemoryTaskRepository(), backgroundScope, clock)
+        val today = TodayViewModel(quests, flowOf(CalendarSnapshot.Off), Surface.PANEL, main)
+        panel.areas.area = Area.WORK
+
+        panel.add(panel.newDraft(TYPED).read(TODAY), today)
+        assertEquals(Area.WORK, panel.areas.area)
+
+        panel.add(TYPED.read(TODAY), today)
+        assertNull(panel.areas.area)
     }
 }

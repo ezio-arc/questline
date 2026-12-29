@@ -14,6 +14,7 @@ import io.github.ezio4518.questline.feature.components.TaskAction
 import io.github.ezio4518.questline.feature.prompts.MessageBar
 import io.github.ezio4518.questline.feature.prompts.PromptsViewModel
 import io.github.ezio4518.questline.feature.today.TodayViewModel
+import io.github.ezio4518.questline.feature.today.shownOn
 
 /**
  * [NotchScreen] on real data.
@@ -41,6 +42,7 @@ fun NotchRoute(
     val today by todayViewModel.state.collectAsStateWithLifecycle()
     val prompt by promptsViewModel.prompt.collectAsStateWithLifecycle()
     val message by promptsViewModel.message.collectAsStateWithLifecycle()
+    val area = state.areas.shownOn(today)
     val ears = today?.takeIf { showsDay }?.ears()
     val latestOnEarsChange by rememberUpdatedState(onEarsChange)
     val latestOnBusyChange by rememberUpdatedState(onBusyChange)
@@ -54,11 +56,13 @@ fun NotchRoute(
             place = place,
             ears = ears,
             today = today,
+            area = area,
             prompt = prompt,
             draft = state.draft,
             isOpen = state.isOpen,
             cheers = promptsViewModel.cheers,
             cursor = state.cursor,
+            onAreaChoose = { state.areas.area = it },
             onAnswer = promptsViewModel::answer,
             onDraftChange = { state.draft = it },
             onDraftLeave = { state.leaveForm(onClose) },

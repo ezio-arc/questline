@@ -30,11 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -84,6 +80,7 @@ fun panelWidth(window: Dp): Dp = (window * PART_OF_THE_WINDOW).coerceAtMost(WIDE
  * nothing is composed again while the panel moves.
  * @param side the edge where the handle is.
  * @param today null until the first read is done.
+ * @param area the only one that is shown, or null for all of them.
  * @param draft what the user types for a new task, or null while nobody adds one.
  * @param takesKeyboard whether [draft] gets the keyboard.
  * @param visit another number each time the user comes back to the panel.
@@ -96,10 +93,12 @@ fun PanelScreen(
     openness: () -> Float,
     side: PanelSide,
     today: TodayState?,
+    area: Area?,
     prompt: Prompt?,
     draft: QuickAddInput?,
     takesKeyboard: Boolean,
     visit: Int,
+    onAreaChoose: (Area?) -> Unit,
     onAnswer: (PromptAnswer) -> Unit,
     onDraftChange: (QuickAddInput?) -> Unit,
     onDraftLeave: () -> Unit,
@@ -115,8 +114,6 @@ fun PanelScreen(
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val width = panelWidth(maxWidth)
-        var chosenArea by rememberSaveable { mutableStateOf<Area?>(null) }
-        val area = chosenArea.takeIf { today?.isEmpty == false }
         Scrim(openness, onClose)
         Surface(
             modifier = Modifier
@@ -137,7 +134,7 @@ fun PanelScreen(
                 Day(
                     today = today,
                     area = area,
-                    onAreaChoose = { chosenArea = it },
+                    onAreaChoose = onAreaChoose,
                     visit = visit,
                     onAction = onAction,
                     onAppOpen = onAppOpen,
