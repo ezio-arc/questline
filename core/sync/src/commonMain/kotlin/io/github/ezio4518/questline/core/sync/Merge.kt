@@ -2,15 +2,18 @@ package io.github.ezio4518.questline.core.sync
 
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 
 /**
  * A group that only one side changed since [base] comes from that side. Without a [base], every
  * difference counts as changed by both.
+ *
+ * An empty field that [base] doesn't have is no change. An app that didn't know the field made it.
  */
 fun merge(base: JsonObject?, mine: JsonObject, theirs: JsonObject, rules: MergeRules): JsonObject {
     fun JsonObject.changed(group: Set<String>) =
-        group.any { it in this && this[it] != base?.get(it) }
+        group.any { it in this && (base == null || valueOf(it) != base.valueOf(it)) }
 
     val merged = mutableMapOf<String, JsonElement>()
     for (group in rules.groups(mine.keys + theirs.keys)) {
@@ -28,6 +31,8 @@ fun merge(base: JsonObject?, mine: JsonObject, theirs: JsonObject, rules: MergeR
     }
     return JsonObject(merged)
 }
+
+private fun JsonObject.valueOf(field: String): JsonElement = this[field] ?: JsonNull
 
 /** Null when one side has no list. */
 private fun mergeLists(base: JsonElement?, mine: JsonElement?, theirs: JsonElement?): JsonArray? {

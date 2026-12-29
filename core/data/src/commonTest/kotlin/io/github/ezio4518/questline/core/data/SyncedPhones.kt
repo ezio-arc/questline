@@ -34,10 +34,11 @@ internal abstract class SyncedPhones {
     private var ids = 0
     protected val everyDay = RepeatRule(DayOfWeek.entries.toSet())
 
-    protected inner class Phone {
+    protected inner class Phone(
+        val database: QuestlineDatabase = Room.inMemoryDatabaseBuilder<QuestlineDatabase>().open()
+    ) {
         val settings = InMemorySettingsRepository()
         val logger = RecordingLogger()
-        val database = Room.inMemoryDatabaseBuilder<QuestlineDatabase>().open()
         val repository = RoomTaskRepository(database)
         val inbox = RoomInboxRepository(database)
         val store = RoomSyncStore(database, settings, clock)

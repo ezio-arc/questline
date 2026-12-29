@@ -78,7 +78,7 @@ internal data class TaskEntity(
     val updatedAt: Instant,
     val deletedAt: Instant? = null,
     val area: Area? = null,
-    // Left out while it is null, or every old row would count as a change by the user.
+    // Left out while it is null, because a merge takes updatedAt only when it is not there.
     @EncodeDefault(EncodeDefault.Mode.NEVER) val placedAt: Instant? = null
 )
 

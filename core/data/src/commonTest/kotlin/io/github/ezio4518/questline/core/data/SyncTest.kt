@@ -19,10 +19,12 @@ import io.github.ezio4518.questline.core.testing.exampleItem
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.DatePeriod
@@ -353,23 +355,88 @@ internal class SyncTest : SyncedPhones() {
         assertFalse("Secret" in server.rows.toString())
     }
 
-    /** The server has tasks from before there were areas. */
+    /** As an app that knows no areas made it, also in what [phones] keep of the last sync. */
+    private suspend fun forgetThatThereAreAreas(id: TaskId, vararg phones: Phone) {
+        val key = RowKey(TASK, id.value)
+        val body = JsonObject(server.rows.getValue(key) - "area")
+        server.put(key, body)
+        phones.forEach {
+            it.database.syncDao().save(SyncBaseEntity(key.kind, key.id, body.toString()))
+        }
+    }
+
     @Test
     fun aTaskWithoutTheAreaFieldCanStillBeRead() = runTest {
         val a = Phone()
         val id = a.add("Visa")
         a.synced()
-        val key = RowKey(TASK, id.value)
-        server.put(key, JsonObject(server.rows.getValue(key) - "area"))
+        forgetThatThereAreAreas(id)
 
         val b = Phone()
-        b.synced()
+        val first = assertIs<SyncOutcome.Done>(b.sync())
         assertNull(b.task(id).area)
+        assertEquals(0, first.sent, "Nobody changed the task")
 
         b.edit(id, MORNING + 1.hours) { it.copy(area = Area.WORK) }
         b.synced()
         a.synced()
         assertEquals(Area.WORK, a.task(id).area)
+    }
+
+    @Test
+    fun aLaterTitleOfAnotherPhoneLeavesTheFirstAreaOfATaskAlone() = runTest {
+        val (a, b) = Phone() to Phone()
+        val id = a.add("Visa")
+        listOf(a, b).forEach { it.synced() }
+        forgetThatThereAreAreas(id, a, b)
+
+        a.edit(id, MORNING + 1.hours) { it.copy(area = Area.WORK) }
+        b.edit(id, MORNING + 2.hours) { it.copy(title = "Visa form") }
+        listOf(a, b, a).forEach { it.synced() }
+
+        for (phone in listOf(a, b)) {
+            assertEquals(Area.WORK, phone.task(id).area)
+            assertEquals("Visa form", phone.task(id).title)
+        }
+    }
+
+    @Test
+    fun anAreaThatWasTakenAwayIsGoneEverywhere() = runTest {
+        val (a, b) = Phone() to Phone()
+        val id = a.add("Visa")
+        a.edit(id, MORNING + 1.hours) { it.copy(area = Area.WORK) }
+        listOf(a, b).forEach { it.synced() }
+
+        b.edit(id, MORNING + 2.hours) { it.copy(area = null) }
+        listOf(b, a).forEach { it.synced() }
+
+        assertNull(a.task(id).area)
+    }
+
+    /** It sends every field back that it doesn't know, or none of them for a task of its own. */
+    @Test
+    fun anOlderAppBesideThisOneTakesNoAreaAway() = runTest {
+        val a = Phone()
+        val id = a.add("Visa")
+        a.edit(id, MORNING + 1.hours) { it.copy(area = Area.WORK) }
+        a.synced()
+
+        val body = server.rows.getValue(RowKey(TASK, id.value))
+        fun edited(title: String, at: Instant) = JsonObject(
+            body + ("title" to JsonPrimitive(title)) + (UPDATED_AT to JsonPrimitive("$at"))
+        )
+        server.put(RowKey(TASK, id.value), edited("Visa form", MORNING + 2.hours))
+        a.synced()
+        assertEquals(Area.WORK, a.task(id).area)
+
+        val withoutArea = JsonObject(edited("Visa again", MORNING + 3.hours) - "area")
+        server.put(RowKey(TASK, id.value), withoutArea)
+        a.synced()
+        assertEquals("Visa again" to Area.WORK, a.task(id).run { title to area })
+        assertEquals(
+            JsonPrimitive(Area.WORK.name),
+            server.rows.getValue(RowKey(TASK, id.value))["area"]
+        )
     }
 
     @Test

@@ -75,6 +75,28 @@ class MergeTest {
         )
     }
 
+    /** An app that doesn't know a field leaves it out, and a newer one sends it empty. */
+    @Test
+    fun aMissingFieldIsTheSameAsAnEmptyOne() {
+        val empty = base.with("color" to null, "title" to "New", "at" to 3)
+        val red = base.with("color" to "red", "at" to 2)
+
+        val both = red.with("title" to "New", "at" to 3)
+        assertEquals(both, merge(base, mine = empty, theirs = red, rules))
+        assertEquals(both, merge(base, mine = red, theirs = empty, rules))
+    }
+
+    @Test
+    fun aFieldThatWasEmptiedStaysEmpty() {
+        val red = base.with("color" to "red")
+        val emptied = red.with("color" to null, "at" to 2)
+        val renamed = red.with("title" to "New", "at" to 3)
+
+        val both = renamed.with("color" to null)
+        assertEquals(both, merge(red, mine = emptied, theirs = renamed, rules))
+        assertEquals(both, merge(red, mine = renamed, theirs = emptied, rules))
+    }
+
     @Test
     fun withoutABaseTheLaterRowWins() {
         val mine = base.with("title" to "Mine", "at" to 2)

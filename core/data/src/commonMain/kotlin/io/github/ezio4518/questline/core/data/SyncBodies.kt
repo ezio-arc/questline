@@ -14,8 +14,14 @@ internal fun JsonObject.isMovedBy(theirs: JsonObject, base: JsonObject?): Boolea
         // An older app sends no time for the place.
         (PLACE - PLACED_AT).all { this[it] == theirs[it] }
 
-/** Keeps the fields that only a newer version of the app knows. */
-internal fun JsonObject.over(base: JsonObject?) = JsonObject(base.orEmpty() + this)
+/**
+ * Keeps the fields that only a newer version of the app knows. An empty one that [base] doesn't have
+ * is left out, or the first sync after an update would send every row that an older app made.
+ */
+internal fun JsonObject.over(base: JsonObject?): JsonObject {
+    if (base == null) return this
+    return JsonObject(base + filter { (field, value) -> value != JsonNull || field in base })
+}
 
 internal val JsonObject.isDeleted: Boolean
     get() = this[DELETED_AT].let { it != null && it != JsonNull }
