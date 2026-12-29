@@ -19,10 +19,13 @@ import kotlin.time.Clock
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import kotlinx.io.IOException
 import kotlinx.serialization.json.Json
@@ -59,8 +62,7 @@ class SupabaseTest {
     private var logins = 0
     private var rest: Answer = { respond("[]") }
     private var auth: Answer = { respond(login("access${++logins}")) }
-    private val supabase = Supabase(
-        Backend("https://quest.test", "public-key"),
+    private val supabase = Supabase(Backend("https://quest.test", "public-key")) {
         HttpClient(
             MockEngine { request ->
                 asked += request
@@ -68,7 +70,7 @@ class SupabaseTest {
                 if ("/auth/" in request.url.encodedPath) auth(request) else rest(request)
             }
         )
-    )
+    }
     private val account = Account(supabase, memory, clock)
     private val client = SupabaseSyncClient(supabase, account, "me")
 
@@ -222,6 +224,50 @@ class SupabaseTest {
         assertNull(account.session.first())
         assertEquals("/auth/v1/logout?scope=local", asked.last().url.encodedPathAndQuery)
         assertEquals(SyncProblem.SIGNED_OUT, problem { client.pull(0) })
+    }
+
+    /** The server refuses the old token, and the login would live on there. */
+    @Test
+    fun signingOutAfterALongTimeRenewsTheTokenFirst() = runTest {
+        signIn()
+        now += 2.hours
+
+        account.signOut()
+
+        assertEquals("/auth/v1/logout?scope=local", asked.last().url.encodedPathAndQuery)
+        assertEquals("access2", asked.last().token)
+        assertNull(memory.saved)
+    }
+
+    @Test
+    fun theLoginIsThereWhileTheServerTakesItsTime() = runTest {
+        signIn()
+        now += 2.hours
+        val answer = CompletableDeferred<Unit>()
+        auth = {
+            answer.await()
+            respond(login("late"))
+        }
+        val account = Account(supabase, memory, clock)
+        val call = launch { SupabaseSyncClient(supabase, account, "me").pull(0) }
+        testScheduler.runCurrent()
+
+        assertEquals("me", withTimeoutOrNull(1.seconds) { account.session.first() }?.userId)
+
+        answer.complete(Unit)
+        call.join()
+    }
+
+    @Test
+    fun theHeadNamesItsCountWhenTheServerKnowsIt() = runTest {
+        signIn()
+        rest = { respond("""[{"user_id":"me","revision":7}]""") }
+        assertEquals(Head(7), client.newest())
+
+        rest = { respond("""[{"user_id":"me","revision":7,"epoch":"a-b"}]""") }
+        assertEquals(Head(7, count = "a-b"), client.newest())
+        assertTrue(client.newest().startedAgainSince(Head(7, count = "c-d")))
+        assertFalse(client.newest().startedAgainSince(Head(5)))
     }
 
     @Test

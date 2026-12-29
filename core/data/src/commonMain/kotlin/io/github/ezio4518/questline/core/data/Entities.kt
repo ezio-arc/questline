@@ -11,6 +11,8 @@ import io.github.ezio4518.questline.core.model.Tier
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
 
@@ -21,9 +23,22 @@ import kotlinx.serialization.Transient
 // The sync sends the first six as JSON. A new column needs a default there, because another phone
 // can have an older version of the app.
 
+/** Each of these is also what the server calls the rows, so it can never change. */
+internal const val TASK = "task"
+internal const val PUSH_EVENT = "push_event"
+internal const val CHECKLIST_ITEM = "checklist_item"
+internal const val DAY_STATE = "day_state"
+internal const val DAY_RECORD = "day_record"
+internal const val INBOX_ITEM = "inbox_item"
+
+/**
+ * @property placedAt when the user last chose the day and the place. A rollover and an edit leave it
+ * as it is. Null in a row that no newer app has saved yet, and then [updatedAt] stands in for it.
+ */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 @Entity(
-    tableName = "task",
+    tableName = TASK,
     foreignKeys = [
         ForeignKey(
             entity = TaskEntity::class,
@@ -33,7 +48,6 @@ import kotlinx.serialization.Transient
         )
     ],
     indices = [
-        Index("plannedDate", "tier", "rank", name = "idx_task_day_tier_rank"),
         Index("closedAt", name = "idx_task_closed"),
         Index("repeatOf", name = "idx_task_repeat_of")
     ]
@@ -63,14 +77,16 @@ internal data class TaskEntity(
     val createdAt: Instant,
     val updatedAt: Instant,
     val deletedAt: Instant? = null,
-    val area: Area? = null
+    val area: Area? = null,
+    // Left out while it is null, or every old row would count as a change by the user.
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val placedAt: Instant? = null
 )
 
 internal enum class StoredStatus { OPEN, DONE, DROPPED }
 
 @Serializable
 @Entity(
-    tableName = "push_event",
+    tableName = PUSH_EVENT,
     foreignKeys = [
         ForeignKey(
             entity = TaskEntity::class,
@@ -94,7 +110,7 @@ internal data class PushEventEntity(
 
 @Serializable
 @Entity(
-    tableName = "checklist_item",
+    tableName = CHECKLIST_ITEM,
     foreignKeys = [
         ForeignKey(
             entity = TaskEntity::class,
@@ -115,20 +131,20 @@ internal data class ChecklistItemEntity(
     val deletedAt: Instant? = null
 )
 
-/** One row at most, so its key never changes. */
+/** One row at most, so its key never changes. A day that makes no sense is left out by the sync. */
 @Serializable
-@Entity(tableName = "day_state")
+@Entity(tableName = DAY_STATE)
 internal data class DayStateEntity(
-    val lastRolloverDate: LocalDate?,
-    val lastActiveDate: LocalDate?,
-    val lastSweepDate: LocalDate?,
-    val lastLockInDate: LocalDate?,
-    val lastWrapUpDate: LocalDate?,
+    val lastRolloverDate: LocalDate? = null,
+    val lastActiveDate: LocalDate? = null,
+    val lastSweepDate: LocalDate? = null,
+    val lastLockInDate: LocalDate? = null,
+    val lastWrapUpDate: LocalDate? = null,
     @Transient @PrimaryKey val id: Int = 0
 )
 
 @Serializable
-@Entity(tableName = "day_record")
+@Entity(tableName = DAY_RECORD)
 internal data class DayRecordEntity(
     @PrimaryKey val date: LocalDate,
     val mainTotal: Int,
@@ -145,7 +161,7 @@ internal data class DayRecordEntity(
  */
 @Serializable
 @Entity(
-    tableName = "inbox_item",
+    tableName = INBOX_ITEM,
     indices = [Index("status", "createdAt", name = "idx_inbox_status_created")]
 )
 internal data class InboxItemEntity(
@@ -173,10 +189,13 @@ internal data class SyncBaseEntity(val kind: String, val id: String, val body: S
  * How far the sync is. One row at most, so its key never changes.
  *
  * @property userId the account that `sync_base` belongs to.
+ * @property count names the count that [revision] belongs to. The server has a new one when it lost
+ * its data. Null until it told us.
  */
 @Entity(tableName = "sync_state")
 internal data class SyncStateEntity(
     val userId: String,
     val revision: Long,
+    val count: String? = null,
     @PrimaryKey val id: Int = 0
 )

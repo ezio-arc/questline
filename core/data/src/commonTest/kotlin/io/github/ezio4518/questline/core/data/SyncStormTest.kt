@@ -15,12 +15,14 @@ import io.github.ezio4518.questline.core.rules.TaskDetails
 import io.github.ezio4518.questline.core.sync.SyncEngine
 import io.github.ezio4518.questline.core.sync.SyncOutcome
 import io.github.ezio4518.questline.core.sync.SyncProblem
+import io.github.ezio4518.questline.core.testing.FakeClock
 import io.github.ezio4518.questline.core.testing.FakeSyncServer
 import io.github.ezio4518.questline.core.testing.InMemorySettingsRepository
 import io.github.ezio4518.questline.core.testing.RecordingLogger
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
@@ -33,27 +35,28 @@ import kotlinx.datetime.plus
 
 /** Three phones do anything in any order, offline for a while, and must end up the same. */
 class SyncStormTest {
-    private class Phone(server: FakeSyncServer) {
+    private class Phone(server: FakeSyncServer, private val clock: Clock) {
         val settings = InMemorySettingsRepository()
         val database = Room.inMemoryDatabaseBuilder<QuestlineDatabase>().open()
         val repository = RoomTaskRepository(database)
-        val store = RoomSyncStore(database, settings)
+        val store = RoomSyncStore(database, settings, clock)
         val logger = RecordingLogger()
         val engine = SyncEngine({ server }, store, logger)
 
-        suspend fun everything(): Set<Any> = syncedTables(database, settings)
+        suspend fun everything(): Set<Any> = syncedTables(database, settings, clock)
             .flatMap { table -> table.bodies().map { (id, body) -> Triple(table.kind, id, body) } }
             .toSet()
     }
 
     private class Storm(private val random: Random) {
         val server = FakeSyncServer()
-        val phones = List(3) { Phone(server) }
-        private var now = Instant.parse("2026-12-25T08:00:00Z")
+        private val clock = FakeClock(Instant.parse("2026-12-25T08:00:00Z"))
+        private val now get() = clock.instant
+        val phones = List(3) { Phone(server, clock) }
         private var ids = 0
 
         suspend fun step() {
-            now += random.nextInt(1, 600).minutes
+            clock.instant += random.nextInt(1, 600).minutes
             val phone = phones.random(random)
             when (random.nextInt(12)) {
                 0, 1, 2 -> sync(phone)
@@ -76,10 +79,9 @@ class SyncStormTest {
                 1 -> server.beforeNextPush = { (phones - phone).random(random).engine.sync("me") }
             }
             val outcome = phone.engine.sync("me")
-            check(
-                outcome is SyncOutcome.Done || outcome == SyncOutcome.Failed(SyncProblem.OFFLINE)
-            ) {
-                "$outcome ${phone.logger.entries.last().cause?.stackTraceToString()}"
+            val isOffline = (outcome as? SyncOutcome.Failed)?.problem == SyncProblem.OFFLINE
+            check(outcome is SyncOutcome.Done || isOffline) {
+                "$outcome ${phone.logger.entries.lastOrNull()?.cause?.stackTraceToString()}"
             }
         }
 
@@ -139,23 +141,24 @@ class SyncStormTest {
                 val other = phone.everything()
                 assertEquals(first - other, other - first, "seed $seed")
                 assertEquals(emptyList(), phone.store.changes(), "seed $seed")
-                phone.readsWithoutAnError()
+                phone.hasNoRepeatTwice("seed $seed")
                 phone.database.close()
             }
         }
     }
 
-    private suspend fun Phone.readsWithoutAnError() {
-        val tasks: List<Task> = database.syncDao().tasks().map { it.toModel() }
-        val open = tasks.filter { it.status == TaskStatus.Open }
-        assertEquals(open.size, open.map { it.id }.toSet().size)
+    private suspend fun Phone.hasNoRepeatTwice(message: String) {
+        val open: List<Task> = database.syncDao().tasks().filter { it.deletedAt == null }
+            .map { it.toModel() }.filter { it.status == TaskStatus.Open }
+        val twice = open.mapNotNull { it.repeatOf }.groupBy { it }.filterValues { it.size > 1 }
+        assertEquals(emptySet(), twice.keys, message)
     }
 
     private companion object {
         const val STORMS = 100
         const val STEPS = 60
 
-        // The unoptimized code of Mac tests needs about the whole minute that runTest allows.
-        val TIMEOUT = 10.minutes
+        // The unoptimized code of Mac tests can need more than the minute that runTest allows.
+        val TIMEOUT = 3.minutes
     }
 }

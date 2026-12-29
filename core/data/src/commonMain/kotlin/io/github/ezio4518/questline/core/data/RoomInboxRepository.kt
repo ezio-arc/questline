@@ -17,7 +17,7 @@ internal class RoomInboxRepository(private val database: QuestlineDatabase) : In
         dao.waiting().map { items -> items.mapNotNull { it.toModel() } }
 
     override val changes: Flow<Unit> =
-        database.invalidationTracker.createFlow("inbox_item").map {}
+        database.invalidationTracker.createFlow(INBOX_ITEM).map {}
 
     override suspend fun followed(source: InboxSource, account: String): List<FollowedItem> =
         dao.followed(source.name, account).mapNotNull { stored ->

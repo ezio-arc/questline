@@ -43,7 +43,14 @@ internal fun Task.toEntity(now: Instant): TaskEntity {
     )
 }
 
-internal fun TaskEntity.toModel(): Task = Task(
+/** @throws IllegalStateException with the id of a row that breaks a rule of [Task]. */
+internal fun TaskEntity.toModel(): Task = try {
+    toTask()
+} catch (e: IllegalArgumentException) {
+    throw IllegalStateException("Task $id can't be read", e)
+}
+
+private fun TaskEntity.toTask() = Task(
     id = TaskId(id),
     title = title,
     tier = tier,
@@ -70,6 +77,25 @@ internal fun TaskEntity.toModel(): Task = Task(
     repeatOf = repeatOf?.let(::TaskId),
     area = area
 )
+
+/**
+ * Puts the times on a row that is about to replace [old].
+ *
+ * A rollover is no change by the user, so the row keeps the time of the last one. What the user does
+ * to the text of a task says nothing about its place.
+ */
+internal fun TaskEntity.stamped(old: TaskEntity?, isByUser: Boolean): TaskEntity {
+    if (old == null) return copy(placedAt = updatedAt)
+    val isPlaced = isByUser && place != old.place
+    return copy(
+        updatedAt = if (isByUser) updatedAt else old.updatedAt,
+        placedAt = if (isPlaced) updatedAt else old.placedAt ?: old.updatedAt
+    )
+}
+
+/** Without the untouched days, because every edit sets them back. */
+private val TaskEntity.place: List<Any?>
+    get() = listOf(plannedDate, tier, rank, pushCount, needsDecision, overdue)
 
 private fun RepeatRule.toText(): String = days.sorted().joinToString(",") { it.name }
 

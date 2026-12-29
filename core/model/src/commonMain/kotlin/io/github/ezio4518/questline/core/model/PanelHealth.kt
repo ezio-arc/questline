@@ -15,7 +15,7 @@ data class PanelHealth(
     val brand: PhoneBrand = PhoneBrand.OTHER,
     val isPaused: Boolean = false
 ) {
-    /** What the user has to do something about, or null. */
+    /** What the user has to know, or null. They can do something about all but [PanelProblem.PAUSED]. */
     fun problem(settings: PanelSettings): PanelProblem? = when {
         !settings.isOn -> null
         isPaused -> PanelProblem.PAUSED

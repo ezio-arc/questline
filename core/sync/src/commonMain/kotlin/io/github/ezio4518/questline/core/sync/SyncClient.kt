@@ -9,9 +9,18 @@ data class RowKey(val kind: String, val id: String)
 data class SyncRow(val key: RowKey, val body: JsonObject)
 
 /**
- * @property revision the newest push that is in [rows]. Without rows it is the newest one that the
- * server has, which is lower than expected only when the server lost its data.
+ * How far the pushes of a user are.
+ *
+ * @property count names the count that [revision] belongs to. It is another one when the server lost
+ * its data and counts from the start again. Null when nobody knows it.
  */
+data class Head(val revision: Long, val count: String? = null) {
+    /** Whether the server doesn't have any more what somebody saw who was at [known]. */
+    fun startedAgainSince(known: Head): Boolean =
+        revision < known.revision || (count != null && known.count != null && count != known.count)
+}
+
+/** @property revision the newest push that is in [rows], or the one that was asked for. */
 data class Pull(val rows: List<SyncRow>, val revision: Long)
 
 /** The server, as in `docs/adr/0017-sync.md`. Every function throws a [SyncException]. */
@@ -19,8 +28,8 @@ interface SyncClient {
     /** Every row that changed after revision [after]. */
     suspend fun pull(after: Long): Pull
 
-    /** The number of the newest push, which tells in one small answer whether a pull is worth it. */
-    suspend fun newest(): Long
+    /** One small answer that tells whether a pull is worth it. */
+    suspend fun newest(): Head
 
     /**
      * Saves all of [rows], at most [MAX_ROWS], or none.
@@ -48,5 +57,9 @@ enum class SyncProblem {
     OTHER
 }
 
-class SyncException(val problem: SyncProblem, cause: Throwable? = null) :
-    Exception("Sync failed: $problem", cause)
+/** @property about the kind of row that the problem is about, for the log. */
+class SyncException(
+    val problem: SyncProblem,
+    cause: Throwable? = null,
+    val about: Enum<*>? = null
+) : Exception("Sync failed: $problem", cause)

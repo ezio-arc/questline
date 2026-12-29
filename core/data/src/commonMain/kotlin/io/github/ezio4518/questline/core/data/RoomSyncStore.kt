@@ -2,10 +2,15 @@ package io.github.ezio4518.questline.core.data
 
 import androidx.room3.withReadTransaction
 import androidx.room3.withWriteTransaction
+import io.github.ezio4518.questline.core.sync.Head
 import io.github.ezio4518.questline.core.sync.Pull
 import io.github.ezio4518.questline.core.sync.RowKey
 import io.github.ezio4518.questline.core.sync.SyncRow
 import io.github.ezio4518.questline.core.sync.SyncStore
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
@@ -13,29 +18,33 @@ import kotlinx.serialization.json.jsonObject
 /** [SyncStore] on the phone's own database. */
 internal class RoomSyncStore(
     private val database: QuestlineDatabase,
-    settings: SettingsRepository
+    private val settings: SettingsRepository,
+    clock: Clock = Clock.System
 ) : SyncStore {
     private val dao = database.syncDao()
-    private val tables = syncedTables(database, settings)
+    private val tables = syncedTables(database, settings, clock)
+    private val repair = Repair(database)
 
     /** Whether the rows that an older version of the app kept have been looked at. */
     private var hasAdopted = false
 
-    override suspend fun begin(userId: String): Long = database.withWriteTransaction {
+    override suspend fun begin(userId: String): Head = database.withWriteTransaction {
         if (!hasAdopted) adopt()
         hasAdopted = true
         val state = dao.state()
         if (state?.userId == userId) {
-            state.revision
+            Head(state.revision, state.count)
         } else {
             start(userId)
-            0
+            Head(0)
         }
     }
 
     /** Every row that was synced has one here, unless its kind was unknown to the app at that time. */
     private suspend fun adopt() {
         val bases = dao.bases().groupBy { it.kind }
+        val synced = bases[SETTINGS]?.singleOrNull()?.toJson()
+        settings.restoreLost { now -> synced?.let(now::onTopOf) ?: now }
         for (table in tables) {
             val kept = bases[table.kind] ?: continue
             val known = table.bodies().keys
@@ -44,6 +53,8 @@ internal class RoomSyncStore(
             }
         }
     }
+
+    override suspend fun counts(count: String) = save { it.copy(count = count) }
 
     override suspend fun forgetServer() = database.withWriteTransaction {
         dao.state()?.let { start(it.userId) } ?: Unit
@@ -58,28 +69,28 @@ internal class RoomSyncStore(
     override suspend fun apply(pull: Pull) = database.withWriteTransaction {
         val pulled = pull.rows.groupBy { it.key.kind }
         val bases = bases()
-        // A new phone opened its first day today. The days since the last one of the backup would
-        // stay without a record.
-        val isNewPhone = bases.isEmpty() && database.dayDao().records().isEmpty()
+        val takesTheirDay = bases.isEmpty() && isNewPhone(database)
+        val stopped = mutableSetOf<String>()
         for (table in tables) {
-            val takesTheirs = isNewPhone && table.kind == DAY_STATE
-            val mine =
-                if (table.kind in pulled && !takesTheirs) table.bodies() else emptyMap()
+            val mine = if (table.kind in pulled) table.bodies() else emptyMap()
             for (row in pulled[table.kind].orEmpty()) {
-                val base = bases[row.key] ?: table.firstBase
-                val saved = table.save(base, mine[row.key.id]?.over(base), row.body)
-                if (table.kind == TASK && saved.isMovedBy(row.body, base)) {
-                    dao.deleteOwnRollovers(row.key.id, PUSH_EVENT)
+                val own = mine[row.key.id]
+                // With itself as the base, the own day has no change that could win.
+                val isTheirDay = takesTheirDay && table.kind == DAY_STATE
+                val base = if (isTheirDay) own else bases[row.key] ?: table.firstBase
+                val saved = table.save(base, own?.over(base), row.body)
+                if (table.kind == TASK) {
+                    if (saved.isMovedBy(row.body, base)) dao.deleteOwnRollovers(row.key.id)
+                    if (saved.isFinishedAndStopped(own, row.body)) stopped += row.key.id
                 }
-                dao.save(SyncBaseEntity(table.kind, row.key.id, row.body.toString()))
+                saveBase(row.key, table.baseOf(row.body, saved))
             }
         }
+        repair.run(stopped)
         // A newer app has more kinds. They wait here for the update of this one.
         val unknown = pulled - tables.map { it.kind }.toSet()
-        for (row in unknown.values.flatten()) {
-            dao.save(SyncBaseEntity(row.key.kind, row.key.id, row.body.toString()))
-        }
-        setRevision(pull.revision)
+        unknown.values.flatten().forEach { saveBase(it.key, it.body) }
+        save { it.copy(revision = pull.revision) }
     }
 
     override suspend fun changes(): List<SyncRow> = database.withReadTransaction {
@@ -95,15 +106,29 @@ internal class RoomSyncStore(
 
     override suspend fun pushed(rows: List<SyncRow>, revision: Long) =
         database.withWriteTransaction {
-            rows.forEach { dao.save(SyncBaseEntity(it.key.kind, it.key.id, it.body.toString())) }
-            setRevision(revision)
+            rows.forEach { saveBase(it.key, it.body) }
+            save { it.copy(revision = revision) }
         }
 
-    private suspend fun setRevision(revision: Long) =
-        dao.save(checkNotNull(dao.state()) { "begin comes first" }.copy(revision = revision))
+    private suspend fun saveBase(key: RowKey, body: JsonObject) =
+        dao.save(SyncBaseEntity(key.kind, key.id, body.toString()))
+
+    private suspend fun save(change: (SyncStateEntity) -> SyncStateEntity) =
+        dao.save(change(checkNotNull(dao.state()) { "begin comes first" }))
 
     private suspend fun bases(): Map<RowKey, JsonObject> = dao.bases()
         .associate { RowKey(it.kind, it.id) to it.toJson() }
 }
 
 private fun SyncBaseEntity.toJson() = Json.parseToJsonElement(body).jsonObject
+
+/**
+ * It opened its first day today, so the days since the last one of the backup would stay without a
+ * record. An older task tells that the phone is not new.
+ */
+private suspend fun isNewPhone(database: QuestlineDatabase): Boolean {
+    val firstDay = database.dayDao().state()?.lastRolloverDate ?: return true
+    val since = firstDay.atStartOfDayIn(TimeZone.UTC) - 1.days
+    return database.dayDao().records().isEmpty() &&
+        database.syncDao().tasks().none { it.createdAt < since }
+}
