@@ -1,0 +1,3 @@
+# Written by tools. GitHub keeps them folded in a diff.
+androidApp/src/release/generated/baselineProfiles/*.txt linguist-generated
+core/data/schemas/**/*.json linguist-generated
