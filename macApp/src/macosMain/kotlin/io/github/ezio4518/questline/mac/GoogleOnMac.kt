@@ -35,7 +35,20 @@ private const val VERIFIER_BYTES = 32
 
 private enum class GoogleEvent { GOOGLE_SIGN_IN_FAILED }
 
-private enum class GoogleField { CODE }
+private enum class GoogleField { CODE, REASON }
+
+/** Why the login service itself sent the browser back, under its own names in small letters. */
+internal enum class LoginRefusal {
+    ACCESS_DENIED,
+    SIGNUP_DISABLED,
+    USER_BANNED,
+    EMAIL_EXISTS,
+    PROVIDER_EMAIL_NEEDS_VERIFICATION,
+    BAD_OAUTH_STATE,
+    BAD_OAUTH_CALLBACK,
+    UNEXPECTED_FAILURE,
+    OTHER
+}
 
 /** Google's page in the user's own browser, where the user may be signed in already. */
 internal class GoogleOnMac(
@@ -48,20 +61,22 @@ internal class GoogleOnMac(
     override suspend fun ask(): GoogleAnswer {
         val verifier = randomBytes().toUrlText()
         // The browser gets only the hash, so a code that another app catches is no use alone.
-        val page = supabase.googlePage(verifier.encodeToByteArray().sha256().toUrlText(), WAY_BACK)
+        val page = supabase.googlePage(challengeOf(verifier), WAY_BACK)
         val (answer, error) = browse(page)
         val code = answer?.parameter("code")
+        val refusal = answer?.refusal()
         return when {
             code != null -> GoogleAnswer.Proof(GoogleProof.Code(code, verifier))
 
-            answer?.parameter("error") == "access_denied" -> GoogleAnswer.Cancelled
+            refusal == LoginRefusal.ACCESS_DENIED -> GoogleAnswer.Cancelled
 
             error?.code == ASWebAuthenticationSessionErrorCodeCanceledLogin ->
                 GoogleAnswer.Cancelled
 
             else -> {
                 logger.warn(GoogleEvent.GOOGLE_SIGN_IN_FAILED) {
-                    put(GoogleField.CODE, error?.code ?: 0)
+                    error?.let { put(GoogleField.CODE, it.code) }
+                    refusal?.let { put(GoogleField.REASON, it) }
                 }
                 GoogleAnswer.Failed
             }
@@ -78,7 +93,8 @@ internal class GoogleOnMac(
             }
             session.presentationContextProvider = anchor
             waiting.invokeOnCancellation { session.cancel() }
-            session.start()
+            val isStarted = session.start()
+            if (!isStarted && waiting.isActive) waiting.resume(null to null)
         }
 
     private inner class Anchor :
@@ -89,6 +105,17 @@ internal class GoogleOnMac(
         ): ASPresentationAnchor = window()
     }
 }
+
+/** Null for an answer without an error. Only the user's own no comes without an `error_code`. */
+internal fun NSURL.refusal(): LoginRefusal? {
+    val error = parameter("error") ?: return null
+    val name = parameter("error_code") ?: error
+    return LoginRefusal.entries.find { it.name.lowercase() == name } ?: LoginRefusal.OTHER
+}
+
+/** What the browser may see of [verifier], by RFC 7636. */
+internal fun challengeOf(verifier: String): String =
+    verifier.encodeToByteArray().sha256().toUrlText()
 
 private fun NSURL.parameter(name: String): String? = NSURLComponents(this, false).queryItems
     ?.filterIsInstance<NSURLQueryItem>()?.firstOrNull { it.name == name }?.value

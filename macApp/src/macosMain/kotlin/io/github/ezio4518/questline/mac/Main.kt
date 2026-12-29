@@ -61,6 +61,10 @@ import org.koin.core.Koin
 import org.koin.core.context.startKoin
 import platform.AppKit.NSApplication
 import platform.AppKit.NSApplicationActivationPolicy
+import platform.AppKit.NSEvent
+import platform.AppKit.NSEventMaskKeyDown
+import platform.AppKit.NSEventMaskLeftMouseDown
+import platform.AppKit.NSEventMaskRightMouseDown
 
 private val STOPS_EVERY = 1.hours
 
@@ -73,6 +77,7 @@ private class QuestlineOnMac(private val koin: Koin) {
     private val missed: MissedDays = koin.get()
     private val look = SystemLook()
     private val sync: SyncOnMac = koin.get()
+    private val day: DayOnMac = koin.get()
     private val stops: RemoteStops = koin.get()
     private val calendar: CalendarAccessOnMac = koin.get()
     private val notices: NoticesOnMac = koin.get()
@@ -91,25 +96,29 @@ private class QuestlineOnMac(private val koin: Koin) {
 
     private val notch = NotchController(
         scope = scope,
+        isAsked = { notchPrompts.prompt.value != null },
         isAsking = { notchPrompts.prompt.value.let { it != null && it !is Prompt.FinalBoss } },
         stopAsking = { notchPrompts.answer(PromptAnswer.Close) },
-        onLook = sync::refresh
+        onLook = ::lookAtList
     ) { notch, place -> WithCopied { InNotch(notch, place) } }
     private val laterWindow =
         lazy { AppWindow(::look, answers::appLeft) { WithCopied { InWindow() } } }
     private val window by laterWindow
     private val google = GoogleOnMac(koin.get(), koin.get()) { window.window }
-    private val updates = UpdatesOnMac(scope, koin.get()) {
-        notch.state.openness > 0f || laterWindow.isInitialized() && window.isOpen
-    }
+    private val updates = UpdatesOnMac(
+        scope = scope,
+        logger = koin.get(),
+        isBusy = { notch.state.openness > 0f || notch.state.draft != null },
+        isSeen = { laterWindow.isInitialized() && window.isOpen }
+    )
     private val export = ExportOnMac(koin.get(), quests, koin.get(), scope)
-    private val menuBarItem = MenuBarItem(notch::toggle, ::addCopied, window::show, ::openSettings)
+    private val menuBarItem = MenuBarItem(notch::show, ::addCopied, { open() }, ::openSettings)
     private val mainMenu = MainMenu(notch::add, ::openSettings)
 
     fun start(byUser: Boolean) {
         NSApplication.sharedApplication.mainMenu = mainMenu.menu
         notch.start()
-        registerHotKeys {
+        registerHotKeys(koin.get()) {
             when (it) {
                 HotKey.OPEN -> notch.toggle()
                 HotKey.ADD_COPIED -> addCopied()
@@ -122,6 +131,8 @@ private class QuestlineOnMac(private val koin: Koin) {
         notices.start(::follow)
         noticeCare.check()
         sync.start()
+        // A window that stays in front over night never comes to the front in the morning.
+        watchPresses { background.launch { day.look() } }
         updates.start()
         scope.launch {
             repository.openIntroOnNewDevice()
@@ -140,10 +151,16 @@ private class QuestlineOnMac(private val koin: Koin) {
 
     /** The user is back, maybe from the System Settings. */
     private fun look() {
-        sync.refresh()
+        notch.close()
+        lookAtList()
         noticeCare.check()
         calendar.check()
         loginItem.check()
+    }
+
+    private fun lookAtList() {
+        background.launch { day.look() }
+        sync.refresh()
     }
 
     private fun follow(answer: NoticeAnswer) {
@@ -182,9 +199,12 @@ private class QuestlineOnMac(private val koin: Koin) {
         window.show()
     }
 
-    private fun openSettings() = openAt(Tab.SETTINGS)
-
-    private fun openFromNotch(task: TaskId?) = if (task == null) openAt(Tab.TODAY) else open(task)
+    /** What lies above the tabs would hide them. */
+    private fun openSettings() {
+        rituals.close()
+        missed.close()
+        openAt(Tab.SETTINGS)
+    }
 
     private fun openAt(tab: Tab) {
         prompts.closeTask()
@@ -204,7 +224,7 @@ private class QuestlineOnMac(private val koin: Koin) {
                         todayViewModel = notchDay,
                         promptsViewModel = notchPrompts,
                         showsDay = settings.notch.showsDay,
-                        onAppOpen = ::openFromNotch,
+                        onAppOpen = { if (it == null) openAt(Tab.TODAY) else open(it) },
                         onEarsChange = { notch.hasEars = it },
                         onBusyChange = notch::look,
                         onClose = notch::close,
@@ -220,6 +240,7 @@ private class QuestlineOnMac(private val koin: Koin) {
         val stored by repository.settings.collectAsStateWithLifecycle(null)
         val settings = stored ?: return
         val problem by noticeProblem.collectAsStateWithLifecycle(null)
+        val updateStep by updates.step.collectAsStateWithLifecycle()
         val isDark = settings.isDark(look.isDark)
         QuestlineTheme(dark = isDark, words = settings.wording.words) {
             val background = MaterialTheme.colorScheme.background
@@ -235,6 +256,8 @@ private class QuestlineOnMac(private val koin: Koin) {
                     onOfferAnswer = ::answer,
                     noticeProblem = problem,
                     onNoticeFix = { noticeCare.openNotificationSettings() },
+                    updateStep = updateStep,
+                    onUpdate = updates::goOn,
                     hasKeyboard = true,
                     state = shell,
                     prompts = prompts,
@@ -251,6 +274,15 @@ private fun WithCopied(content: @Composable () -> Unit) = CompositionLocalProvid
     LocalTitleWriter provides TitlesOnMac,
     content = content
 )
+
+/** Hears of every key and click in the windows of this app. */
+private fun watchPresses(onPress: () -> Unit) {
+    val presses = NSEventMaskKeyDown or NSEventMaskLeftMouseDown or NSEventMaskRightMouseDown
+    NSEvent.addLocalMonitorForEventsMatchingMask(presses) { event ->
+        onPress()
+        event
+    }
+}
 
 /** AppKit keeps its delegate only weakly. */
 private lateinit var delegate: AppDelegate

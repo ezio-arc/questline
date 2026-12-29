@@ -5,10 +5,11 @@ import io.github.ezio4518.questline.core.model.CalendarSnapshot
 import io.github.ezio4518.questline.core.model.EventItem
 import io.github.ezio4518.questline.core.model.EventLink
 import io.github.ezio4518.questline.core.model.EventTime
+import io.github.ezio4518.questline.core.rules.Now
 import io.github.ezio4518.questline.core.rules.eventsOn
 import io.github.ezio4518.questline.core.rules.soundsLikeTask
 import io.github.ezio4518.questline.core.words.CalendarTexts
-import io.github.ezio4518.questline.core.words.timeRangeText
+import io.github.ezio4518.questline.core.words.eventTimeText
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
@@ -40,30 +41,39 @@ class MeetingActions(
 )
 
 /** Null when it isn't known, because that must not look like a day without meetings. */
-fun CalendarSnapshot.meetingsOn(date: LocalDate, zone: TimeZone): List<MeetingState>? =
+fun CalendarSnapshot.meetingsOn(date: LocalDate, now: Now): List<MeetingState>? =
     (this as? CalendarSnapshot.Connected)?.let { calendar ->
-        eventsOn(calendar.events, date, zone).map {
-            it.toMeetingState(date, zone)
-                .copy(asksForTask = it.soundsLikeTask() && it.id !in calendar.asked)
+        // An invite to two accounts of the user is one meeting.
+        eventsOn(calendar.events, date, now).groupBy { it.title to it.time }.values.map { same ->
+            val asksForTask = same.all { it.soundsLikeTask() && it.id !in calendar.asked }
+            same.first().toMeetingState(date, now.zone).copy(asksForTask = asksForTask)
         }
     }
 
 val EventItem.shownTitle: String get() = title.ifBlank { CalendarTexts.NO_TITLE }
 
-private fun EventItem.toMeetingState(date: LocalDate, zone: TimeZone): MeetingState {
-    val (link, times) = when (val time = time) {
-        is EventTime.Timed -> {
-            val start = time.start.toLocalDateTime(zone).time
-            val end = time.end.toLocalDateTime(zone).time
-            EventLink(id, time.start, time.end) to timeRangeText(start, end)
-        }
+/** The part of the event that is on [date], and whether the user has to be there. */
+fun EventItem.detailOn(date: LocalDate, zone: TimeZone): String {
+    val times = when (val time = time) {
+        is EventTime.Timed ->
+            eventTimeText(time.start.toLocalDateTime(zone), time.end.toLocalDateTime(zone), date)
+
+        is EventTime.AllDay -> CalendarTexts.ALL_DAY
+    }
+    return if (optional) "$times · ${CalendarTexts.OPTIONAL}" else times
+}
+
+private fun EventItem.toMeetingState(date: LocalDate, zone: TimeZone) =
+    MeetingState(link, date, shownTitle, detailOn(date, zone), optional)
+
+private val EventItem.link: EventLink
+    get() = when (val time = time) {
+        is EventTime.Timed -> EventLink(id, time.start, time.end)
 
         // Calendar apps count all-day events in UTC.
-        is EventTime.AllDay -> {
-            val start = time.start.atStartOfDayIn(TimeZone.UTC)
-            EventLink(id, start, time.end.atStartOfDayIn(TimeZone.UTC)) to CalendarTexts.ALL_DAY
-        }
+        is EventTime.AllDay -> EventLink(
+            id,
+            time.start.atStartOfDayIn(TimeZone.UTC),
+            time.end.atStartOfDayIn(TimeZone.UTC)
+        )
     }
-    val detail = if (optional) "$times · ${CalendarTexts.OPTIONAL}" else times
-    return MeetingState(link, date, shownTitle, detail, optional)
-}

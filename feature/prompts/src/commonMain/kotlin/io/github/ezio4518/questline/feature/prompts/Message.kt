@@ -12,16 +12,9 @@ import io.github.ezio4518.questline.core.rules.Effect
 import io.github.ezio4518.questline.core.rules.Refuse
 import io.github.ezio4518.questline.core.rules.SaveTask
 import io.github.ezio4518.questline.core.words.Words
-import io.github.ezio4518.questline.core.words.addedTo
-import io.github.ezio4518.questline.core.words.addedToVault
-import io.github.ezio4518.questline.core.words.movedTo
 import io.github.ezio4518.questline.core.words.refusal
-import io.github.ezio4518.questline.core.words.wasMovedTo
-import io.github.ezio4518.questline.core.words.wasPushed
 import io.github.ezio4518.questline.core.words.wasPushedAloud
-import io.github.ezio4518.questline.core.words.wasSentToVault
 import io.github.ezio4518.questline.feature.components.Cheer
-import kotlinx.datetime.LocalDate
 
 /**
  * One line at the bottom of the screen.
@@ -53,62 +46,15 @@ internal fun Decision.message(): Message? {
 /** What the screen celebrates, or null. */
 internal fun Decision.cheer(): Cheer? =
     effects.firstNotNullOfOrNull { it as? CelebrateDone }?.let { done ->
-        Cheer(done.outcome, isSweep = effects.any { it is CelebrateCleanSweep })
+        Cheer(done.id, done.outcome, isSweep)
     }
+
+internal val Decision.isSweep: Boolean get() = effects.any { it is CelebrateCleanSweep }
 
 private fun Decision.finishedTitle(): String? =
     effects.firstNotNullOfOrNull { it as? CelebrateDone }?.let { done ->
         before.tasks.find { it.id == done.id }?.title
     }
-
-private fun Decision.textAfter(command: Command): ((Words) -> String)? = when (command) {
-    is Command.Add -> textAfterAdd(command.task.plannedDate)
-    is Command.Complete ->
-        effects.firstNotNullOfOrNull { it as? CelebrateDone }?.let { done ->
-            { it.win(done.outcome, done.doneToday) }
-        }
-
-    is Command.Push -> textAfterPush(command.id)
-    is Command.Move -> textAfterMove(command)
-    is Command.PickDate -> { _ -> movedTo(command.date, today) }
-    is Command.MoveAllToToday -> { _ -> movedTo(today, today) }
-    is Command.SendToVault, is Command.SendAllToVault -> { words -> words.wasSentToVault() }
-    is Command.LetGo -> { words -> words.wasLetGo }
-    is Command.Delete -> { words -> words.wasDeleted }
-    is Command.RemoveItem -> { words -> words.stepWasRemoved }
-    is Command.Duplicate -> { words -> words.wasDuplicated }
-    else -> null
-}
-
-private fun Decision.textAfterAdd(date: LocalDate?): (Words) -> String = when (date) {
-    null -> { words -> words.addedToVault() }
-    else -> { _ -> addedTo(date, today) }
-}
-
-/** Another place in the same tier is on the screen already. Another tier can cost the count. */
-private fun Decision.textAfterMove(command: Command.Move): ((Words) -> String)? {
-    val old = before.tasks.find { it.id == command.id }
-    return if (old == null || old.tier == command.tier) {
-        null
-    } else {
-        { words -> words.wasMovedTo(command.tier) }
-    }
-}
-
-private fun Decision.textAfterPush(id: TaskId): ((Words) -> String)? {
-    val old = before.tasks.find { it.id == id }
-    val new = savedTask(id)
-    val date = new?.plannedDate
-    return when {
-        // The third push doesn't move the task. The Final Boss sheet opens instead.
-        old == null || new == null || date == null || new.needsDecision -> null
-        new.pushCount > old.pushCount -> { words ->
-            words.wasPushed(new.pushCount, isPromoted = new.isPromotedFrom(old))
-        }
-
-        else -> { _ -> movedTo(date, today) }
-    }
-}
 
 private fun Decision.aloudAfter(command: Command): ((Words) -> String)? {
     val id = (command as? Command.Push)?.id
@@ -118,7 +64,7 @@ private fun Decision.aloudAfter(command: Command): ((Words) -> String)? {
     return { words -> words.wasPushedAloud(new.pushCount, new.isPromotedFrom(old)) }
 }
 
-private fun Decision.savedTask(id: TaskId): Task? =
+internal fun Decision.savedTask(id: TaskId): Task? =
     effects.firstNotNullOfOrNull { (it as? SaveTask)?.task?.takeIf { it.id == id } }
 
-private fun Task.isPromotedFrom(old: Task) = tier == Tier.MAIN && old.tier != Tier.MAIN
+internal fun Task.isPromotedFrom(old: Task) = tier == Tier.MAIN && old.tier != Tier.MAIN

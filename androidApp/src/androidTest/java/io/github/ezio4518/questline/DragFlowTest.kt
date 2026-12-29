@@ -15,7 +15,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import io.github.ezio4518.questline.core.data.Quests
-import io.github.ezio4518.questline.core.model.TaskStatus
 import io.github.ezio4518.questline.core.model.Tier
 import io.github.ezio4518.questline.core.rules.openIn
 import kotlinx.coroutines.flow.first
@@ -64,19 +63,28 @@ class DragFlowTest {
         app.waitForIdle()
     }
 
-    private fun saved(tier: Tier) = runBlocking {
-        val (state, now) = GlobalContext.get().get<Quests>().snapshots.first()
-        state.tasks.openIn(tier, now.today).map { it.title }
+    private fun snapshot() = runBlocking { GlobalContext.get().get<Quests>().snapshots.first() }
+
+    private fun saved(tier: Tier): List<String> {
+        val (state, now) = snapshot()
+        return state.tasks.openIn(tier, now.today).map { it.title }
     }
 
     @Test
-    fun aTaskIsRankedAgainInsideItsTier() {
+    fun aTaskIsRankedAgainInsideItsTierTwice() {
         drag("Gym", to = row("Submit visa form"))
 
         val order = listOf("Gym", "Submit visa form", "Plan the week")
         app.waitUntil(5_000) { saved(Tier.MAIN) == order }
         app.waitForIdle()
         assertEquals(order, order.sortedBy { row(it).middle() })
+
+        drag("Gym", to = row("Plan the week"))
+
+        val orderAfterBoth = listOf("Submit visa form", "Plan the week", "Gym")
+        app.waitUntil(5_000) { saved(Tier.MAIN) == orderAfterBoth }
+        app.waitForIdle()
+        assertEquals(orderAfterBoth, orderAfterBoth.sortedBy { row(it).middle() })
     }
 
     @Test
@@ -109,16 +117,11 @@ class DragFlowTest {
 
         drag("Gym", to = app.onAllNodesWithText("Free day")[0])
 
-        val day = runBlocking {
-            val (state, now) = GlobalContext.get().get<Quests>().snapshots.first { (state, now) ->
-                state.tasks.any {
-                    it.status == TaskStatus.Open &&
-                        it.plannedDate == now.today.plus(2, DateTimeUnit.DAY)
-                }
-            }
-            state.tasks.single { it.title == "Gym" }.plannedDate to now.today
+        app.waitUntil(5_000) {
+            val (state, now) = snapshot()
+            val gym = state.tasks.single { it.title == "Gym" }
+            gym.plannedDate == now.today.plus(2, DateTimeUnit.DAY)
         }
-        assertEquals(day.second.plus(2, DateTimeUnit.DAY), day.first)
     }
 
     private companion object {

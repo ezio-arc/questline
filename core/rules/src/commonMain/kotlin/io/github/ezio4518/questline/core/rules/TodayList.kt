@@ -18,13 +18,17 @@ fun List<Task>.openToday(tier: Tier, today: LocalDate): List<Task> =
     filter { it.tier == tier && it.isLeftFromBefore(today) }
         .sortedWith(compareBy<Task> { it.plannedDate }.then(BY_RANK)) + openIn(tier, today)
 
+/** What the next day holds already, tier by tier. */
+fun List<Task>.openTomorrow(now: Now): List<Task> =
+    Tier.entries.flatMap { openIn(it, now.tomorrow) }
+
 /** Shows "Main Quest is stacked. Cut one?". It never blocks anything. */
 fun mainQuestIsStacked(tasks: List<Task>, today: LocalDate, settings: Settings): Boolean =
     tasks.openToday(Tier.MAIN, today).size > settings.mainQuestCap
 
 /** Whether the row gets the red tag. */
-fun Task.showsOverdue(today: LocalDate): Boolean =
-    status == TaskStatus.Open && (overdue || dueDate?.let { it < today } ?: false)
+fun Task.showsOverdue(today: LocalDate): Boolean = status == TaskStatus.Open &&
+    (overdue || isLeftFromBefore(today) || dueDate?.let { it < today } ?: false)
 
 /**
  * An open task from a day that is over. With auto-rollover off these stay where they are, and Today
@@ -35,10 +39,10 @@ fun Task.isLeftFromBefore(today: LocalDate): Boolean {
     return status == TaskStatus.Open && planned != null && planned < today
 }
 
-/** The tasks without a day, the newest first. */
+/** The tasks without a day. The one that came last is on top, see [placedInVault]. */
 fun List<Task>.inVault(): List<Task> =
     filter { it.status == TaskStatus.Open && it.plannedDate == null }
-        .sortedByDescending { it.createdAt }
+        .sortedWith(compareByDescending<Task> { it.rank }.thenByDescending { it.createdAt })
 
 const val UPCOMING_DAYS = 7
 

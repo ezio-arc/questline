@@ -14,23 +14,25 @@ import kotlinx.cinterop.ExperimentalForeignApi
 import platform.AppKit.NSEvent
 import platform.AppKit.NSWorkspace
 import platform.AppKit.accessibilityDisplayShouldReduceMotion
+import platform.Foundation.NSMakeSize
+
+private val WIDTH = NOTCH_PANEL.width.value.toDouble()
+private val HEIGHT = NOTCH_PANEL.height.value.toDouble()
 
 /** The one window of the notch. It has the size of the open panel all the time, and is clear. */
-class NotchWindow(
-    display: Display,
-    onKey: (NSEvent) -> Boolean,
-    content: @Composable (NotchPlace) -> Unit
-) {
+class NotchWindow(onKey: (NSEvent) -> Boolean, content: @Composable (NotchPlace) -> Unit) {
     private var place by mutableStateOf(NotchPlace(notch = null))
-    private val panel = ComposePanel(display.panel().toRect(), onKey) { content(place) }
+    private val panel = ComposePanel(NSMakeSize(WIDTH, HEIGHT), onKey) { content(place) }
 
-    /** Where the open panel is. */
-    var area = display.panel()
+    /** Where the open panel is. Null until it is first shown. */
+    var area: Area? = null
         private set
+
+    val hasKeys: Boolean get() = panel.window.keyWindow
 
     /** Puts the window there. Clicks still go to what is below it. */
     fun show(display: Display) {
-        area = display.panel()
+        val area = display.panel(WIDTH, HEIGHT).also { area = it }
         place = NotchPlace(
             notch = display.notch?.let { DpSize(it.width.dp, it.height.dp) },
             reducesMotion = NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion
@@ -50,13 +52,10 @@ class NotchWindow(
 
     fun stopUse() {
         panel.isInUse = false
-        if (panel.window.keyWindow) {
+        if (hasKeys) {
             // Only a window that goes away gives the keys back to the app in front.
             panel.window.orderOut(null)
             panel.window.orderFrontRegardless()
         }
     }
-
-    private fun Display.panel() =
-        panel(NOTCH_PANEL.width.value.toDouble(), NOTCH_PANEL.height.value.toDouble())
 }

@@ -34,7 +34,8 @@ class SettingsScreenshotTest {
         notices: NoticeHealth = NoticeHealth(),
         calendar: CalendarState = CalendarState(CalendarSnapshot.Off),
         account: AccountState = AccountState(),
-        about: AboutApp = ON_ANDROID
+        about: AboutApp = ON_ANDROID,
+        updatesAreOff: Boolean = false
     ) = paparazzi.snapshot {
         QuestlineTheme(
             dark = settings.theme != ThemeMode.LIGHT,
@@ -49,7 +50,8 @@ class SettingsScreenshotTest {
                 onAlarmsOpen = {},
                 onCalendarConnect = {},
                 onCalendarFix = {},
-                account = account
+                account = account,
+                onUpdatesAllow = {}.takeIf { updatesAreOff }
             )
         }
     }
@@ -67,6 +69,10 @@ class SettingsScreenshotTest {
         notSaved = true,
         notices = NoticeHealth(isAllowed = false, isExact = false)
     )
+
+    /** Without the groups in between, because the last one is below the end of the picture. */
+    @Test
+    fun updatesAreOff() = shoot(about = ON_ANDROID.copy(groups = emptySet()), updatesAreOff = true)
 
     @Test
     fun withTheHandle() {

@@ -2,6 +2,7 @@ package io.github.ezio4518.questline.feature.details
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.ezio4518.questline.core.data.CommandResult
 import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.model.ChecklistItemId
 import io.github.ezio4518.questline.core.model.TaskId
@@ -25,16 +26,20 @@ class DetailsViewModel(
             detailsState(id, snapshot, pushes)
         }.asScreenState(viewModelScope, worker)
 
-    fun edit(change: (TaskDetails) -> TaskDetails) = send(Command.Edit(id, change))
+    /** @param onSaved is not called after a failure, so what the user typed can stay. */
+    fun edit(onSaved: () -> Unit = {}, change: (TaskDetails) -> TaskDetails) =
+        send(Command.Edit(id, change)) { if (it is CommandResult.Saved) onSaved() }
 
-    fun addStep(title: String) = send(Command.AddItem(id, title.trim()))
+    /** @param onFail nothing was saved, so what the user typed is still needed. */
+    fun addStep(title: String, onFail: () -> Unit = {}) =
+        send(Command.AddItem(id, title.trim())) { if (it is CommandResult.Failed) onFail() }
 
     fun tickStep(step: ChecklistItemId, done: Boolean) = send(Command.TickItem(step, done))
 
     fun removeStep(step: ChecklistItemId) = send(Command.RemoveItem(step))
 
     /** Nothing may come before [Quests.send], because it would end together with the screen. */
-    private fun send(command: Command) {
-        viewModelScope.launch { quests.send(command) }
+    private fun send(command: Command, onResult: (CommandResult) -> Unit = {}) {
+        viewModelScope.launch { onResult(quests.send(command)) }
     }
 }

@@ -13,6 +13,9 @@ import android.provider.CalendarContract.Events
 import androidx.annotation.RequiresApi
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ezio4518.questline.core.model.CalendarId
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
 import java.util.TimeZone
 import org.junit.rules.ExternalResource
 
@@ -21,7 +24,7 @@ private const val ACCOUNT = "me@questline.test"
 /** What the app calls the calendar of the tests. */
 val TEST_CALENDAR = CalendarId("$ACCOUNT/$ACCOUNT")
 
-/** A calendar of its own in the phone's real store. The app may read it, and only tests write. */
+/** A calendar of its own in the phone's real store. Only tests write into it. */
 @RequiresApi(29)
 class PhoneEvents : ExternalResource() {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -29,7 +32,6 @@ class PhoneEvents : ExternalResource() {
     private var calendar = 0L
 
     override fun before() {
-        phone.grantRuntimePermission(instrumentation.targetContext.packageName, READ_CALENDAR)
         calendar = change {
             val values = ContentValues().apply {
                 put(Calendars.ACCOUNT_NAME, ACCOUNT)
@@ -48,13 +50,21 @@ class PhoneEvents : ExternalResource() {
         change { delete(ContentUris.withAppendedId(CALENDARS, calendar), null, null) }
     }
 
-    fun add(title: String, inMinutes: Int): Uri = change {
-        val start = System.currentTimeMillis() + inMinutes * MINUTE_MS
+    fun add(title: String, inMinutes: Int): Uri =
+        add(title, startMs = System.currentTimeMillis() + inMinutes * MINUTE_MS)
+
+    /** Whatever the time is, such an event lies in a single day. */
+    fun addAtNoon(title: String, inDays: Long): Uri {
+        val noon = LocalDate.now().plusDays(inDays).atTime(LocalTime.NOON)
+        return add(title, startMs = noon.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+    }
+
+    private fun add(title: String, startMs: Long): Uri = change {
         val values = ContentValues().apply {
             put(Events.CALENDAR_ID, calendar)
             put(Events.TITLE, title)
-            put(Events.DTSTART, start)
-            put(Events.DTEND, start + HALF_HOUR_MS)
+            put(Events.DTSTART, startMs)
+            put(Events.DTEND, startMs + HALF_HOUR_MS)
             put(Events.EVENT_TIMEZONE, TimeZone.getDefault().id)
         }
         checkNotNull(insert(Events.CONTENT_URI, values))

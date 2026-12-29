@@ -26,11 +26,19 @@ object CalendarTexts {
     /** The title of a task that gets the user ready for an event. */
     fun prep(title: String): String = "Prep: $title"
 
+    /** For a day of Upcoming that is too far away. */
+    const val NOT_READ_YET = "Its meetings show up a week before"
+
+    fun more(hidden: Int): String = "+$hidden more"
+
     /** For TalkBack. */
     fun actionsFor(title: String): String = "More for $title"
 
+    /** For TalkBack, because the same [answer] can stand below more than one event. */
+    fun answerFor(answer: String, title: String): String = "$answer $title"
+
     fun problem(problem: CalendarProblem): String = when (problem) {
         CalendarProblem.NOT_ALLOWED -> "Calendar needs reconnecting"
-        CalendarProblem.NO_CALENDAR -> "This device has no calendar. Add your Google account."
+        CalendarProblem.NO_CALENDAR -> "No calendar is synced to this device."
     }
 }

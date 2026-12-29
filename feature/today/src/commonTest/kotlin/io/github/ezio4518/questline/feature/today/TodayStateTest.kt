@@ -110,7 +110,7 @@ class TodayStateTest {
         val next = assertNotNull(fake.today.upNext)
         assertEquals("Design review", next.title)
         assertEquals(38.minutes, next.untilStart)
-        assertEquals(listOf("Ananya's birthday"), fake.today.allDay)
+        assertEquals(listOf("Robin's birthday"), fake.today.allDay)
     }
 
     @Test
@@ -134,7 +134,7 @@ class TodayStateTest {
 
         val doneToday = fakeState(now).tasks.first { it.status is TaskStatus.Done }
         val restIsDone = today(State(listOf(old, doneToday), settings = withoutRollover))
-        assertEquals(restIsDone.mainTotal, restIsDone.mainDone)
+        assertEquals(1 to 2, restIsDone.mainDone to restIsDone.mainTotal)
         assertFalse(restIsDone.isSwept)
     }
 

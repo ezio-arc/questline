@@ -2,19 +2,18 @@ package io.github.ezio4518.questline
 
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import io.github.ezio4518.questline.core.data.SettingsRepository
+import androidx.test.filters.SdkSuppress
 import io.github.ezio4518.questline.core.model.ThemeMode
-import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
-import org.koin.core.context.GlobalContext
 
 /** The pages of the first start have theirs in [IntroFlowTest]. */
+@SdkSuppress(minSdkVersion = CHECKS_SEE_COMPOSE)
 class AccessibilityTest {
     @get:Rule(order = 0)
     val data = SampleTasks()
@@ -25,6 +24,7 @@ class AccessibilityTest {
     @Before
     fun start() {
         app.waitForText("Submit visa form")
+        data.changeTo("Order protein") { copy(plannedDate = null) }
         app.enableStrictChecks()
     }
 
@@ -36,6 +36,7 @@ class AccessibilityTest {
         app.waitForText("The next 7 days and later. Hold a task to drag it.")
         app.checkAccessibility()
         open("The Vault")
+        app.waitForText("Order protein")
         app.checkAccessibility()
         open("Settings")
         app.waitForText("Behaviour")
@@ -46,12 +47,7 @@ class AccessibilityTest {
         }
     }
 
-    /** Questline's own colours, because the ones of the wallpaper are different on every phone. */
-    private fun use(theme: ThemeMode) = runBlocking {
-        GlobalContext.get().get<SettingsRepository>()
-            .update { it.copy(theme = theme, wallpaperColors = false) }
-        app.waitForIdle()
-    }
+    private fun use(theme: ThemeMode) = app.useOwnColours { it.copy(theme = theme) }
 
     @Test
     fun theTabsInTheDark() {

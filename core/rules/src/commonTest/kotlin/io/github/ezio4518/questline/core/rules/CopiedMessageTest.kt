@@ -64,6 +64,14 @@ class CopiedMessageTest {
     }
 
     @Test
+    fun aListIsReadWithoutItsMarks() {
+        assertRead("Send the deck", "", "- send the deck\n- book the room")
+        assertRead("Send the deck", "", "1. send the deck\n2. book the room")
+        assertRead("Send the deck", "", "---\nsend the deck")
+        assertRead("3 copies of the form", "", "3 copies of the form")
+    }
+
+    @Test
     fun urgentIsAMainTask() {
         assertRead("Server is down, urgent", "!", "Server is down, urgent!!")
         assertRead("Not urgent, clean the desk", "", "Not urgent, clean the desk")

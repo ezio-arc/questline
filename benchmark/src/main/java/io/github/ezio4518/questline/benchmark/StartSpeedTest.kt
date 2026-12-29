@@ -9,7 +9,10 @@ import org.junit.Test
 
 private const val STARTS = 15
 
-/** From the tap on the icon to the first frame, with the app not in memory. */
+/**
+ * From the tap on the icon, with the app not in memory. `timeToFullDisplayMs` ends when the tasks are
+ * there. The first frame has none yet.
+ */
 class StartSpeedTest {
     @get:Rule
     val rule = MacrobenchmarkRule()
@@ -18,7 +21,7 @@ class StartSpeedTest {
     fun startWithTheProfile() = start(CompilationMode.Partial())
 
     @Test
-    fun startAsJustInstalled() = start(CompilationMode.None())
+    fun startWithoutTheProfile() = start(CompilationMode.None())
 
     private fun start(compilation: CompilationMode) = rule.measureRepeated(
         packageName = APP,
@@ -26,8 +29,12 @@ class StartSpeedTest {
         compilationMode = compilation,
         startupMode = StartupMode.COLD,
         iterations = STARTS,
-        setupBlock = { pressHome() }
+        setupBlock = {
+            startOnToday()
+            pressHome()
+        }
     ) {
         startActivityAndWait()
+        waitForToday()
     }
 }

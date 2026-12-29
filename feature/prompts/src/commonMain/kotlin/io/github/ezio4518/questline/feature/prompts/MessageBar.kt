@@ -19,6 +19,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import io.github.ezio4518.questline.feature.components.isCelebrating
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.Spacing
 import kotlinx.coroutines.delay
@@ -26,10 +27,11 @@ import kotlinx.coroutines.delay
 private const val SHOWN_MS = 5_000L
 
 /**
- * Says [message] for 5 seconds, or longer for somebody who set their phone to need more time.
+ * Says [message] for 5 seconds, or longer for somebody who set their phone to need more time. The
+ * time starts once nothing covers it any more, such as the celebration of the day.
  *
  * @param sideSpace to the left and to the right of the bar.
- * @param isCovered something is above the bar, so the time hasn't started yet.
+ * @param isCovered something else than the celebration is above the bar.
  */
 @Composable
 fun MessageBar(
@@ -44,8 +46,9 @@ fun MessageBar(
     val words = QuestlineTheme.words
     val currentOnTimeUp by rememberUpdatedState(onTimeUp)
     val accessibility = LocalAccessibilityManager.current
-    LaunchedEffect(message, accessibility, isCovered) {
-        if (isCovered) return@LaunchedEffect
+    val isHidden = isCovered || isCelebrating()
+    LaunchedEffect(message, accessibility, isHidden) {
+        if (isHidden) return@LaunchedEffect
         val time = accessibility?.calculateRecommendedTimeoutMillis(
             originalTimeoutMillis = SHOWN_MS,
             containsText = true,

@@ -23,6 +23,7 @@ import io.github.ezio4518.questline.core.model.ThemeMode
 import io.github.ezio4518.questline.core.model.WordingMode
 import io.github.ezio4518.questline.core.words.ExportTexts
 import io.github.ezio4518.questline.core.words.SettingsTexts
+import io.github.ezio4518.questline.core.words.UpdateTexts
 import io.github.ezio4518.questline.core.words.onboarding
 import io.github.ezio4518.questline.core.words.settings
 import io.github.ezio4518.questline.feature.components.ChoiceRow
@@ -38,7 +39,10 @@ import io.github.ezio4518.questline.feature.components.theme.Spacing
 
 internal typealias OnChange = ((AppSettings) -> AppSettings) -> Unit
 
-/** @param showsPanelFirst for a user who comes because of a problem with the panel. */
+/**
+ * @param showsPanelFirst for a user who comes because of a problem with the panel.
+ * @param onUpdatesAllow null while the app may update itself, or never does.
+ */
 @Composable
 fun SettingsScreen(
     state: SettingsState,
@@ -55,6 +59,7 @@ fun SettingsScreen(
     onExport: (ExportFormat) -> Unit = {},
     onStartAtLoginChange: (Boolean) -> Unit = {},
     showsPanelFirst: Boolean = false,
+    onUpdatesAllow: (() -> Unit)? = null,
     messageBar: @Composable () -> Unit = {}
 ) {
     val words = QuestlineTheme.words
@@ -110,7 +115,7 @@ fun SettingsScreen(
                 onChange = onChange,
                 onExport = onExport
             )
-            About(state.about, texts, onChange)
+            About(state.about, texts, onChange, onUpdatesAllow)
         }
     }
 }
@@ -223,7 +228,12 @@ private fun DataRows(
 }
 
 @Composable
-private fun About(about: AboutApp, texts: SettingsTexts, onChange: OnChange) {
+private fun About(
+    about: AboutApp,
+    texts: SettingsTexts,
+    onChange: OnChange,
+    onUpdatesAllow: (() -> Unit)?
+) {
     val words = QuestlineTheme.words
     RowGroup(texts.about) {
         ValueRow(
@@ -232,6 +242,14 @@ private fun About(about: AboutApp, texts: SettingsTexts, onChange: OnChange) {
             onClick = { onChange { it.copy(intro = Intro.OPEN_AGAIN) } },
             detail = words.onboarding.againDetail
         )
+        if (onUpdatesAllow != null) {
+            ValueRow(
+                title = UpdateTexts.TITLE,
+                value = UpdateTexts.OFF,
+                onClick = onUpdatesAllow,
+                detail = UpdateTexts.OFF_DETAIL
+            )
+        }
         Text(
             text = texts.version(about.version),
             modifier = Modifier.padding(Spacing.l),

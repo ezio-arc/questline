@@ -30,8 +30,8 @@ import io.github.ezio4518.questline.feature.components.theme.Spacing
 private const val MAX_LINES = 8
 
 /**
- * A field to change a text in. A tap beside it doesn't close it, because that would lose what was
- * typed.
+ * A field to change a text in. A tap beside it and Back don't close it while that would lose what
+ * was typed.
  *
  * @param isOneLine the keyboard saves with its Done key, and no line break gets in.
  * @param canSave false for a text that is no answer yet.
@@ -60,7 +60,7 @@ fun TextDialog(
     val isReady = wrong == null && canSave(typed.text)
     val save = { if (isReady) onSave(typed.text.trim()) }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = { if (typed.text == text) onDismiss() },
         confirmButton = {
             TextButton(onClick = save, enabled = isReady) { Text(saveText) }
         },
@@ -72,7 +72,7 @@ fun TextDialog(
                 message?.let { Text(it) }
                 OutlinedTextField(
                     value = typed,
-                    onValueChange = { typed = it },
+                    onValueChange = { typed = if (isOneLine) it.onOneLine() else it },
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
                     supportingText = wrong?.let { { Text(it) } },
                     isError = wrong != null,
@@ -89,4 +89,9 @@ fun TextDialog(
         },
         properties = DialogProperties(dismissOnClickOutside = false)
     )
+}
+
+private fun TextFieldValue.onOneLine(): TextFieldValue = text.onOneLine().let { line ->
+    // A break of more than one character makes the text shorter than the place of the cursor.
+    if (line == text) this else TextFieldValue(line, TextRange(minOf(selection.end, line.length)))
 }

@@ -18,7 +18,7 @@ static void onHotKey(void (*action)(int)) {
     InstallEventHandler(GetApplicationEventTarget(), hotKeyPressed, 1, &pressed, (void *) action, NULL);
 }
 
-// For Control, Option and the key. Returns 0 when they are free.
+// For Control, Option and the key. Returns 0 also when another app has the same keys.
 static int registerControlOption(unsigned int keyCode, unsigned int id) {
     EventHotKeyRef ref;
     EventHotKeyID hotKey = { 'Qstl', id };

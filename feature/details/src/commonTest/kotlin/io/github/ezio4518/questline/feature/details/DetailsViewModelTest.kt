@@ -16,6 +16,7 @@ import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -32,12 +33,15 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DetailsViewModelTest {
     private val main = StandardTestDispatcher()
     private val today = LocalDate(2026, 12, 24)
+    private val clock = FakeClock(Instant.parse("2026-12-24T10:00:00Z"))
     private lateinit var quests: Quests
 
     @BeforeTest
@@ -49,7 +53,6 @@ class DetailsViewModelTest {
     private suspend fun TestScope.openVisaForm(
         repository: TaskRepository = InMemoryTaskRepository()
     ): DetailsViewModel {
-        val clock = FakeClock(Instant.parse("2026-12-24T10:00:00Z"))
         quests = testQuests(repository, backgroundScope, clock)
         quests.send(Command.OpenApp)
         quests.send(Command.Add(NewTask(TaskDetails("Visa form"), today, Tier.SIDE)))
@@ -109,13 +112,17 @@ class DetailsViewModelTest {
     }
 
     @Test
-    fun aPushShowsUpInTheHistory() = runTest(main) {
+    fun theLatestPushIsOnTopOfTheHistory() = runTest(main) {
         val viewModel = openVisaForm()
 
         quests.send(Command.Push(viewModel.shown.task.id))
+        clock.instant += 1.days
+        quests.send(Command.OpenApp)
+        quests.send(Command.Push(viewModel.shown.task.id))
         runCurrent()
 
-        assertEquals(listOf(today), viewModel.shown.pushes.map { it.fromDate })
+        val tomorrow = today.plus(1, DateTimeUnit.DAY)
+        assertEquals(listOf(tomorrow, today), viewModel.shown.pushes.map { it.fromDate })
         assertEquals(Place.UPCOMING, viewModel.shown.task.place)
     }
 
@@ -126,6 +133,35 @@ class DetailsViewModelTest {
         quests.send(Command.Delete(viewModel.shown.task.id))
         runCurrent()
         assertEquals(DetailsState.Gone, viewModel.state.value)
+    }
+
+    @Test
+    fun aTaskThatWasLetGoIsGone() = runTest(main) {
+        val viewModel = openVisaForm()
+
+        quests.send(Command.LetGo(viewModel.shown.task.id))
+        runCurrent()
+        assertEquals(DetailsState.Gone, viewModel.state.value)
+    }
+
+    @Test
+    fun theTextStaysUntilItIsSaved() = runTest(main) {
+        val phone = InMemoryTaskRepository()
+        val viewModel = openVisaForm(phone)
+        val heard = mutableListOf<String>()
+        fun saveAll() {
+            viewModel.edit(onSaved = { heard += "saved" }) { it.copy(notes = "Two photos") }
+            viewModel.addStep("Print it", onFail = { heard += "failed" })
+            runCurrent()
+        }
+
+        phone.beforeSaving = { error("No room") }
+        saveAll()
+        assertEquals(listOf("failed"), heard)
+
+        phone.beforeSaving = {}
+        saveAll()
+        assertEquals(listOf("failed", "saved"), heard)
     }
 
     @Test

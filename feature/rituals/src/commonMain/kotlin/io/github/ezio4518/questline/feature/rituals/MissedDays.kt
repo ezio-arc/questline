@@ -26,7 +26,7 @@ class MissedDays(private val quests: Quests) {
     /** The days on which the tasks were planned at first. Null when there is nothing to show. */
     val tasksByDay: StateFlow<Map<LocalDate, List<TaskId>>?> = mutableTasksByDay.asStateFlow()
 
-    private var missedDays = 0
+    private var missedDays: Int? = null
     private var isSeen = true
 
     /** To be called before the first command. A result that nobody listens to is gone. */

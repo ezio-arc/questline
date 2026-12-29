@@ -17,6 +17,8 @@ object DetailsTexts {
     const val REPEAT = "Repeat"
     const val AREA = "Area"
     const val NONE = "None"
+    const val COUNT_IS_GONE = "The push count starts again"
+    const val NEEDS_DAY = "Needs a day first"
     const val NOTES = "Notes"
     const val ADD_NOTES = "Add notes"
     const val EDIT_NOTES = "Edit notes"
@@ -36,9 +38,5 @@ val Area.text: String
 /** `Pushed from Mon 21 Dec`, or `Not finished on Mon 21 Dec` when the day did it. */
 fun PushEvent.text(today: LocalDate): String {
     val from = fromDate.inSentence(today)
-    return when {
-        !auto -> "Pushed from $from"
-        ' ' in from -> "Not finished on $from"
-        else -> "Not finished $from"
-    }
+    return if (auto) "Not finished on $from" else "Pushed from $from"
 }

@@ -18,7 +18,7 @@ private enum class Choice { TODAY, DATE, VAULT, DROP }
 
 /** What happened in this decision. Nothing did when the rules refused it or only asked back. */
 internal fun Decision.events(surface: Surface): List<AnalyticsEvent> {
-    val ofRitual = (command as? Command.FinishRitual)?.event()
+    val ofRitual = (command as? Command.FinishRitual)?.takeIf { effects.isNotEmpty() }?.event()
     val ofCommand = (command as? Command.ByUser)?.let { event(it, surface) }
     val ofEffects = effects.mapNotNull { effect ->
         when (effect) {
@@ -51,7 +51,7 @@ private fun Decision.event(command: Command.ByUser, surface: Surface): Analytics
     val saved = effects.firstNotNullOfOrNull { it as? SaveTask }?.task ?: return null
     return when (command) {
         is Command.Add -> created(saved, command.task.tokenCount, surface)
-        is Command.Duplicate -> created(saved, tokenCount = 0, surface)
+        is Command.Duplicate -> created(saved, tokenCount = null, surface)
 
         is Command.Move -> AnalyticsEvent(EventName.TASK_REORDERED) {
             put(Property.SURFACE, surface)
@@ -66,11 +66,11 @@ private fun Decision.event(command: Command.ByUser, surface: Surface): Analytics
     }
 }
 
-private fun created(task: Task, tokenCount: Int, surface: Surface) =
+private fun created(task: Task, tokenCount: Int?, surface: Surface) =
     AnalyticsEvent(EventName.TASK_CREATED) {
         put(Property.SURFACE, surface)
         put(Property.TIER, task.tier)
-        put(Property.PARSED_TOKENS_COUNT, tokenCount)
+        tokenCount?.let { put(Property.PARSED_TOKENS_COUNT, it) }
     }
 
 private fun Command.FinishRitual.event() = AnalyticsEvent(EventName.RITUAL_COMPLETED) {

@@ -65,11 +65,10 @@ class NavigationFlowTest {
     fun aLowerLimitWarnsOnToday() {
         open("Settings")
         app.waitForText("Main Quest limit")
-        repeat(3) {
+        for (limit in listOf("4", "3")) {
             app.onNode(hasContentDescription("Fewer, Main Quest limit")).performClick()
-            app.waitForIdle()
+            app.waitForText(limit)
         }
-        app.waitForText("3")
         data.changeTo("Order protein") { copy(tier = Tier.MAIN) }
 
         open("Today")

@@ -102,10 +102,10 @@ class Backup(
     /**
      * To be called before the day is opened by the user. The alarm of the notices can open it earlier,
      * without the server. A task that was moved or done on another phone still wins afterwards.
+     *
+     * @return null also when it took too long. The sync goes on then.
      */
-    suspend fun syncBeforeTheDay() {
-        withTimeoutOrNull(LONGEST_WAIT) { sync() }
-    }
+    suspend fun syncBeforeTheDay(): SyncOutcome? = withTimeoutOrNull(LONGEST_WAIT) { sync() }
 
     /** Brings what another device changed. Costs one small request when there is nothing new. */
     suspend fun catchUp() {

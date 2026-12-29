@@ -5,40 +5,36 @@ import io.github.ezio4518.questline.core.model.Ritual
 import io.github.ezio4518.questline.core.model.Task
 import io.github.ezio4518.questline.core.model.TaskStatus
 import io.github.ezio4518.questline.core.model.Tier
-import kotlin.time.Duration.Companion.hours
 import kotlinx.datetime.LocalDate
 
-/** Lock in is offered for this long after waking up. */
-internal val MORNING = 6.hours
-
-/** Today offers Wrap-up from this long before going to sleep. */
-private val EVENING = 3.hours
-
 /** The ritual that fits the time of day, unless it was done or there is nothing to look at. */
-fun ritualFor(state: State, now: Now): Ritual? {
+fun ritualFor(state: State, now: Now, thresholds: Thresholds = Thresholds()): Ritual? {
     val today = now.today
     val open = state.tasks.unfinishedToday(today)
-    val evening = now.instantAt(today, state.settings.sleep) - EVENING
-    val noon = now.instantAt(today, state.settings.wake) + MORNING
+    val evening = now.bedtime(state.settings) - thresholds.wrapUpBefore
+    val noon = now.instantAt(today, state.settings.wake) + thresholds.lockInFor
     return when {
         now.instant >= evening -> Ritual.WRAP_UP.takeIf {
-            state.day.lastWrapUpDate != today &&
+            !state.day.isFinished(Ritual.WRAP_UP, today) &&
                 (open.isNotEmpty() || state.tasks.doneToday(now).isNotEmpty())
         }
 
         now.instant < noon ->
-            Ritual.LOCK_IN.takeIf { state.day.lastLockInDate != today && open.isNotEmpty() }
+            Ritual.LOCK_IN.takeIf {
+                !state.day.isFinished(Ritual.LOCK_IN, today) && open.isNotEmpty()
+            }
 
         else -> null
     }
 }
 
 /**
- * What an earlier day left to today, Main Quest first. A task in Final Boss is not in it, because
- * that has its own question. Neither is Bonus, which moves along without a word.
+ * What an earlier day left to today by itself, Main Quest first. What the user moved here is
+ * decided already. A task in Final Boss is not in it, because that has its own question. Neither is
+ * Bonus, which moves along without a word.
  */
 fun List<Task>.carriedOver(today: LocalDate): List<Task> = unfinishedToday(today).filter {
-    !it.needsDecision && (it.isLeftFromBefore(today) || it.pushCount > 0 || it.overdue)
+    !it.needsDecision && (it.isLeftFromBefore(today) || it.untouchedDays > 0)
 }
 
 /** The open tasks of today that somebody has to decide on in the evening. */
@@ -52,7 +48,16 @@ fun List<Task>.doneToday(now: Now): List<Task> = this
     .sortedByDescending { (_, at) -> at }
     .map { (task, _) -> task }
 
-internal fun DayState.finished(ritual: Ritual, today: LocalDate): DayState = when (ritual) {
+fun DayState.isFinished(ritual: Ritual, today: LocalDate): Boolean = today == when (ritual) {
+    Ritual.LOCK_IN -> lastLockInDate
+    Ritual.WRAP_UP -> lastWrapUpDate
+}
+
+/** A second tap changes nothing. */
+internal fun finishRitual(ritual: Ritual, day: DayState, today: LocalDate): List<Effect> =
+    if (day.isFinished(ritual, today)) emptyList() else listOf(SaveDay(day.finished(ritual, today)))
+
+private fun DayState.finished(ritual: Ritual, today: LocalDate): DayState = when (ritual) {
     Ritual.LOCK_IN -> copy(lastLockInDate = today)
     Ritual.WRAP_UP -> copy(lastWrapUpDate = today)
 }

@@ -7,8 +7,9 @@ interface RitualWords {
     fun name(ritual: Ritual): String
 
     /** Says what the morning ritual is about, on Today and in a notification. */
-    fun lockInLine(main: Int, meetings: Int = 0): String
+    fun lockInLine(main: Int, meetings: Int): String
 
+    /** Says nothing about a day on which nothing got done. */
     fun wrapUpLine(done: Int, left: Int): String
 
     val lockInDone: String
@@ -44,8 +45,13 @@ internal object GenZRitualWords : RitualWords {
     }
 
     override fun wrapUpLine(done: Int, left: Int): String {
-        val wins = if (done == 1) "1 W today" else "$done W's today"
-        return if (left == 0) "$wins. wrap up?" else "$wins. $left left, wrap up?"
+        val wins = when (done) {
+            0 -> null
+            1 -> "1 W today."
+            else -> "$done W's today."
+        }
+        val rest = if (left == 0) "wrap up?" else "$left left, wrap up?"
+        return listOfNotNull(wins, rest).joinToString(" ")
     }
 
     override val lockInDone = "Let's go"
@@ -66,7 +72,10 @@ internal object ClassicRitualWords : RitualWords {
         return listOfNotNull(musts, meetingsText(meetings)?.let { "$it." }).joinToString(" ")
     }
 
-    override fun wrapUpLine(done: Int, left: Int): String = "$done done today, $left still open."
+    override fun wrapUpLine(done: Int, left: Int): String = listOfNotNull(
+        "$done done today".takeIf { done > 0 },
+        "$left still open".takeIf { left > 0 || done == 0 }
+    ).joinToString(postfix = ".")
 
     override val lockInDone = "Start the day"
 }

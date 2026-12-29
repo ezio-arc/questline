@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.add
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.only
@@ -36,6 +37,7 @@ import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 
 private val LOW = 480.dp
 private val WIDE = 600.dp
+private val BAR_HEIGHT = 80.dp
 
 /** Longer lines are hard to read. */
 private val WIDEST_SCREEN = 720.dp
@@ -67,7 +69,9 @@ internal fun TabFrame(
         } else if (hasRail) {
             NavigationRailDefaults.windowInsets.only(WindowInsetsSides.Start)
         } else {
+            // The keyboard covers the tabs too, and counts from the edge of the window.
             NavigationBarDefaults.windowInsets.only(WindowInsetsSides.Bottom)
+                .add(WindowInsets(bottom = BAR_HEIGHT))
         }
         Row(Modifier.fillMaxSize()) {
             if (hasRail && showsTabs) Rail(tab, onTabChange)

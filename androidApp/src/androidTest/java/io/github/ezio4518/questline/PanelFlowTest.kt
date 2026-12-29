@@ -3,6 +3,7 @@ package io.github.ezio4518.questline
 import android.app.ActivityManager
 import android.content.Intent
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
@@ -36,6 +37,7 @@ import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.plus
 import org.junit.After
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.koin.core.context.GlobalContext
@@ -44,6 +46,10 @@ private const val VISA = "Submit visa form"
 private const val NOT_ALLOWED = "The edge panel needs your permission."
 private const val OFFER = "Turn on the edge panel"
 private const val WAIT_MS = 5_000L
+private const val STAYS_MS = 1_000L
+
+/** Android 11 has the second one. */
+private val NAMES_OF_THE_KEYBOARDS_TARGET = listOf("mImeLayeringTarget", "mInputMethodTarget")
 
 /** The edge panel above the home screen, moved by touches of the system. */
 class PanelFlowTest {
@@ -185,12 +191,10 @@ class PanelFlowTest {
             app.onNodeWithText("Add a quest…").performClick()
             allow(isAllowed = true)
             turn(isOn = true)
-            waitFor { handleIsHidden() }
             // With the keyboard above the handle, it would cover the popups of the app as well.
-            waitFor { !keyboardIsAboveTheHandle() }
+            waitForGood { handleIsHidden() && !keyboardIsAboveTheHandle() }
             app.onNodeWithText("Cancel").performClick()
-            waitFor { isRunning() && !handleIsHidden() }
-            waitFor { keyboardIsAboveTheHandle() }
+            waitFor { handleIsShown() && keyboardIsAboveTheHandle() }
         } finally {
             shell("settings put $setting $before")
         }
@@ -199,11 +203,8 @@ class PanelFlowTest {
     @Test
     fun theHandleHidesInFullScreenAlsoWhenItStaysWithTheKeyboard() {
         allow(isAllowed = true)
-        val settings = PanelSettings(isOn = true, hideWithKeyboard = false)
-        runBlocking {
-            GlobalContext.get().get<SettingsRepository>().update { it.copy(panel = settings) }
-        }
-        waitFor { isRunning() && !handleIsHidden() }
+        turn(isOn = true, hideWithKeyboard = false)
+        waitFor { handleIsShown() }
         app.runOnUiThread {
             val window = app.activity.window
             WindowCompat.getInsetsController(window, window.decorView)
@@ -257,20 +258,29 @@ class PanelFlowTest {
 
         context.startActivity(context.appIntent(null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         app.waitForText(NOT_ALLOWED)
+        // The text alone. What can be tapped also has an empty strip below the box, which can be in
+        // sight without it.
+        app.onNodeWithText(NOT_ALLOWED, useUnmergedTree = true).assertIsDisplayed()
         app.onNodeWithText(NOT_ALLOWED).performClick()
         waitFor { app.onNodeWithText("Day").isDisplayed() }
     }
 
-    /** Only the handle is as wide as this, and only a hidden window is transparent. */
-    private fun handleIsHidden(): Boolean {
+    /** Only the handle is as wide as this. */
+    private fun handle(): String? {
         val width = (HandleSettings().touchWidth * context.resources.displayMetrics.density).toInt()
-        return shell("dumpsys window windows").lines()
-            .any { "(${width}x" in it && "alpha=0.0" in it }
+        return shell("dumpsys window windows").lines().find { "(${width}x" in it }
     }
 
+    /** Only a hidden window is transparent. */
+    private fun handleIsHidden() = handle()?.contains("alpha=0.0") == true
+
+    private fun handleIsShown() = handle()?.contains("alpha=0.0") == false
+
     /** The windows of the panel have the name of the app and not of an activity. */
-    private fun keyboardIsAboveTheHandle() = shell("dumpsys window").lines()
-        .any { "mImeLayeringTarget" in it && it.endsWith(" ${context.packageName}}") }
+    private fun keyboardIsAboveTheHandle() = shell("dumpsys window").lines().any { line ->
+        NAMES_OF_THE_KEYBOARDS_TARGET.any { it in line } &&
+            line.endsWith(" ${context.packageName}}")
+    }
 
     private fun pullOut(side: PanelSide = PanelSide.RIGHT, until: String = VISA) {
         val screen = context.resources.displayMetrics
@@ -282,10 +292,13 @@ class PanelFlowTest {
         waitFor { app.onNodeWithText(until).isDisplayed() }
     }
 
-    private fun turn(isOn: Boolean, handle: HandleSettings = HandleSettings()) = runBlocking {
-        GlobalContext.get().get<SettingsRepository>().update {
-            it.copy(panel = PanelSettings(isOn, handle))
-        }
+    private fun turn(
+        isOn: Boolean,
+        handle: HandleSettings = HandleSettings(),
+        hideWithKeyboard: Boolean = true
+    ) = runBlocking {
+        val panel = PanelSettings(isOn, handle, hideWithKeyboard = hideWithKeyboard)
+        GlobalContext.get().get<SettingsRepository>().update { it.copy(panel = panel) }
     }
 
     private fun allow(isAllowed: Boolean) {
@@ -299,6 +312,13 @@ class PanelFlowTest {
         .any { it.service.className.endsWith("PanelService") }
 
     private fun waitFor(condition: () -> Boolean) = app.waitUntil(WAIT_MS, condition)
+
+    /** A handle that flickers is right for a moment too. */
+    private fun waitForGood(condition: () -> Boolean) {
+        waitFor(condition)
+        val end = SystemClock.uptimeMillis() + STAYS_MS
+        while (SystemClock.uptimeMillis() < end) assertTrue(condition())
+    }
 
     /** Reading to the end waits until the command is done. */
     private fun shell(command: String): String {

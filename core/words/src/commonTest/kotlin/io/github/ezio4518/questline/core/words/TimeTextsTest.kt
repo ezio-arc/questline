@@ -9,7 +9,9 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.atTime
 
 class TimeTextsTest {
     @Test
@@ -27,12 +29,41 @@ class TimeTextsTest {
     }
 
     @Test
+    fun anEventOfTwoDaysSaysWhereTheRestIs() {
+        val friday = LocalDate(2026, 12, 25)
+        val saturday = LocalDate(2026, 12, 26)
+        val start = friday.atTime(22, 0)
+        val end = saturday.atTime(6, 0)
+        assertEquals("10:00 pm – Sat 6:00 am", eventTimeText(start, end, friday))
+        assertEquals("Until 6:00 am", eventTimeText(start, end, saturday))
+        assertEquals("Until Sat 6:00 am", eventTimeText(start.date(24), end, friday))
+        assertEquals("10:00 pm – 12:00 am", eventTimeText(start, saturday.atTime(0, 0), friday))
+        assertEquals("Until 12:00 am", eventTimeText(start.date(24), saturday.atTime(0, 0), friday))
+        assertEquals("10:00 – 11:00 pm", eventTimeText(start, friday.atTime(23, 0), friday))
+        assertEquals(
+            "Sat 1:00 – 2:00 am",
+            eventTimeText(saturday.atTime(1, 0), saturday.atTime(2, 0), friday)
+        )
+    }
+
+    private fun LocalDateTime.date(day: Int) = LocalDate(2026, 12, day).atTime(time)
+
+    @Test
     fun datesNearTodayHaveAName() {
         val today = LocalDate(2026, 12, 31)
         assertEquals("Thursday 31 Dec", today.longText())
         assertEquals("Today", today.textSeenFrom(today))
         assertEquals("Tomorrow", LocalDate(2027, 1, 1).textSeenFrom(today))
         assertEquals("Sat 2 Jan", LocalDate(2027, 1, 2).textSeenFrom(today))
+    }
+
+    @Test
+    fun aDayFarAwayHasItsYear() {
+        val today = LocalDate(2026, 12, 24)
+        assertEquals("4 Jan", LocalDate(2027, 1, 4).shortText(today))
+        assertEquals("4 Jan 2028", LocalDate(2028, 1, 4).shortText(today))
+        assertEquals("Fri 31 Dec 2032", LocalDate(2032, 12, 31).textSeenFrom(today))
+        assertEquals("1 Jan", LocalDate(2026, 1, 1).shortText(today))
     }
 
     @Test

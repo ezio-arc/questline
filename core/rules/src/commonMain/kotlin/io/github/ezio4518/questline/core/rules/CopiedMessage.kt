@@ -27,7 +27,7 @@ data class CopiedMessage(
  * @return null when there is nothing to make a task of.
  */
 fun readMessage(text: String, isFromWork: Boolean = false): CopiedMessage? {
-    val body = text.readable()
+    val body = text.readable().trim()
     val said = body.withoutStamps().replace(LINK, " ")
     val words = said.words()
     val day = words.dayAsked()
@@ -52,7 +52,7 @@ fun readMessage(text: String, isFromWork: Boolean = false): CopiedMessage? {
  * @return null when that is no title for this message. A model can answer with anything.
  */
 fun CopiedMessage.titled(answer: String): CopiedMessage? {
-    val line = answer.readable().lineSequence().first().trim { it in QUOTES }
+    val line = answer.readable().trim().lineSequence().first().trim { it in QUOTES }
     val words = line.words()
     val inMessage = notes.orEmpty().words().toSet()
     val asked = listOfNotNull(words.dayAsked(), words.timeAsked()).filter { it.ask in asks }
@@ -98,6 +98,7 @@ private fun String.withoutStamps(): String {
 
 private val SENTENCE_END = Regex("""(?<=[.?!])\s+|\n+""")
 private val SENDER = Regex("""^@?\p{Lu}[\p{L}.]*(?: \p{Lu}[\p{L}.]*){0,2}:\s+""")
+private val LIST_MARKER = Regex("""^(?:[-*•–]|\d{1,3}[.)])(?=\s|$)\s*""")
 private val OPENER = Regex(
     """^(?:(?:hey|hi|hello)(?: \p{L}+(?=[,!]))?|@[\w.-]+|fyi|pls|please|kindly|bhai""" +
         """|(?:can|could|would|will) you|can we)(?![\p{L}\d])[\s,!.:-]*""",
@@ -105,12 +106,13 @@ private val OPENER = Regex(
 )
 
 private fun String.firstRequest(asked: List<Asked>): String? {
-    val sentences = split(SENTENCE_END).map { it.asTitle(asked) }.filter(String::isNotEmpty)
+    val sentences = split(SENTENCE_END).map { it.asTitle(asked) }
+        .filter { sentence -> sentence.any(Char::isLetterOrDigit) }
     return sentences.firstOrNull { ' ' in it } ?: sentences.firstOrNull()
 }
 
 private fun String.asTitle(asked: List<Asked>): String {
-    var title = trim().replace(SENDER, "")
+    var title = trim().replace(LIST_MARKER, "").replace(SENDER, "")
     while (true) {
         val shorter = title.replace(OPENER, "")
         if (shorter == title) break

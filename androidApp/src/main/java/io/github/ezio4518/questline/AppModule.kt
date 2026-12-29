@@ -80,7 +80,7 @@ import io.github.ezio4518.questline.system.SystemAlarm
 import io.github.ezio4518.questline.system.TimeInSleep
 import io.github.ezio4518.questline.system.TitlesOnPhone
 import io.github.ezio4518.questline.update.ReleaseFeed
-import io.github.ezio4518.questline.update.Updates
+import io.github.ezio4518.questline.update.updatesOnAndroid
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -139,7 +139,14 @@ val appModule = module {
     single { RemoteStops(get(), get(), TimeInSleep) }
     single {
         val context = androidContext()
-        Updates(context, ReleaseFeed(RELEASES), context.versionCode(), get(), PanelService::isOpen)
+        updatesOnAndroid(
+            context = context,
+            feed = ReleaseFeed(RELEASES),
+            installed = context.versionCode(),
+            logger = get(),
+            answers = get(),
+            isPanelInUse = PanelService::isInUse
+        )
     }
     single { AnalyticsTracker(get(), get(), get()) }
     single { ScreenRecording(get(), get()) }
@@ -157,7 +164,7 @@ val appModule = module {
     single { NoticeEngine(get(), get(), get<CalendarFeed>().snapshots, get(), get(), get()) }
     single { MissedDays(get()) }
     single { aboutApp(androidContext()) }
-    viewModel { TodayViewModel(get(), get<CalendarFeed>().snapshots) }
+    viewModel { TodayViewModel(get(), get<CalendarFeed>().snapshots, Surface.APP) }
     viewModel { UpcomingViewModel(get(), get<CalendarFeed>().snapshots) }
     viewModel { VaultViewModel(get()) }
     viewModel { (id: TaskId) -> DetailsViewModel(id, get()) }

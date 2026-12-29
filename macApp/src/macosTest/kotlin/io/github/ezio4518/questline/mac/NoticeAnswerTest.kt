@@ -21,7 +21,7 @@ class NoticeAnswerTest {
     @Test
     fun aReminderBringsItsTaskBack() = assertEquals(
         NoticeAnswer(NoticeKind.REMINDER, NoticeAction.DONE, TaskId("a"), event = null),
-        noticeAnswer(NoticeAction.DONE, Notice.Reminder(task).facts())
+        noticeAnswer(NoticeAction.DONE, Notice.Reminder(task, pushAsks = false).facts())
     )
 
     @Test

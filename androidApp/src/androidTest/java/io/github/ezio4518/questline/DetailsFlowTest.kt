@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.test.espresso.Espresso
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -45,15 +46,25 @@ class DetailsFlowTest {
         app.onNodeWithText("Submit visa form").performClick()
         app.onNode(hasSetTextAction() and hasAnyAncestor(isDialog()))
             .performTextReplacement("Send visa form")
+        // Back comes at once, while the title may still be on its way to the disk.
         app.onNodeWithText("Save").performClick()
-        app.waitForText("Send visa form")
-
         // A keyboard that is still on its way takes the back key of the phone for itself.
         app.onNodeWithContentDescription("Back").performClick()
 
         app.waitForText("Plan the week")
+        // Both screens are there while one fades into the other.
         app.waitUntil(5_000) {
             app.onAllNodes(hasText("Send visa form")).fetchSemanticsNodes().size == 1
+        }
+    }
+
+    @Test
+    fun theBackKeyOfThePhoneLeadsToTheList() {
+        Espresso.pressBack()
+
+        app.waitForText("Plan the week")
+        app.waitUntil(5_000) {
+            app.onAllNodes(hasText("Planned for")).fetchSemanticsNodes().isEmpty()
         }
     }
 

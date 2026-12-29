@@ -78,11 +78,12 @@ internal fun DayList(
             } else {
                 item(key = "areas") { AreaFilter(area, onAreaChoose) }
                 for (tier in TIERS) {
-                    if (tier == Tier.MAIN && today.isSwept) {
+                    val isSwept = tier == Tier.MAIN && today.isSwept
+                    if (isSwept) {
                         item(key = "swept") { CleanSweepCard(Modifier.padding(top = Spacing.l)) }
-                    } else {
-                        tierList(tier, drag, onAction)
                     }
+                    // A task that the finger brings here needs a row, or the drag would end.
+                    if (!isSwept || !drag.isEmpty(tier)) tierList(tier, drag, onAction)
                 }
                 if (today.isSwept) {
                     tomorrow(tomorrow, showsTomorrow, { showsTomorrow = it }, onAction)

@@ -105,6 +105,8 @@ class ShellState(tab: Tab = Tab.TODAY) {
  * @param offer stands on Today until [onOfferAnswer] gets the answer.
  * @param noticeProblem is shown on Today, and a tap on it calls [onNoticeFix].
  * @param updateStep is shown on Today, and a tap on it calls [onUpdate].
+ * @param onUpdatesAllow leads to the permission for updates. Null hides its row in the settings.
+ * @param atContent comes on the screen together with the tasks of Today, which ends a start.
  * @param hasKeyboard the device is used with a keyboard and a pointer, and not with fingers.
  */
 @Composable
@@ -122,6 +124,8 @@ fun QuestlineShell(
     onNoticeFix: (NoticeProblem) -> Unit = {},
     updateStep: UpdateStep? = null,
     onUpdate: () -> Unit = {},
+    onUpdatesAllow: (() -> Unit)? = null,
+    atContent: @Composable () -> Unit = {},
     hasKeyboard: Boolean = false,
     state: ShellState = rememberSaveable(saver = ShellState.Saver) { ShellState() },
     prompts: PromptsViewModel = koinViewModel(),
@@ -153,10 +157,12 @@ fun QuestlineShell(
                 onExport = onExport,
                 onLinkOpen = onLinkOpen,
                 state = state,
+                onUpdatesAllow = onUpdatesAllow,
                 onTaskClose = prompts::closeTask,
                 onRitualOpen = rituals::show,
                 onRitualClose = rituals::close,
-                onCatchUpClose = missed::close
+                onCatchUpClose = missed::close,
+                atContent = atContent
             ) {
                 MessageBar(message, prompts::undo, prompts::forget, isCovered = prompt != null)
             }
@@ -171,10 +177,9 @@ fun QuestlineShell(
     val catchUp = entriesOf(missedTasks?.let { Screen.CatchUp }, screen)
     val details = entriesOf(openTask?.let(Screen::Details), screen)
     val above = ritual + catchUp + details
-    val showsTabs = !showsIntro && above.isEmpty()
     LinkOpener(onLinkOpen) {
         CheerHost(prompts.cheers, modifier) {
-            TabFrame(tab, onTabChange = { state.tab = it }, showsTabs = showsTabs) {
+            TabFrame(tab, { state.tab = it }, showsTabs = !showsIntro && above.isEmpty()) {
                 NavDisplay(
                     // Today is below every other tab, so that Back leads there first and then out.
                     entries = intro.ifEmpty {
@@ -216,10 +221,12 @@ private fun ScreenContent(
     onExport: (ExportFormat) -> Unit,
     onLinkOpen: (String) -> Unit,
     state: ShellState,
+    onUpdatesAllow: (() -> Unit)?,
     onTaskClose: () -> Unit,
     onRitualOpen: (Ritual) -> Unit,
     onRitualClose: () -> Unit,
     onCatchUpClose: () -> Unit,
+    atContent: @Composable () -> Unit,
     messageBar: @Composable () -> Unit
 ) = when (screen) {
     Screen.Intro -> IntroRoute(koinViewModel(), google, onNoticeFix, calendar::connect)
@@ -254,7 +261,8 @@ private fun ScreenContent(
             onEventOpen = calendar::open,
             onCalendarFix = calendar::fix,
             messageBar = messageBar,
-            banner = banner
+            banner = banner,
+            atContent = atContent
         )
 
         Tab.UPCOMING ->
@@ -280,7 +288,8 @@ private fun ScreenContent(
                 onLinkOpen = onLinkOpen,
                 messageBar = messageBar,
                 showsPanelFirst = state.asksForPanel,
-                onPanelShow = state::panelIsShown
+                onPanelShow = state::panelIsShown,
+                onUpdatesAllow = onUpdatesAllow
             )
     }
 }

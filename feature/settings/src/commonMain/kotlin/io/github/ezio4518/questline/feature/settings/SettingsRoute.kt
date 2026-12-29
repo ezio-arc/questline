@@ -22,7 +22,8 @@ fun SettingsRoute(
     messageBar: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     showsPanelFirst: Boolean = false,
-    onPanelShow: () -> Unit = {}
+    onPanelShow: () -> Unit = {},
+    onUpdatesAllow: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val account by accountViewModel.state.collectAsStateWithLifecycle()
@@ -76,6 +77,7 @@ fun SettingsRoute(
             onExport = onExport,
             onStartAtLoginChange = viewModel::startAtLogin,
             showsPanelFirst = showsPanelFirst,
+            onUpdatesAllow = onUpdatesAllow,
             messageBar = messageBar
         )
     }
