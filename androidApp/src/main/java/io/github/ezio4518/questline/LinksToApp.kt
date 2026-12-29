@@ -44,6 +44,10 @@ internal class LinksFromPanel(private val context: Context) : PanelLinks {
 internal fun Context.appIntent(task: TaskId? = null): Intent =
     Intent(this, MainActivity::class.java).putExtra(TASK, task?.value)
 
+/** Recents starts the app with the old intent, which the user followed before. */
+internal val Intent.isFromHistory: Boolean
+    get() = flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+
 internal val Intent.task: TaskId? get() = getStringExtra(TASK)?.let(::TaskId)
 
 internal val Intent.asksForPush: Boolean get() = action == PUSH

@@ -39,6 +39,7 @@ import io.github.ezio4518.questline.core.sync.Supabase
 import io.github.ezio4518.questline.core.sync.SupabaseSyncClient
 import io.github.ezio4518.questline.core.sync.SyncEngine
 import io.github.ezio4518.questline.core.sync.questlineServer
+import io.github.ezio4518.questline.feature.components.theme.hasWallpaperColors
 import io.github.ezio4518.questline.feature.details.DetailsViewModel
 import io.github.ezio4518.questline.feature.inbox.InboxViewModel
 import io.github.ezio4518.questline.feature.onboarding.OnboardingViewModel
@@ -95,6 +96,7 @@ val appModule = module {
     }
     single { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
     single { openSettingsRepository(androidContext(), get()) }
+    single { FirstLook(get(), get(), get()) }
     single { openStorage(androidContext(), get()) }
     single { get<Storage>().tasks }
     single { get<Storage>().sync }
@@ -160,7 +162,7 @@ val appModule = module {
     viewModel { (id: TaskId) -> DetailsViewModel(id, get()) }
     viewModel { LockInViewModel(get(), get<CalendarFeed>().snapshots) }
     viewModel { WrapUpViewModel(get()) }
-    viewModel { CatchUpViewModel(get(), get()) }
+    viewModel { CatchUpViewModel(get(), get(), get<AnalyticsTracker>()::catchUpShown) }
     viewModel { OpenRitual(get()) }
     viewModel { PromptsViewModel(get(), get(), Surface.APP) }
     viewModel { AccountViewModel(get(), get(), eraser(get(), get()), get()) }
@@ -180,7 +182,7 @@ val appModule = module {
 
 private fun aboutApp(context: Context) = AboutApp(
     version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty(),
-    hasWallpaperColors = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+    hasWallpaperColors = hasWallpaperColors,
     handleCanHide = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R,
     alarmsNeedPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 )
