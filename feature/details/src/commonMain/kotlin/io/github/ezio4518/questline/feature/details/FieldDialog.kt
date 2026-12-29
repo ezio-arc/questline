@@ -12,6 +12,7 @@ import io.github.ezio4518.questline.feature.components.ChoiceDialog
 import io.github.ezio4518.questline.feature.components.DateDialog
 import io.github.ezio4518.questline.feature.components.TextDialog
 import io.github.ezio4518.questline.feature.components.TimeDialog
+import io.github.ezio4518.questline.feature.components.areNotesTooLong
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
@@ -43,9 +44,7 @@ internal fun FieldDialog(
             text = details.notes.orEmpty(),
             onSave = { notes -> onEdit { it.copy(notes = notes.ifEmpty { null }) } },
             onDismiss = onDismiss,
-            problem = { typed ->
-                DetailsTexts.NOTES_TOO_LONG.takeIf { typed.length > Task.MAX_NOTES_LENGTH }
-            }
+            problem = { typed -> DetailsTexts.NOTES_TOO_LONG.takeIf { areNotesTooLong(typed) } }
         )
 
         Field.DUE -> DateDialog(

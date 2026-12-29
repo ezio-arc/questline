@@ -137,16 +137,40 @@ class QuickAddInputTest {
     }
 
     @Test
-    fun onlyAMessageCountsAsFilledIn() {
-        assertTrue(QuickAddInput.of(CopiedMessage("Hi"), today).edited("Hi all").isFilled)
+    fun aMessageBelongsToTheUserOnceTheyChangeIt() {
+        val filled = QuickAddInput.of(CopiedMessage("Hi", listOf("fri"), "Hi, all of it"), today)
+        assertTrue(filled.isFilled)
+        assertFalse(filled.edited("Hi all fri").isFilled)
+        assertFalse(filled.withNotes("Hi, half of it").isFilled)
+        assertFalse(filled.inArea(Area.WORK, today).isFilled)
+        assertFalse(filled.without(filled.read(today).tokens).isFilled)
         assertFalse(QuickAddInput("Hi", notes = "typed").isFilled)
+    }
+
+    @Test
+    fun aLateTitleLeavesTheRestAsItIs() {
+        val message = CopiedMessage("Hi", listOf("fri"), "Hi, fix it", isTitledByRules = true)
+        val better = message.copy(title = "Fix it", isTitledByRules = false)
+        val filled = QuickAddInput.of(message, today)
+        val typed = filled.withNotes("Hi, fix it by noon").copy(area = Area.WORK)
+
+        val titled = typed.titledBy(better, today)
+        assertEquals("Fix it fri", titled.text)
+        assertEquals("Hi, fix it by noon", titled.notes)
+        assertEquals(Area.WORK, titled.area)
+        assertFalse(titled.isFilled)
+        assertNull(titled.untitled)
+        assertTrue(filled.titledBy(better, today).isFilled)
     }
 
     @Test
     fun onlyNotesThatFitCanBeAdded() {
         val longest = "a".repeat(Task.MAX_NOTES_LENGTH)
         assertTrue(QuickAddInput("Hi", notes = longest).read(today).canBeAdded)
+        assertTrue(QuickAddInput("Hi", notes = longest + "\n").read(today).canBeAdded)
         assertFalse(QuickAddInput("Hi", notes = longest + "a").read(today).canBeAdded)
+        assertFalse(areNotesTooLong(longest + "\n"))
+        assertTrue(areNotesTooLong(longest + "a"))
     }
 
     @Test
