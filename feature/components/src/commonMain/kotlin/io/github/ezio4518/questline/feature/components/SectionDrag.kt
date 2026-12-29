@@ -26,11 +26,11 @@ internal const val SAVED_BY_NOW_MS = 1_000L
 @Stable
 class SectionDrag<K> internal constructor(
     sections: List<Section<K>>,
-    lifted: MutableState<TaskId?>
+    inHand: MutableState<TaskId?>
 ) {
     internal var sections by mutableStateOf(sections)
     internal var isWaiting by mutableStateOf(false)
-    internal var lifted by lifted
+    internal var lifted by inHand
     private val saved = sections
 
     /** The section that the lifted row would go to, or null while that is its own one. */

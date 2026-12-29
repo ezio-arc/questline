@@ -22,6 +22,7 @@ import io.github.ezio4518.questline.core.model.Tier
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 @OptIn(ExperimentalTestApi::class)
 class SectionDragTest {
@@ -99,23 +100,30 @@ class SectionDragTest {
     @Test
     fun aSyncDuringADragDoesNotTakeTheRowOutOfTheHand() = runComposeUiTest {
         showList(onDrop = ::save)
-        val row = onNode(hasText("Cab"))
-        row.performTouchInput {
-            down(center)
-            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
-            repeat(STEPS) { moveBy(Offset(0f, -2.5f * height / STEPS)) }
-        }
-        waitForIdle()
+        hold("Cab", rows = -2.5f)
 
         val new = TaskRowState(TaskId("Rent"), "Rent", Tier.SIDE)
         saved = saved.map { if (it.key == Tier.SIDE) it.copy(tasks = it.tasks + new) else it }
         waitForIdle()
-        row.performTouchInput { up() }
-        waitForIdle()
+        letGo("Cab")
 
         assertEquals(listOf("Cab", "Gym", "Taxes", "Rent"), order)
         onNode(hasText("Rent")).assertExists()
     }
+
+    @Test
+    fun theSectionThatTheRowWouldGoToIsMarked() = runComposeUiTest {
+        showList(onDrop = ::save)
+        assertNull(shown.landing)
+
+        hold("Cab", rows = -4f)
+        assertEquals(Tier.MAIN, shown.landing)
+
+        letGo("Cab")
+        assertNull(shown.landing)
+    }
+
+    private lateinit var shown: SectionDrag<Tier>
 
     private fun ComposeUiTest.topOf(title: String) =
         onNode(hasText(title)).fetchSemanticsNode().boundsInRoot.top
@@ -139,6 +147,7 @@ class SectionDragTest {
             RowCursorHost(hasKeyboard, isAsked = false) {
                 val list = rememberLazyListState()
                 val drag = rememberSectionDrag(saved, list, onDrop)
+                shown = drag
                 LazyColumn(Modifier.fillMaxSize(), list) {
                     for (each in saved) {
                         section(
@@ -158,12 +167,21 @@ class SectionDragTest {
     }
 
     private fun ComposeUiTest.drag(title: String, rows: Float) {
+        hold(title, rows)
+        letGo(title)
+    }
+
+    private fun ComposeUiTest.hold(title: String, rows: Float) {
         onNode(hasText(title)).performTouchInput {
             down(center)
             advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
             repeat(STEPS) { moveBy(Offset(0f, rows * height / STEPS)) }
-            up()
         }
+        waitForIdle()
+    }
+
+    private fun ComposeUiTest.letGo(title: String) {
+        onNode(hasText(title)).performTouchInput { up() }
         waitForIdle()
     }
 
