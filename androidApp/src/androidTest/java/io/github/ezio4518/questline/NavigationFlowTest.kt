@@ -121,7 +121,7 @@ class NavigationFlowTest {
         app.waitForText("Nothing found for “PROT”")
 
         open("Today")
-        app.waitForText("Order protein")
+        app.scrollToText("Order protein")
     }
 
     @Test
