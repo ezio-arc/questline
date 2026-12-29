@@ -1,7 +1,7 @@
 #!/bin/sh
 # Calls ping() of supabase/migrations with the address and the public key that the app has.
 set -eu
-server="$(dirname "$0")/../androidApp/src/main/java/io/github/ezio4518/questline/Server.kt"
+server="$(dirname "$0")/../core/sync/src/commonMain/kotlin/io/github/ezio4518/questline/core/sync/QuestlineServer.kt"
 url=$(sed -n 's/.*url = "\(.*\)".*/\1/p' "$server")
 key=$(sed -n 's/.*key = "\(.*\)".*/\1/p' "$server")
 [ -n "$url" ] && [ -n "$key" ] || { echo "No address or key in $server" >&2; exit 1; }
