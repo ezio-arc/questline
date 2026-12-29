@@ -28,6 +28,7 @@ import io.github.ezio4518.questline.core.testing.testQuests
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -311,7 +312,7 @@ class BackupTest {
         phone.backup.sync()
         val saved = server.rows
 
-        phone.storage.erase()
+        assertTrue(phone.storage.erase())
 
         assertEquals(emptyList(), phone.tasks())
         assertEquals(saved, server.rows)
@@ -320,6 +321,21 @@ class BackupTest {
         assertEquals("Visa", phone.tasks().single().title)
         assertEquals(1, phone.quests.pushHistory(id).first().size)
         assertEquals(saved.keys, server.rows.keys)
+    }
+
+    @Test
+    fun aTaskThatIsNotOnTheServerYetIsNeverErased() = runTest {
+        val phone = Phone(backgroundScope)
+        phone.add("Visa")
+        phone.backup.sync()
+        phone.add("From the panel")
+
+        assertFalse(phone.storage.erase())
+        assertEquals(setOf("Visa", "From the panel"), phone.tasks().map { it.title }.toSet())
+
+        phone.backup.sync()
+        assertTrue(phone.storage.erase())
+        assertEquals(emptyList(), phone.tasks())
     }
 
     // The database works on real threads, which the virtual time of runTest doesn't wait for.

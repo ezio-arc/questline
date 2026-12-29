@@ -5,5 +5,6 @@ class AccountActions(
     val onSignIn: () -> Unit = {},
     val onBackUp: () -> Unit = {},
     val onSignOut: (removeTasks: Boolean) -> Unit = {},
-    val onDelete: () -> Unit = {}
+    val onDelete: () -> Unit = {},
+    val onOtherUserAnswer: (isWanted: Boolean) -> Unit = {}
 )

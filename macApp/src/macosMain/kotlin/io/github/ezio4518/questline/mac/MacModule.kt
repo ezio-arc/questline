@@ -15,6 +15,7 @@ import io.github.ezio4518.questline.core.connect.Web
 import io.github.ezio4518.questline.core.data.Backup
 import io.github.ezio4518.questline.core.data.CalendarFeed
 import io.github.ezio4518.questline.core.data.Connections
+import io.github.ezio4518.questline.core.data.DeviceEraser
 import io.github.ezio4518.questline.core.data.LoginItem
 import io.github.ezio4518.questline.core.data.NoticeCare
 import io.github.ezio4518.questline.core.data.OwnChanges
@@ -23,7 +24,6 @@ import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.data.RemoteStops
 import io.github.ezio4518.questline.core.data.StopSource
 import io.github.ezio4518.questline.core.data.Storage
-import io.github.ezio4518.questline.core.data.eraser
 import io.github.ezio4518.questline.core.data.openSettingsRepository
 import io.github.ezio4518.questline.core.data.openStorage
 import io.github.ezio4518.questline.core.logging.Logger
@@ -133,7 +133,8 @@ internal val macModule = module {
     viewModel { WrapUpViewModel(get()) }
     viewModel { CatchUpViewModel(get(), get(), get<AnalyticsTracker>()::catchUpShown) }
     viewModel { OpenRitual(get()) }
-    viewModel { AccountViewModel(get(), get(), eraser(get(), get()), get()) }
+    single { DeviceEraser(get<Connections>(), get()) }
+    viewModel { AccountViewModel(get(), get(), get(), get(), get(), get()) }
     viewModel { ConnectionsViewModel(get()) }
     viewModel { InboxViewModel(get(), get(), get()) }
     viewModel {
@@ -152,6 +153,7 @@ internal val macModule = module {
 private fun aboutApp() = AboutApp(
     version = version,
     hasWallpaperColors = false,
+    handleCanHide = false,
     alarmsNeedPermission = false,
     recordsScreens = false,
     groups = SettingsGroup.entries.toSet() - SettingsGroup.EDGE_PANEL

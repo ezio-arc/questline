@@ -11,8 +11,10 @@ import io.github.ezio4518.questline.core.model.TaskStatus
 import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.rules.parseQuickAdd
 import io.github.ezio4518.questline.core.rules.toNewTask
+import io.github.ezio4518.questline.core.sync.SyncEngine
 import io.github.ezio4518.questline.core.testing.FakeClock
 import io.github.ezio4518.questline.core.testing.FakeConnector
+import io.github.ezio4518.questline.core.testing.FakeSyncServer
 import io.github.ezio4518.questline.core.testing.InMemoryConnectionStore
 import io.github.ezio4518.questline.core.testing.InMemorySettingsRepository
 import io.github.ezio4518.questline.core.testing.RecordingLogger
@@ -24,6 +26,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -262,7 +265,13 @@ class ConnectionsTest {
     fun takingEverythingOffTheDeviceTakesTheInboxAndTheTokenToo() = runTest {
         val device = connected(1, 2)
         device.take()
-        eraser(device.connections, storage)()
+        val eraser = DeviceEraser(device.connections, storage)
+
+        assertFalse(eraser.eraseTasks(), "The server has nothing of it yet")
+        assertEquals(1, storage.tasks.state.first().tasks.size)
+        SyncEngine({ FakeSyncServer() }, storage.sync, logger).sync("me")
+        assertTrue(eraser.eraseTasks())
+        eraser.disconnect()
 
         assertEquals(emptyList(), store.saved)
         assertEquals(emptyList(), database.syncDao().inbox())

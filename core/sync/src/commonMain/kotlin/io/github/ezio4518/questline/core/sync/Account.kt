@@ -46,38 +46,37 @@ class Account(
         emitAll(current)
     }
 
-    suspend fun signIn(proof: GoogleProof): User = oneAtATime.withLock {
-        val before = read()
-        val session = when (proof) {
-            is GoogleProof.Token -> logins.start("id_token") {
-                put("provider", "google")
-                put("id_token", proof.idToken)
-                put("nonce", proof.nonce)
-            }
-
-            is GoogleProof.Code -> logins.start("pkce") {
-                put("auth_code", proof.code)
-                put("code_verifier", proof.verifier)
-            }
+    /**
+     * @param isWanted is asked before another account takes the place of the one on this phone.
+     * @return null when it wasn't wanted. The old login is then as before.
+     */
+    suspend fun signIn(proof: GoogleProof, isWanted: suspend (User) -> Boolean = { true }): User? {
+        val session = logins.start(proof)
+        val user = User(session.userId, session.email)
+        // Not under the lock, because the user can take long to answer.
+        if (read()?.isOf(user) == false && !isWanted(user)) {
+            logins.end(session)
+            return null
         }
-        write(session.copy(syncedAt = before?.syncedAt.takeIf { before?.userId == session.userId }))
-        User(session.userId, session.email)
+        oneAtATime.withLock {
+            val syncedAt = read()?.takeIf { it.isOf(user) }?.syncedAt
+            write(session.copy(syncedAt = syncedAt))
+        }
+        return user
     }
 
-    /** Ends the login on this phone, also when the server can't be told. */
-    suspend fun signOut() = oneAtATime.withLock {
-        val session = read() ?: return@withLock
-        write(null)
-        try {
-            // The server refuses a token that is too old, and the login would live on there.
-            val token = if (session.isFreshAt(clock.now())) session else logins.renew(session)
-            supabase.post("auth/v1/logout?scope=local", token.accessToken, NOTHING)
-        } catch (_: RefusedException) {
-            // It had ended already.
-        } catch (_: SyncException) {
-            // Nobody has the token any more, so it only stays unused.
-        }
+    /**
+     * Ends the login on this phone. No request can go out between [leave] and that.
+     *
+     * @param leave says no when the login has to stay.
+     * @return what [logOut] needs, or null when nobody was signed out.
+     */
+    suspend fun signOut(leave: suspend () -> Boolean = { true }): Session? = oneAtATime.withLock {
+        read()?.takeIf { leave() }?.also { write(null) }
     }
+
+    /** Tells the server that nobody uses [session] any more. */
+    suspend fun logOut(session: Session) = logins.end(session)
 
     /** Deletes the account and everything that the server has of it. */
     suspend fun delete() {
@@ -141,22 +140,47 @@ class Account(
     }
 
     private companion object {
-        val NOTHING = JsonObject(emptyMap())
-
         /** 409 is what a push gets when the account was deleted on another phone. */
         val LOGIN_IN_DOUBT = setOf(401, 409)
     }
 }
 
+private val NOTHING = JsonObject(emptyMap())
+
 private val REFUSED_LOGIN = setOf(400, 401, 403, 404)
 
-/** Asks the login service for tokens. */
+/** Gets tokens from the login service, and gives them back. */
 private class Logins(private val supabase: Supabase, private val clock: Clock) {
     suspend fun renew(old: Session): Session =
         start("refresh_token") { put("refresh_token", old.refreshToken) }
             .copy(syncedAt = old.syncedAt)
 
-    suspend fun start(grant: String, proof: JsonObjectBuilder.() -> Unit): Session {
+    suspend fun start(proof: GoogleProof): Session = when (proof) {
+        is GoogleProof.Token -> start("id_token") {
+            put("provider", "google")
+            put("id_token", proof.idToken)
+            put("nonce", proof.nonce)
+        }
+
+        is GoogleProof.Code -> start("pkce") {
+            put("auth_code", proof.code)
+            put("code_verifier", proof.verifier)
+        }
+    }
+
+    suspend fun end(session: Session) {
+        try {
+            // The server refuses a token that is too old, and the login would live on there.
+            val token = if (session.isFreshAt(clock.now())) session else renew(session)
+            supabase.post("auth/v1/logout?scope=local", token.accessToken, NOTHING)
+        } catch (_: RefusedException) {
+            // It had ended already.
+        } catch (_: SyncException) {
+            // Nobody has the token any more, so it only stays unused.
+        }
+    }
+
+    private suspend fun start(grant: String, proof: JsonObjectBuilder.() -> Unit): Session {
         val answer = try {
             supabase.post("auth/v1/token?grant_type=$grant", token = null, buildJsonObject(proof))
         } catch (e: RefusedException) {
@@ -167,6 +191,8 @@ private class Logins(private val supabase: Supabase, private val clock: Clock) {
         return answer.toLogin().toSession(clock.now())
     }
 }
+
+private fun Session.isOf(user: User) = userId == user.id
 
 private fun Session.isFreshAt(now: Instant) = now < expiresAt - EARLY
 

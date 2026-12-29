@@ -16,4 +16,7 @@ sealed interface GoogleAnswer {
 /** Lets the user choose a Google account. */
 fun interface GoogleLogin {
     suspend fun ask(): GoogleAnswer
+
+    /** Nobody is signed in any more, so the next [ask] must not take the same account by itself. */
+    suspend fun forget() = Unit
 }

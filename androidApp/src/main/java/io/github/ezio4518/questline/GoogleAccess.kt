@@ -3,12 +3,14 @@ package io.github.ezio4518.questline
 import android.app.Activity
 import android.content.MutableContextWrapper
 import android.util.Base64
+import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.Credential
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.PasswordCredential
 import androidx.credentials.PublicKeyCredential
+import androidx.credentials.exceptions.ClearCredentialException
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.GetCredentialProviderConfigurationException
@@ -30,7 +32,8 @@ private const val NONCE_BYTES = 32
 private enum class GoogleEvent {
     GOOGLE_SIGN_IN_FAILED,
     GOOGLE_SIGN_IN_CANCELLED,
-    GOOGLE_CREDENTIAL_UNKNOWN
+    GOOGLE_CREDENTIAL_UNKNOWN,
+    GOOGLE_ACCOUNT_NOT_FORGOTTEN
 }
 
 private enum class GoogleField { STATUS, KIND }
@@ -64,6 +67,14 @@ internal class GoogleAccess(private val activity: Activity, private val logger: 
             failed(e)
         } finally {
             window.baseContext = activity.applicationContext
+        }
+    }
+
+    override suspend fun forget() {
+        try {
+            CredentialManager.create(activity).clearCredentialState(ClearCredentialStateRequest())
+        } catch (e: ClearCredentialException) {
+            logger.warn(GoogleEvent.GOOGLE_ACCOUNT_NOT_FORGOTTEN, e)
         }
     }
 

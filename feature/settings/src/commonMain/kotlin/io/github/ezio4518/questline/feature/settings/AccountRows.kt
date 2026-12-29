@@ -26,29 +26,38 @@ import io.github.ezio4518.questline.feature.components.QuestlineIcons
 import io.github.ezio4518.questline.feature.components.RowGroup
 import io.github.ezio4518.questline.feature.components.TextDialog
 import io.github.ezio4518.questline.feature.components.ValueRow
+import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.Spacing
 import kotlin.time.Clock
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.todayIn
 
 private enum class Question { SIGN_OUT, DELETE }
 
 @Composable
-internal fun AccountRows(state: AccountState, actions: AccountActions) {
+internal fun AccountRows(
+    state: AccountState,
+    actions: AccountActions,
+    today: LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())
+) {
     var question by rememberSaveable { mutableStateOf<Question?>(null) }
     val user = state.backup.user
     RowGroup(AccountTexts.TITLE) {
         if (user == null) {
-            SignIn(state.isBusy, actions.onSignIn)
+            SignIn(state.work, actions.onSignIn)
         } else {
-            SignedIn(user, state, actions) { question = it }
+            SignedIn(user, state, actions, today) { question = it }
         }
         state.problem?.let {
             Notice(it.text(), QuestlineIcons.Warning, Modifier.padding(Spacing.l))
         }
     }
+    state.otherUser?.let { OtherAccountDialog(it, actions.onOtherUserAnswer) }
     when (question) {
         Question.SIGN_OUT -> SignOutDialog(
+            canRemove = !state.backup.isOver,
             onAnswer = { remove ->
                 question = null
                 actions.onSignOut(remove)
@@ -56,26 +65,22 @@ internal fun AccountRows(state: AccountState, actions: AccountActions) {
             onDismiss = { question = null }
         )
 
-        Question.DELETE -> TextDialog(
-            title = AccountTexts.DELETE,
-            text = "",
-            onSave = {
+        Question.DELETE -> DeleteDialog(
+            onDelete = {
                 question = null
                 actions.onDelete()
             },
-            onDismiss = { question = null },
-            isOneLine = true,
-            canSave = { it.trim().equals(AccountTexts.DELETE_WORD, ignoreCase = true) },
-            message = AccountTexts.DELETE_QUESTION,
-            saveText = AccountTexts.DELETE
+            onDismiss = { question = null }
         )
 
         null -> Unit
     }
 }
 
+private val BackupState.isOver: Boolean get() = problem == SyncProblem.SIGNED_OUT
+
 @Composable
-private fun SignIn(isBusy: Boolean, onClick: () -> Unit) {
+private fun SignIn(work: AccountWork?, onClick: () -> Unit) {
     Column(
         modifier = Modifier.padding(Spacing.l),
         verticalArrangement = Arrangement.spacedBy(Spacing.m)
@@ -85,10 +90,16 @@ private fun SignIn(isBusy: Boolean, onClick: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium
         )
-        Button(onClick = onClick, enabled = !isBusy) {
-            Text(if (isBusy) AccountTexts.SIGNING_IN else AccountTexts.SIGN_IN)
+        Button(onClick = onClick, enabled = work == null) {
+            Text(work?.text() ?: AccountTexts.SIGN_IN)
         }
     }
+}
+
+private fun AccountWork.text() = when (this) {
+    AccountWork.SIGN_IN -> AccountTexts.SIGNING_IN
+    AccountWork.SIGN_OUT -> AccountTexts.SIGNING_OUT
+    AccountWork.DELETE -> AccountTexts.DELETING
 }
 
 @Composable
@@ -96,24 +107,24 @@ private fun SignedIn(
     user: User,
     state: AccountState,
     actions: AccountActions,
+    today: LocalDate,
     onAsk: (Question) -> Unit
 ) {
     val backup = state.backup
-    val isOver = backup.problem == SyncProblem.SIGNED_OUT
+    val isOver = backup.isOver
     ValueRow(
         title = user.email ?: AccountTexts.ACCOUNT,
         value = if (isOver) AccountTexts.SIGN_IN_AGAIN else AccountTexts.BACK_UP,
         onClick = if (isOver) actions.onSignIn else actions.onBackUp,
-        detail = backup.status(),
+        detail = state.work?.text() ?: backup.status(today),
         enabled = !state.isBusy && !backup.isRunning
     )
     backup.problem?.takeUnless { backup.isRunning }?.let {
+        val tap = Modifier.clickable(!state.isBusy, role = Role.Button, onClick = actions.onSignIn)
         Notice(
             text = it.text(),
             icon = QuestlineIcons.SyncProblem,
-            modifier = Modifier
-                .clickable(isOver && !state.isBusy, role = Role.Button, onClick = actions.onSignIn)
-                .padding(Spacing.l)
+            modifier = (if (isOver) tap else Modifier).padding(Spacing.l)
         )
     }
     ValueRow(
@@ -133,17 +144,11 @@ private fun SignedIn(
     }
 }
 
-private fun BackupState.status(): String {
-    val zone = TimeZone.currentSystemDefault()
-    val at = syncedAt
-    return when {
-        isRunning -> AccountTexts.RUNNING
-        at == null -> AccountTexts.NOT_YET
-        else -> backedUpText(
-            at.toLocalDateTime(zone),
-            Clock.System.now().toLocalDateTime(zone).date
-        )
-    }
+private fun BackupState.status(today: LocalDate): String = when {
+    isRunning -> AccountTexts.RUNNING
+
+    else -> syncedAt?.toLocalDateTime(TimeZone.currentSystemDefault())
+        ?.let { backedUpText(it, today) } ?: AccountTexts.NOT_YET
 }
 
 private fun SyncProblem.text() = when (this) {
@@ -159,20 +164,68 @@ fun AccountProblem.text(): String = when (this) {
     AccountProblem.NO_GOOGLE -> AccountTexts.NO_GOOGLE
     AccountProblem.SIGN_IN_FAILED -> AccountTexts.SIGN_IN_FAILED
     AccountProblem.NOT_REMOVED -> AccountTexts.NOT_REMOVED
+    AccountProblem.DELETE_OFFLINE -> AccountTexts.DELETE_OFFLINE
     AccountProblem.NOT_DELETED -> AccountTexts.NOT_DELETED
 }
 
+/** @param canRemove false when nobody can tell whether the backup has all of the tasks. */
 @Composable
-private fun SignOutDialog(onAnswer: (removeTasks: Boolean) -> Unit, onDismiss: () -> Unit) {
+private fun SignOutDialog(
+    canRemove: Boolean,
+    onAnswer: (removeTasks: Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {
-            TextButton(onClick = { onAnswer(false) }) { Text(AccountTexts.KEEP) }
+            TextButton(onClick = { onAnswer(false) }) {
+                Text(if (canRemove) AccountTexts.KEEP else AccountTexts.SIGN_OUT)
+            }
         },
         dismissButton = {
-            TextButton(onClick = { onAnswer(true) }) { Text(AccountTexts.REMOVE) }
+            Cancel(onDismiss)
+            if (canRemove) {
+                TextButton(onClick = { onAnswer(true) }) { Text(AccountTexts.REMOVE) }
+            }
         },
         title = { Text(AccountTexts.SIGN_OUT) },
-        text = { Text(AccountTexts.SIGN_OUT_QUESTION) }
+        text = {
+            Text(
+                if (canRemove) {
+                    AccountTexts.SIGN_OUT_QUESTION
+                } else {
+                    AccountTexts.SIGN_OUT_AFTER_THE_END
+                }
+            )
+        }
     )
 }
+
+@Composable
+private fun OtherAccountDialog(user: User, onAnswer: (isWanted: Boolean) -> Unit) {
+    AlertDialog(
+        onDismissRequest = { onAnswer(false) },
+        confirmButton = {
+            TextButton(onClick = { onAnswer(true) }) { Text(AccountTexts.USE_OTHER_ACCOUNT) }
+        },
+        dismissButton = { Cancel { onAnswer(false) } },
+        title = { Text(AccountTexts.OTHER_ACCOUNT) },
+        text = { Text(AccountTexts.otherAccountQuestion(user.email)) }
+    )
+}
+
+@Composable
+private fun DeleteDialog(onDelete: () -> Unit, onDismiss: () -> Unit) = TextDialog(
+    title = AccountTexts.DELETE,
+    text = "",
+    onSave = { onDelete() },
+    onDismiss = onDismiss,
+    isOneLine = true,
+    canSave = { it.trim().equals(AccountTexts.DELETE_WORD, ignoreCase = true) },
+    message = AccountTexts.DELETE_QUESTION,
+    saveText = AccountTexts.DELETE
+)
+
+@Composable
+private fun Cancel(onClick: () -> Unit) =
+    TextButton(onClick = onClick) { Text(QuestlineTheme.words.cancel) }
