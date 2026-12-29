@@ -10,6 +10,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ezio4518.questline.core.model.EventLink
 import io.github.ezio4518.questline.core.model.TaskId
+import io.github.ezio4518.questline.feature.components.LinkOpener
 import io.github.ezio4518.questline.feature.components.TaskAction
 import io.github.ezio4518.questline.feature.prompts.MessageBar
 import io.github.ezio4518.questline.feature.prompts.PromptsViewModel
@@ -22,6 +23,7 @@ import io.github.ezio4518.questline.feature.today.TodayViewModel
  * @param onAppOpen gets the task to show, or null for the app as it is.
  * @param onClose the user is done with the panel.
  * @param onBusyChange something typed or asked came or went, which [NotchIntent] has to know.
+ * @param onLinkOpen gets the address of a link in a title.
  * @param onEarsChange the closed notch is wider with them, and so is the place that opens it.
  */
 @Composable
@@ -36,6 +38,7 @@ fun NotchRoute(
     onBusyChange: () -> Unit,
     onClose: () -> Unit,
     onEventOpen: (EventLink) -> Unit,
+    onLinkOpen: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val today by todayViewModel.state.collectAsStateWithLifecycle()
@@ -48,35 +51,37 @@ fun NotchRoute(
     LaunchedEffect(state.goal) { state.goal?.let { state.moveTo(it) } }
     LaunchedEffect(ears == null) { latestOnEarsChange(ears != null) }
     LaunchedEffect(prompt == null, state.draft?.isBlank != false) { latestOnBusyChange() }
-    key(state.visits) {
-        NotchScreen(
-            openness = { state.openness },
-            place = place,
-            ears = ears,
-            today = today,
-            prompt = prompt,
-            draft = state.draft,
-            isOpen = state.isOpen,
-            cheers = promptsViewModel.cheers,
-            cursor = state.cursor,
-            onAnswer = promptsViewModel::answer,
-            onDraftChange = { state.draft = it },
-            onDraftLeave = { state.leaveForm(onClose) },
-            onAdd = { state.add(it, todayViewModel) },
-            onAction = {
-                if (it is TaskAction.Open) onAppOpen(it.id) else promptsViewModel.act(it)
-            },
-            onAppOpen = { onAppOpen(null) },
-            onEventOpen = onEventOpen,
-            modifier = modifier
-        ) {
-            MessageBar(
-                message = message,
-                onUndo = promptsViewModel::undo,
-                onTimeUp = promptsViewModel::forget,
-                sideSpace = 0.dp,
-                isCovered = prompt != null
-            )
+    LinkOpener(onLinkOpen) {
+        key(state.visits) {
+            NotchScreen(
+                openness = { state.openness },
+                place = place,
+                ears = ears,
+                today = today,
+                prompt = prompt,
+                draft = state.draft,
+                isOpen = state.isOpen,
+                cheers = promptsViewModel.cheers,
+                cursor = state.cursor,
+                onAnswer = promptsViewModel::answer,
+                onDraftChange = { state.draft = it },
+                onDraftLeave = { state.leaveForm(onClose) },
+                onAdd = { state.add(it, todayViewModel) },
+                onAction = {
+                    if (it is TaskAction.Open) onAppOpen(it.id) else promptsViewModel.act(it)
+                },
+                onAppOpen = { onAppOpen(null) },
+                onEventOpen = onEventOpen,
+                modifier = modifier
+            ) {
+                MessageBar(
+                    message = message,
+                    onUndo = promptsViewModel::undo,
+                    onTimeUp = promptsViewModel::forget,
+                    sideSpace = 0.dp,
+                    isCovered = prompt != null
+                )
+            }
         }
     }
 }

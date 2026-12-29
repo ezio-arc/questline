@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -12,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
@@ -30,6 +32,7 @@ class SectionDragTest {
     private var saved by mutableStateOf(
         listOf(Section(Tier.MAIN, emptyList()), Section(Tier.SIDE, side))
     )
+    private val opened = mutableListOf<String>()
     private val order get() = saved.last().tasks.map { it.title }
 
     @Test
@@ -68,6 +71,43 @@ class SectionDragTest {
         waitForIdle()
 
         assertEquals(0, actions.size)
+    }
+
+    @Test
+    fun aHoldOnALinkOnlyLifts() = runComposeUiTest {
+        val link = "https://a.example/x"
+        saved = listOf(Section(Tier.SIDE, listOf(TaskRowState(TaskId("a"), link, Tier.SIDE))))
+        showList { _, _, _ -> false }
+
+        onNode(hasText(link)).performTouchInput {
+            down(Offset(LINK, centerY))
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+            up()
+        }
+        waitForIdle()
+        assertEquals(emptyList(), opened)
+
+        onNode(hasText(link)).performTouchInput { click(Offset(LINK, centerY)) }
+        waitForIdle()
+        assertEquals(listOf(link), opened)
+    }
+
+    @Test
+    fun aSectionThatTheLastTaskLeavesKeepsNoRoomDuringTheDrag() = runComposeUiTest {
+        saved = listOf(Section(Tier.MAIN, side.take(1)), Section(Tier.SIDE, side.drop(1)))
+        showList(onDrop = ::save)
+
+        onNode(hasText("Gym")).performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+            repeat(STEPS) { moveBy(Offset(0f, 1.5f * height / STEPS)) }
+        }
+        waitForIdle()
+        onNode(hasText("Nothing in MAIN")).assertDoesNotExist()
+
+        onNode(hasText("Gym")).performTouchInput { up() }
+        waitForIdle()
+        onNode(hasText("Nothing in MAIN")).assertExists()
     }
 
     @Test
@@ -114,10 +154,10 @@ class SectionDragTest {
         hasKeyboard: Boolean = false,
         onDrop: (TaskRowState, Tier, TaskRowState?) -> Boolean
     ) = setContent {
-        QuestlineTheme(dark = true) {
+        WithLinks {
             RowCursorHost(hasKeyboard, isAsked = false) {
                 val list = rememberLazyListState()
-                val drag = rememberSectionDrag(saved, list, onDrop)
+                val drag = rememberSectionDrag(saved, list, onDrop = onDrop)
                 LazyColumn(Modifier.fillMaxSize(), list) {
                     for (each in saved) {
                         section(
@@ -127,7 +167,7 @@ class SectionDragTest {
                             heading = { (tier), modifier ->
                                 Text(tier.name, modifier.height(48.dp))
                             },
-                            empty = {},
+                            empty = { Text("Nothing in ${each.key}", it) },
                             lineAbove = { Text(each.linesAbove[it], Modifier.height(48.dp)) }
                         )
                     }
@@ -135,6 +175,10 @@ class SectionDragTest {
             }
         }
     }
+
+    @Composable
+    private fun WithLinks(content: @Composable () -> Unit) =
+        QuestlineTheme(dark = true) { LinkOpener({ opened += it }, content) }
 
     private fun ComposeUiTest.drag(title: String, rows: Float) {
         onNode(hasText(title)).performTouchInput {
@@ -149,5 +193,6 @@ class SectionDragTest {
     private companion object {
         const val STEPS = 20
         const val CHECKBOX = 20f
+        const val LINK = 80f
     }
 }

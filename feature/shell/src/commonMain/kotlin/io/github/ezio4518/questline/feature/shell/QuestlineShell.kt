@@ -193,8 +193,8 @@ fun QuestlineShell(
                 )
             }
         }
-        if (!showsIntro) Prompts(prompt, prompts::answer)
     }
+    if (!showsIntro) Prompts(prompt, prompts::answer)
 }
 
 /** Closes what is on top. */

@@ -39,7 +39,8 @@ internal class LinksFromPanel(private val context: Context) : PanelLinks {
 
     override fun open(event: EventLink) = context.openIfPossible(eventIntent(event))
 
-    override fun open(address: String) = context.openPage(address)
+    // The panel is no screen, and Android starts another app from there only with this flag.
+    override fun open(address: String) = context.openPage(address, Intent.FLAG_ACTIVITY_NEW_TASK)
 }
 
 /** Opens the app, above it the details of [task] when there is one. */

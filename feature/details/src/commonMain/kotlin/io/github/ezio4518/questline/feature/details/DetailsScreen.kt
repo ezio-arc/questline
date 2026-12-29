@@ -6,16 +6,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,6 +39,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import io.github.ezio4518.questline.core.model.PushEvent
 import io.github.ezio4518.questline.core.model.TaskId
@@ -61,6 +65,10 @@ import io.github.ezio4518.questline.feature.components.theme.Spacing
 import io.github.ezio4518.questline.feature.components.withLinks
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
+
+/** Between the edge of a [TextButton] and its text. */
+private val TEXT_BUTTON_PADDING =
+    ButtonDefaults.TextButtonContentPadding.calculateStartPadding(LayoutDirection.Ltr)
 
 /** All of one task. A done task only shows, until it is taken back. */
 @Composable
@@ -154,7 +162,9 @@ private fun Title(task: TaskRowState, onClick: () -> Unit) {
             }
         }
         if (!task.isDone && hasLinks(task.title)) {
-            TextButton(onClick) { Text(DetailsTexts.EDIT_TITLE) }
+            TextButton(onClick, Modifier.offset(x = -TEXT_BUTTON_PADDING)) {
+                Text(DetailsTexts.EDIT_TITLE)
+            }
         }
         TaskBadges(task)
     }
