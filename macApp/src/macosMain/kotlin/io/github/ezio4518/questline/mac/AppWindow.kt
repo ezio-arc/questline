@@ -49,7 +49,7 @@ class AppWindow(
         backing = NSBackingStoreBuffered,
         defer = true
     )
-    private val host = ComposeHost(window, content = content)
+    private val host = ComposeHost(window, takesFirstClick = false, content = content)
 
     /** Also while it is in the Dock. */
     val isOpen get() = host.isShown

@@ -32,6 +32,8 @@ class CalendarOnPhone(
 ) : PhoneCalendar {
     private val resolver: ContentResolver get() = context.contentResolver
 
+    override val mayRead: Boolean get() = context.mayReadCalendar()
+
     override fun changes(): Flow<Unit> {
         if (!context.mayReadCalendar()) return emptyFlow()
         return callbackFlow {

@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.ezio4518.questline.core.rules.QuickAdd
 import io.github.ezio4518.questline.feature.components.QuickAddInput
+import io.github.ezio4518.questline.feature.components.RowCursor
 import io.github.ezio4518.questline.feature.today.TodayViewModel
 
 private const val MOVE_MS = 250
@@ -42,7 +43,25 @@ class PanelState(private val onShownChange: (Boolean) -> Unit, private val onOpe
     /** Null while nobody adds a task. It is kept when the panel closes, so no typing is lost. */
     var draft by mutableStateOf<QuickAddInput?>(null)
 
+    /** The row that the keys are for. Each visit starts with a new one. */
+    internal var cursor by mutableStateOf(RowCursor())
+        private set
+
     val isOpen: Boolean get() = goal?.openness == 1f
+
+    /**
+     * For letters that come before the text field is there.
+     *
+     * @return false for a space that starts no task, because that is a key of the rows.
+     */
+    fun type(text: String): Boolean {
+        val before = draft
+        if (text.isEmpty() || before == null && text.isBlank()) return false
+        // The screen does this too, but the next space can be faster.
+        cursor.pause()
+        draft = (before ?: QuickAddInput()).let { it.edited(it.text + text) }
+        return true
+    }
 
     fun pull(openness: Float) {
         onShownChange(true)
@@ -86,6 +105,7 @@ class PanelState(private val onShownChange: (Boolean) -> Unit, private val onOpe
 
     private fun leaveSight() {
         visits++
+        cursor = RowCursor()
         onShownChange(false)
     }
 

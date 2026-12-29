@@ -5,6 +5,7 @@ import io.github.ezio4518.questline.core.model.CalendarSnapshot
 import io.github.ezio4518.questline.core.model.EventItem
 import io.github.ezio4518.questline.core.model.EventLink
 import io.github.ezio4518.questline.core.model.EventTime
+import io.github.ezio4518.questline.core.rules.Now
 import io.github.ezio4518.questline.core.rules.eventsOn
 import io.github.ezio4518.questline.core.rules.soundsLikeTask
 import io.github.ezio4518.questline.core.words.CalendarTexts
@@ -40,12 +41,12 @@ class MeetingActions(
 )
 
 /** Null when it isn't known, because that must not look like a day without meetings. */
-fun CalendarSnapshot.meetingsOn(date: LocalDate, zone: TimeZone): List<MeetingState>? =
+fun CalendarSnapshot.meetingsOn(date: LocalDate, now: Now): List<MeetingState>? =
     (this as? CalendarSnapshot.Connected)?.let { calendar ->
         // An invite to two accounts of the user is one meeting.
-        eventsOn(calendar.events, date, zone).groupBy { it.title to it.time }.values.map { same ->
+        eventsOn(calendar.events, date, now).groupBy { it.title to it.time }.values.map { same ->
             val asksForTask = same.all { it.soundsLikeTask() && it.id !in calendar.asked }
-            same.first().toMeetingState(date, zone).copy(asksForTask = asksForTask)
+            same.first().toMeetingState(date, now.zone).copy(asksForTask = asksForTask)
         }
     }
 

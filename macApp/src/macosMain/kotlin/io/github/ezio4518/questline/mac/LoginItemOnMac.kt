@@ -28,6 +28,9 @@ class LoginItemOnMac(private val logger: Logger) : LoginItem {
         val isDone =
             if (isOn) app.registerAndReturnError(null) else app.unregisterAndReturnError(null)
         if (!isDone) logger.warn(LoginItemEvent.LOGIN_ITEM_NOT_CHANGED)
+        // Only the user can take back a no from the System Settings.
+        val isForbidden = app.status == SMAppServiceStatus.SMAppServiceStatusRequiresApproval
+        if (isOn && isForbidden) SMAppService.openSystemSettingsLoginItems()
         check()
     }
 

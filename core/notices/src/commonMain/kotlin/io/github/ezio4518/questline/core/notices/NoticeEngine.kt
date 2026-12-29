@@ -14,6 +14,8 @@ import io.github.ezio4518.questline.core.rules.Now
 import io.github.ezio4518.questline.core.rules.Thresholds
 import io.github.ezio4518.questline.core.rules.agenda
 import io.github.ezio4518.questline.core.rules.fitInto
+import io.github.ezio4518.questline.core.rules.isOpenOn
+import io.github.ezio4518.questline.core.rules.takesRoom
 import io.github.ezio4518.questline.core.words.words
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
@@ -29,8 +31,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
-
-private val SNOOZE = 1.hours
 
 /** Notifications this close together make one sound. */
 private val ONE_SOUND = 5.minutes
@@ -66,10 +66,25 @@ class NoticeEngine(
     /** To be called when the alarm rings, and after everything that makes the phone forget it. */
     suspend fun tick() = update { it }
 
-    /** Reminds of [id] again in an hour. */
+    /** Reminds of [id] again a little later. */
     suspend fun snooze(id: TaskId) {
-        val until = quests.snapshots.first().now.instant + SNOOZE
+        val until = quests.snapshots.first().now.instant + thresholds.snooze
         update { it.copy(snoozed = it.snoozed + (id to until)) }
+    }
+
+    /** Does what the user chose on the reminder of [id], as far as that needs no screen. */
+    suspend fun answer(action: NoticeAction, id: TaskId) {
+        when (action) {
+            NoticeAction.DONE -> quests.send(Command.Complete(id), Surface.NOTIFICATION)
+            NoticeAction.SNOOZE -> snooze(id)
+            // The task can be a Main Quest by now. Nobody can be asked here, and the button was
+            // clear enough.
+            NoticeAction.PUSH ->
+                quests.send(Command.Push(id, confirmed = true), Surface.NOTIFICATION)
+
+            NoticeAction.PUSH_IN_APP, NoticeAction.OPEN -> Unit
+        }
+        tick()
     }
 
     /**
@@ -108,7 +123,9 @@ class NoticeEngine(
         if (due.isNotEmpty()) reports.due(due.size, late = now.instant - due.first().at)
         val after = say(due.map { it.notice }, log, now, settings)
 
-        val next = coming.minOfOrNull { it.at }?.coerceAtMost(now.nextDayStart) ?: now.nextDayStart
+        // "in 10" is wrong once the meeting has begun, so what says it has to go then.
+        val begins = past.filter { it.notice is Notice.EventSoon }.map { it.until }
+        val next = (coming.map { it.at } + begins + now.nextDayStart).min()
         val stillSnoozed = coming.mapNotNull { (it.notice as? Notice.Reminder)?.task?.id }
         store.write(
             after.copy(next = next, snoozed = log.snoozed.filterKeys(stillSnoozed::contains))
@@ -124,8 +141,7 @@ class NoticeEngine(
     /** The first tick after the day boundary moves on what yesterday left behind. */
     private suspend fun openedDay(): Snapshot {
         val before = quests.snapshots.first()
-        val opened = before.state.day.lastRolloverDate
-        if (opened != null && opened >= before.now.today) return before
+        if (before.state.day.isOpenOn(before.now.today)) return before
 
         quests.send(Command.StartDay, Surface.NOTIFICATION)
         val after = quests.snapshots.first()
@@ -155,7 +171,7 @@ class NoticeEngine(
         return log.copy(
             lastSound = if (isQuiet || sent.isEmpty()) log.lastSound else now.instant,
             sentOn = now.today,
-            sent = sentBefore + sent.size
+            sent = sentBefore + sent.count { it.takesRoom }
         )
     }
 }

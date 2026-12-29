@@ -91,14 +91,14 @@ fun NotchScreen(
     onAppOpen: () -> Unit,
     onEventOpen: (EventLink) -> Unit,
     modifier: Modifier = Modifier,
+    cursor: RowCursor = remember { RowCursor() },
     messageBar: @Composable () -> Unit = {}
 ) {
     var chosenArea by rememberSaveable { mutableStateOf<Area?>(null) }
     val area = chosenArea.takeIf { today?.isEmpty == false }
-    val cursor = remember { RowCursor() }
     val isAsked = draft != null || prompt != null
     val isFree = isOpen && !isAsked
-    LaunchedEffect(isFree) { if (isFree) cursor.listen() else cursor.pause() }
+    LaunchedEffect(cursor, isFree) { if (isFree) cursor.listen() else cursor.pause() }
     Box(modifier.fillMaxSize()) {
         if (place.reducesMotion) ClosedNotch(place, ears)
         Box(Modifier.fillMaxSize().shapedBy(place, ears, openness)) {

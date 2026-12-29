@@ -11,12 +11,12 @@ import kotlinx.datetime.plus
 /** The open tasks of one tier, from top to bottom. */
 fun List<Task>.openIn(tier: Tier, date: LocalDate): List<Task> =
     filter { it.status == TaskStatus.Open && it.tier == tier && it.plannedDate == date }
-        .sortedBy { it.rank }
+        .sortedWith(BY_RANK)
 
 /** The open tasks that Today shows in one tier: what earlier days left behind, then [today]'s. */
 fun List<Task>.openToday(tier: Tier, today: LocalDate): List<Task> =
     filter { it.tier == tier && it.isLeftFromBefore(today) }
-        .sortedWith(compareBy({ it.plannedDate }, { it.rank })) + openIn(tier, today)
+        .sortedWith(compareBy<Task> { it.plannedDate }.then(BY_RANK)) + openIn(tier, today)
 
 /** What the next day holds already, tier by tier. */
 fun List<Task>.openTomorrow(now: Now): List<Task> =
@@ -39,10 +39,10 @@ fun Task.isLeftFromBefore(today: LocalDate): Boolean {
     return status == TaskStatus.Open && planned != null && planned < today
 }
 
-/** The tasks without a day, the newest first. */
+/** The tasks without a day. The one that came last is on top, see [placedInVault]. */
 fun List<Task>.inVault(): List<Task> =
     filter { it.status == TaskStatus.Open && it.plannedDate == null }
-        .sortedByDescending { it.createdAt }
+        .sortedWith(compareByDescending<Task> { it.rank }.thenByDescending { it.createdAt })
 
 const val UPCOMING_DAYS = 7
 
@@ -52,7 +52,7 @@ const val UPCOMING_DAYS = 7
  */
 fun List<Task>.upcoming(today: LocalDate): Map<LocalDate, List<Task>> {
     val planned = filter { it.status == TaskStatus.Open }
-        .sortedWith(compareBy({ it.tier }, { it.rank }))
+        .sortedWith(compareBy<Task> { it.tier }.then(BY_RANK))
         .groupBy { it.plannedDate }
     val soon = (1..UPCOMING_DAYS).map { today.plus(it, DateTimeUnit.DAY) }
     val later = planned.keys.filterNotNull().filter { it > soon.last() }.sorted()

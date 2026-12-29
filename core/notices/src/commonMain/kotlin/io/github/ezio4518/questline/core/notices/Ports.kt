@@ -20,16 +20,16 @@ data class NoticeCard(
 
 data class NoticeButton(val action: NoticeAction, val label: String)
 
-enum class NoticeAction {
-    DONE,
-    SNOOZE,
-    PUSH,
+enum class NoticeAction(val opensApp: Boolean) {
+    DONE(opensApp = false),
+    SNOOZE(opensApp = false),
+    PUSH(opensApp = false),
 
-    /** Opens the app, which asks what the push needs to know. */
-    PUSH_IN_APP,
+    /** The app asks what the push needs to know. */
+    PUSH_IN_APP(opensApp = true),
 
-    /** Opens the app, like a tap on the notification itself. */
-    OPEN
+    /** Like a tap on the notification itself. */
+    OPEN(opensApp = true)
 }
 
 /** Port for the notifications of the phone. */

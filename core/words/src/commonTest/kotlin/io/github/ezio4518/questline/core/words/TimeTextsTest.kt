@@ -40,6 +40,10 @@ class TimeTextsTest {
         assertEquals("10:00 pm – 12:00 am", eventTimeText(start, saturday.atTime(0, 0), friday))
         assertEquals("Until 12:00 am", eventTimeText(start.date(24), saturday.atTime(0, 0), friday))
         assertEquals("10:00 – 11:00 pm", eventTimeText(start, friday.atTime(23, 0), friday))
+        assertEquals(
+            "Sat 1:00 – 2:00 am",
+            eventTimeText(saturday.atTime(1, 0), saturday.atTime(2, 0), friday)
+        )
     }
 
     private fun LocalDateTime.date(day: Int) = LocalDate(2026, 12, day).atTime(time)

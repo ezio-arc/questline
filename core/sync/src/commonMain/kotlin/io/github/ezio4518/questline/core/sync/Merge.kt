@@ -1,5 +1,6 @@
 package io.github.ezio4518.questline.core.sync
 
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
@@ -22,5 +23,16 @@ fun merge(base: JsonObject?, mine: JsonObject, theirs: JsonObject, rules: MergeR
         // A field that one side doesn't know is from another version of the app. It has to survive.
         group.forEach { field -> (first[field] ?: second[field])?.let { merged[field] = it } }
     }
+    for (field in rules.lists) {
+        mergeLists(base?.get(field), mine[field], theirs[field])?.let { merged[field] = it }
+    }
     return JsonObject(merged)
+}
+
+/** Null when one side has no list. */
+private fun mergeLists(base: JsonElement?, mine: JsonElement?, theirs: JsonElement?): JsonArray? {
+    if (mine !is JsonArray || theirs !is JsonArray) return null
+    val before = (base as? JsonArray).orEmpty()
+    val kept = theirs.filter { it in mine || it !in before }
+    return JsonArray(kept + mine.filter { it !in theirs && it !in before })
 }

@@ -10,7 +10,6 @@ import io.github.ezio4518.questline.core.rules.CelebrateDone
 import io.github.ezio4518.questline.core.rules.CloseDay
 import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.rules.SaveTask
-import io.github.ezio4518.questline.core.rules.ShowCatchUp
 
 /** Pushes that nobody made, but the end of the day did. */
 private enum class NoSurface { ROLLOVER }
@@ -19,7 +18,7 @@ private enum class Choice { TODAY, DATE, VAULT, DROP }
 
 /** What happened in this decision. Nothing did when the rules refused it or only asked back. */
 internal fun Decision.events(surface: Surface): List<AnalyticsEvent> {
-    val ofRitual = (command as? Command.FinishRitual)?.event()
+    val ofRitual = (command as? Command.FinishRitual)?.takeIf { effects.isNotEmpty() }?.event()
     val ofCommand = (command as? Command.ByUser)?.let { event(it, surface) }
     val ofEffects = effects.mapNotNull { effect ->
         when (effect) {
@@ -42,11 +41,6 @@ internal fun Decision.events(surface: Surface): List<AnalyticsEvent> {
                 put(Property.MAIN_DONE, effect.record.mainDone)
             }
 
-            is ShowCatchUp -> AnalyticsEvent(EventName.CATCHUP_SHOWN) {
-                put(Property.DAYS_MISSED, effect.missedDays)
-                put(Property.ITEMS_COUNT, effect.tasksByDay.values.sumOf { it.size })
-            }
-
             else -> null
         }
     }
@@ -56,11 +50,8 @@ internal fun Decision.events(surface: Surface): List<AnalyticsEvent> {
 private fun Decision.event(command: Command.ByUser, surface: Surface): AnalyticsEvent? {
     val saved = effects.firstNotNullOfOrNull { it as? SaveTask }?.task ?: return null
     return when (command) {
-        is Command.Add -> AnalyticsEvent(EventName.TASK_CREATED) {
-            put(Property.SURFACE, surface)
-            put(Property.TIER, saved.tier)
-            put(Property.PARSED_TOKENS_COUNT, command.task.tokenCount)
-        }
+        is Command.Add -> created(saved, command.task.tokenCount, surface)
+        is Command.Duplicate -> created(saved, tokenCount = null, surface)
 
         is Command.Move -> AnalyticsEvent(EventName.TASK_REORDERED) {
             put(Property.SURFACE, surface)
@@ -75,6 +66,13 @@ private fun Decision.event(command: Command.ByUser, surface: Surface): Analytics
     }
 }
 
+private fun created(task: Task, tokenCount: Int?, surface: Surface) =
+    AnalyticsEvent(EventName.TASK_CREATED) {
+        put(Property.SURFACE, surface)
+        put(Property.TIER, task.tier)
+        tokenCount?.let { put(Property.PARSED_TOKENS_COUNT, it) }
+    }
+
 private fun Command.FinishRitual.event() = AnalyticsEvent(EventName.RITUAL_COMPLETED) {
     put(Property.RITUAL, ritual)
     put(Property.DURATION_S, seconds)
@@ -88,20 +86,23 @@ private fun Decision.finalBoss(id: TaskId, choice: Choice): AnalyticsEvent? =
     }
 
 /**
- * The third push moves nothing and is no line in the history, so the history alone would miss the
- * pushes that the ghost rate counts.
+ * When the user pushes for the third time, the task stays where it is and gets no line in the
+ * history, but the ghost rate counts that push too. A task that comes to Final Boss again after "Do
+ * it today" is still on its third one.
  */
 private fun Decision.pushes(surface: Surface): List<AnalyticsEvent> {
     val inHistory = effects.mapNotNull { (it as? AddPush)?.push?.taskId }.toSet()
     val pushed = (command as? Command.Push)?.id
     return effects.filterIsInstance<SaveTask>().mapNotNull { (task) ->
         val before = taskBefore(task.id)
-        val counts = before != null &&
-            !before.needsDecision &&
-            (task.id in inHistory || task.id == pushed || task.pushCount > before.pushCount)
-        if (counts) pushEvent(before, task, surface) else null
+        val isPushed = task.id in inHistory || task.id == pushed
+        if (before == null || !isPushed || before.isAtFinalBoss(task)) return@mapNotNull null
+        pushEvent(before, task, surface)
     }
 }
+
+private fun Task.isAtFinalBoss(after: Task): Boolean =
+    needsDecision || after.needsDecision && after.pushCount == pushCount
 
 private fun Decision.pushEvent(before: Task, after: Task, surface: Surface) =
     AnalyticsEvent(EventName.TASK_PUSHED) {

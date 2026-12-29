@@ -68,7 +68,7 @@ internal fun lockInState(
             Section(tier, (tasks.openToday(tier, today) - carried.toSet()).toRows(today))
         },
         plannedMin = tasks.unfinishedToday(today).sumOf { it.estimateMin ?: 0 },
-        meetings = calendar.meetingsOn(today, now.zone)?.filter { it.link.end > now.instant },
+        meetings = calendar.meetingsOn(today, now)?.filter { it.link.end > now.instant },
         calendarProblem = calendar.problem,
         free = freeTime(calendar.events, today, state.settings, now.zone)
     )

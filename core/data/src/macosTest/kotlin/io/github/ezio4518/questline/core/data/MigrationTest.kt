@@ -8,8 +8,11 @@ import androidx.sqlite.execSQL
 import io.github.ezio4518.questline.core.testing.InMemorySettingsRepository
 import io.github.ezio4518.questline.core.testing.exampleItem
 import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.time.Instant
 import kotlin.uuid.Uuid
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -29,6 +32,9 @@ import platform.Foundation.stringWithContentsOfFile
 private const val SCHEMAS = "schemas/io.github.ezio4518.questline.core.data.QuestlineDatabase"
 private val NOON = Instant.parse("2026-12-24T12:00:00Z")
 
+private const val FIRST_VERSION = 1
+private const val NEWEST_VERSION = 7
+
 /** Opens files as older versions of the app left them. */
 class MigrationTest {
     private val folder = "${NSTemporaryDirectory()}questline-${Uuid.random()}"
@@ -38,20 +44,40 @@ class MigrationTest {
         NSFileManager.defaultManager.removeItemAtPath(folder, null)
     }
 
-    @Test
-    fun theTasksOfVersion5AreThereAndTheInboxWorks() = runTest {
+    @BeforeTest
+    fun makeTheFolder() {
         NSFileManager.defaultManager.createDirectoryAtPath(folder, true, null, null)
-        val file = "$folder/$DATABASE_NAME"
-        create(file, version = 5)
+    }
 
+    private suspend fun open(version: Int, use: suspend (Storage, QuestlineDatabase) -> Unit) {
+        val file = "$folder/$version.db"
+        create(file, version)
         val database = Room.databaseBuilder<QuestlineDatabase>(file).open()
         try {
-            val storage = Storage(database, InMemorySettingsRepository())
-            assertEquals(listOf("Visa"), storage.allTasks().map { it.title })
-            storage.inbox.found(listOf(exampleItem(1)), NOON)
-            assertEquals(listOf(exampleItem(1)), storage.inbox.waiting.first())
+            use(Storage(database, InMemorySettingsRepository()), database)
         } finally {
             database.close()
+        }
+    }
+
+    @Test
+    fun theTasksOfEveryOlderVersionAreThereAndTheInboxWorks() = runTest {
+        for (version in FIRST_VERSION..<NEWEST_VERSION) {
+            open(version) { storage, _ ->
+                assertEquals(listOf("Visa"), storage.allTasks().map { it.title }, "from $version")
+                storage.inbox.found(listOf(exampleItem(1)), NOON)
+                assertEquals(listOf(exampleItem(1)), storage.inbox.waiting.first())
+            }
+        }
+    }
+
+    /** Older versions kept its text. */
+    @Test
+    fun aTaskThatWasDeletedBeforeTheUpdateHasNoTextAfterIt() = runTest {
+        open(NEWEST_VERSION - 1) { _, database ->
+            val deleted = assertNotNull(database.taskDao().anyTask("gone"))
+            assertEquals(DELETED_TITLE, deleted.title)
+            assertNull(deleted.notes)
         }
     }
 
@@ -71,9 +97,11 @@ class MigrationTest {
                 .forEach { connection.execSQL(it.jsonPrimitive.content) }
             connection.execSQL("PRAGMA user_version = $version")
             connection.execSQL(
-                "INSERT INTO task (id, title, tier, rank, pushCount, needsDecision, overdue, " +
-                    "untouchedDays, status, source, createdAt, updatedAt) " +
-                    "VALUES ('a', 'Visa', 'SIDE', 'i', 0, 0, 0, 0, 'OPEN', 'APP', 0, 0)"
+                "INSERT INTO task (id, title, notes, deletedAt, tier, rank, pushCount, " +
+                    "needsDecision, overdue, untouchedDays, status, source, createdAt, " +
+                    "updatedAt) VALUES " +
+                    "('a', 'Visa', NULL, NULL, 'SIDE', 'i', 0, 0, 0, 0, 'OPEN', 'APP', 0, 0), " +
+                    "('gone', 'Secret', 'x', 1, 'SIDE', 'i', 0, 0, 0, 0, 'OPEN', 'APP', 0, 0)"
             )
         } finally {
             connection.close()

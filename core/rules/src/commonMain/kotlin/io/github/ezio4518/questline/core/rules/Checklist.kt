@@ -7,12 +7,14 @@ import io.github.ezio4518.questline.core.model.TaskId
 
 /** The checklist of one task, from top to bottom. */
 fun List<ChecklistItem>.of(taskId: TaskId): List<ChecklistItem> =
-    filter { it.taskId == taskId }.sortedBy { it.rank }
+    filter { it.taskId == taskId }.sortedWith(compareBy({ it.rank }, { it.id.value }))
 
-internal fun addItem(task: Task, title: String, state: State, context: RuleContext): List<Effect> {
+internal fun addItem(task: Task, typed: String, state: State, context: RuleContext): List<Effect> {
+    val title = typed.readable()
     val items = state.checklist.of(task.id)
     return when {
         title.isBlank() -> listOf(Refuse(Refusal.TITLE_BLANK))
+        title.length > Task.MAX_TITLE_LENGTH -> listOf(Refuse(Refusal.TITLE_TOO_LONG))
         items.size >= ChecklistItem.MAX_PER_TASK -> listOf(Refuse(Refusal.CHECKLIST_FULL))
         else -> {
             val item = ChecklistItem(
@@ -43,10 +45,13 @@ private fun Task.touched(): List<Effect> =
     if (untouchedDays == 0) emptyList() else listOf(SaveTask(copy(untouchedDays = 0)))
 
 /** The same checklist for another task, with nothing ticked. */
-internal fun State.freshChecklist(from: TaskId, to: TaskId, context: RuleContext): List<Effect> =
-    checklist.of(from).map {
-        SaveItem(it.copy(id = ChecklistItemId(context.newId()), taskId = to, done = false))
-    }
+internal fun State.freshChecklist(
+    from: TaskId,
+    to: TaskId,
+    newId: (ChecklistItem) -> ChecklistItemId
+): List<Effect> = checklist.of(from).map {
+    SaveItem(it.copy(id = newId(it), taskId = to, done = false))
+}
 
 /**
  * A deleted task takes its checklist along. Its push history stays, because that is a log. In a

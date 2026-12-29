@@ -190,7 +190,7 @@ private fun RitualCard(
         ) {
             Text(
                 text = when (ritual) {
-                    Ritual.LOCK_IN -> words.rituals.lockInLine(open(Tier.MAIN))
+                    Ritual.LOCK_IN -> words.rituals.lockInLine(open(Tier.MAIN), today.meetings)
                     Ritual.WRAP_UP ->
                         words.rituals.wrapUpLine(today.done.size, open(Tier.MAIN) + open(Tier.SIDE))
                 },

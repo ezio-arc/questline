@@ -30,7 +30,10 @@ sealed interface Command {
 
     data class Add(val task: NewTask) : ByUser
 
-    /** Catch-up's "Move all to today". It is no push, because the rollover counted that already. */
+    /**
+     * Catch-up's "Move all to today", for a user who has the rollover off. The user plans these
+     * tasks anew, so it is no push.
+     */
     data class MoveAllToToday(val ids: List<TaskId>) : ByUser
 
     /** Catch-up's "Send all to Vault". */
@@ -125,19 +128,24 @@ data class TaskDetails(
     }
 }
 
+/** The backup refuses some characters, wherever the user pasted them. */
+internal fun TaskDetails.readable(): TaskDetails =
+    copy(title = title.readable(), notes = notes?.readable())
+
 val Task.details: TaskDetails
     get() = TaskDetails(title, notes, dueDate, reminderTime, estimateMin, repeatRule, area)
 
 /**
  * @property plannedDate null adds it to the Vault.
- * @property tokenCount how many parts of a quick-add line were understood. No rule looks at it.
+ * @property tokenCount how many parts of a quick-add line were understood, or null when nobody
+ * typed one. No rule looks at it.
  */
 data class NewTask(
     val details: TaskDetails,
     val plannedDate: LocalDate?,
     val tier: Tier = Tier.SIDE,
     val linkedEventId: EventId? = null,
-    val tokenCount: Int = 0
+    val tokenCount: Int? = null
 )
 
 /** The user looks at [area] alone, so a line that names none belongs there and stays in sight. */

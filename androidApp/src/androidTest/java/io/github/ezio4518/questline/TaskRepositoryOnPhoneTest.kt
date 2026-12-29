@@ -5,6 +5,7 @@ import io.github.ezio4518.questline.core.data.SettingsRepository
 import io.github.ezio4518.questline.core.data.openStorage
 import io.github.ezio4518.questline.core.model.AppSettings
 import io.github.ezio4518.questline.core.model.Settings
+import io.github.ezio4518.questline.core.model.Tier
 import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.rules.NewTask
 import io.github.ezio4518.questline.core.rules.Now
@@ -12,6 +13,11 @@ import io.github.ezio4518.questline.core.rules.RuleContext
 import io.github.ezio4518.questline.core.rules.TaskDetails
 import java.util.UUID
 import kotlin.time.Clock
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Instant
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
@@ -48,10 +54,38 @@ class TaskRepositoryOnPhoneTest {
         assertEquals(1, tasks.count { it.title == title })
     }
 
+    /** The file has several connections, unlike the database in memory of the other tests. */
+    @Test
+    fun theAlarmAndTheAppTogetherPushOnce() = runBlocking {
+        val tasks = openStorage(context, InMemorySettings(), FILE).tasks
+        val zone = TimeZone.UTC
+        fun rules(at: Instant) =
+            RuleContext(Now(at, zone, Settings().dayBoundary)) { UUID.randomUUID().toString() }
+
+        val yesterday = rules(Clock.System.now() - 1.days)
+        tasks.run(Command.OpenApp, Settings(), yesterday)
+        val gym = NewTask(TaskDetails("Gym"), yesterday.now.today, Tier.MAIN)
+        tasks.run(Command.Add(gym), Settings(), yesterday)
+
+        val today = rules(Clock.System.now())
+        List(8) { n ->
+            val command = if (n % 2 == 0) Command.OpenApp else Command.StartDay
+            async(Dispatchers.Default) { tasks.run(command, Settings(), today) }
+        }.awaitAll()
+
+        val task = tasks.state.first().tasks.single()
+        assertEquals(1, task.pushCount)
+        assertEquals(1, tasks.pushHistory(task.id).first().size)
+    }
+
     private class InMemorySettings : SettingsRepository {
         override val settings = flowOf(AppSettings())
 
+        override suspend fun read() = AppSettings()
+
         override suspend fun update(change: (AppSettings) -> AppSettings) = false
+
+        override suspend fun restoreLost(change: (AppSettings) -> AppSettings) = Unit
     }
 
     private companion object {

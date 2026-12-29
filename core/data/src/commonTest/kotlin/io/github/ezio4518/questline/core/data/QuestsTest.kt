@@ -1,16 +1,20 @@
-package io.github.ezio4518.questline.core.testing
+package io.github.ezio4518.questline.core.data
 
-import io.github.ezio4518.questline.core.data.CommandResult
-import io.github.ezio4518.questline.core.data.Quests
-import io.github.ezio4518.questline.core.data.Snapshot
-import io.github.ezio4518.questline.core.data.Surface
+import io.github.ezio4518.questline.core.model.AppSettings
 import io.github.ezio4518.questline.core.model.Settings
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.rules.NewTask
+import io.github.ezio4518.questline.core.rules.State
 import io.github.ezio4518.questline.core.rules.TaskDetails
+import io.github.ezio4518.questline.core.testing.FakeClock
+import io.github.ezio4518.questline.core.testing.InMemorySettingsRepository
+import io.github.ezio4518.questline.core.testing.InMemoryTaskRepository
+import io.github.ezio4518.questline.core.testing.RecordingLogger
+import io.github.ezio4518.questline.core.testing.testQuests
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
@@ -18,9 +22,18 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -34,7 +47,7 @@ private val TODAY = LocalDate(2026, 12, 25)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class QuestsTest {
-    private val clock = FakeClock(Instant.parse("2026-12-25T12:00:20Z"))
+    private val clock = FakeClock(Instant.parse("2026-12-25T11:00:20Z"))
     private val repository = InMemoryTaskRepository()
     private val logger = RecordingLogger()
 
@@ -64,14 +77,21 @@ class QuestsTest {
         assertEquals(listOf("Gym"), titles)
     }
 
+    // On one test thread, nothing could get out of order.
     @Test
     fun theOrderOfTheTapsCounts() = runTest {
-        val quests = quests()
-        val numbers = List(20) { it.toString() }
-        for (number in numbers) launch { quests.send(add(number)) }
-        runCurrent()
+        val scope = CoroutineScope(Dispatchers.Default)
+        repeat(50) {
+            val repository = InMemoryTaskRepository()
+            val quests = testQuests(repository, scope, clock)
+            val numbers = List(20) { it.toString() }
 
-        assertEquals(numbers, titles)
+            numbers.map { async(start = CoroutineStart.UNDISPATCHED) { quests.send(add(it)) } }
+                .awaitAll()
+
+            assertEquals(numbers, repository.state.value.tasks.map { it.title })
+        }
+        scope.cancel()
     }
 
     @Test
@@ -115,14 +135,18 @@ class QuestsTest {
         val heard = watch(quests)
         repository.beforeSaving = { error("disk full") }
 
-        assertEquals(CommandResult.Failed(Surface.APP), quests.send(add("Gym")))
+        assertEquals(
+            CommandResult.Failed(Surface.PANEL),
+            quests.send(add("Gym"), Surface.PANEL)
+        )
         repository.beforeSaving = {}
         assertIs<CommandResult.Saved>(quests.send(add("Bank")))
         runCurrent()
 
         assertEquals(2, heard.size)
         assertEquals(listOf("Bank"), titles)
-        assertEquals(listOf("CHANGE_NOT_SAVED"), logger.entries.map { it.event })
+        val entry = logger.entries.single()
+        assertEquals("CHANGE_NOT_SAVED SURFACE=PANEL CHANGE=NEW_TASK", entry.text)
     }
 
     @Test
@@ -194,8 +218,74 @@ class QuestsTest {
         val quests = testQuests(repository, backgroundScope, clock, settings = settings)
         assertEquals(TODAY, quests.today())
 
-        settings.update { it.copy(rules = Settings(dayBoundary = LocalTime(13, 0))) }
+        settings.update { it.copy(rules = Settings(dayBoundary = LocalTime(12, 0))) }
 
         assertEquals(LocalDate(2026, 12, 24), quests.today())
+    }
+
+    @Test
+    fun everybodyHearsOfAnUndoOnlyWhenItFailed() = runTest {
+        val quests = quests()
+        val first = assertIs<CommandResult.Saved>(quests.send(add("Gym"))).decision
+        val second = assertIs<CommandResult.Saved>(quests.send(add("Bank"))).decision
+        val heard = watch(quests)
+
+        assertTrue(quests.undo(second, Surface.PANEL))
+        repository.beforeSaving = { error("disk full") }
+        assertFalse(quests.undo(first, Surface.PANEL))
+        runCurrent()
+
+        assertEquals(listOf<CommandResult>(CommandResult.Failed(Surface.PANEL)), heard)
+        assertEquals("CHANGE_NOT_SAVED SURFACE=PANEL CHANGE=UNDO", logger.entries.single().text)
+    }
+
+    @Test
+    fun aCommandForTodayLearnsWhichDayThatIs() = runTest {
+        quests().sendForToday { Command.Add(NewTask(TaskDetails("Gym"), it)) }
+
+        assertEquals(TODAY, repository.state.value.tasks.single().plannedDate)
+    }
+
+    /** With the defaults instead, a rollover that the user turned off would run. */
+    @Test
+    fun nothingIsDecidedWithoutTheSettings() = runTest {
+        val broken = object : SettingsRepository by InMemorySettingsRepository() {
+            override suspend fun read(): AppSettings = error("no")
+        }
+        val quests = testQuests(repository, backgroundScope, clock, settings = broken)
+
+        assertIs<CommandResult.Failed>(quests.send(add("Gym")))
+        assertEquals(emptyList(), titles)
+    }
+
+    @Test
+    fun tasksThatCanNotBeReadAreTriedAgain() = runTest {
+        var tries = 0
+        val stored = object : TaskRepository by repository {
+            override val state: Flow<State> = flow {
+                if (tries++ < 2) error("disk full")
+                emitAll(repository.state)
+            }
+        }
+        val quests = testQuests(stored, backgroundScope, clock, logger = logger)
+
+        assertEquals(emptyList(), quests.snapshots.first().state.tasks)
+        assertEquals(listOf("TASKS_NOT_READ"), logger.entries.map { it.event })
+    }
+
+    @Test
+    fun aDayThatCouldNotBeOpenedIsOpenedAMinuteLater() = runTest {
+        val quests = quests()
+        repository.beforeSaving = { error("disk full") }
+        backgroundScope.launch { quests.keepDayOpen() }
+        runCurrent()
+        assertEquals(null, repository.state.value.day.lastRolloverDate)
+
+        repository.beforeSaving = {}
+        clock.instant += 1.minutes
+        advanceTimeBy(1.minutes)
+        runCurrent()
+
+        assertEquals(TODAY, repository.state.value.day.lastRolloverDate)
     }
 }

@@ -20,7 +20,11 @@ class PermissionAnswers(
     /** True once the user has left the app, because a look before that finds the old state. */
     private val asked = MutableStateFlow(emptyMap<Permission, Boolean>())
 
-    fun asked(permission: Permission) = asked.update { it + (permission to false) }
+    /** A screen of the phone opens. Without an answer after it, the user got lost there. */
+    fun asked(permission: Permission) {
+        asked.update { it + (permission to false) }
+        scope.launch { analytics.permissionAsked(permission) }
+    }
 
     fun appLeft() = asked.update { all -> all.mapValues { true } }
 
@@ -28,11 +32,21 @@ class PermissionAnswers(
         val before = asked.getAndUpdate { all ->
             if (all[permission] == true) all - permission else all
         }
-        if (before[permission] == true) decided(permission, isGranted)
+        if (before[permission] == true) {
+            scope.launch { analytics.permissionAnswered(permission, isGranted) }
+        }
     }
 
-    /** For a question that Android answers at once. */
+    /** For a question that Android shows above the app and answers at once. */
     fun decided(permission: Permission, isGranted: Boolean) {
-        scope.launch { analytics.permissionAnswered(permission, isGranted) }
+        scope.launch {
+            analytics.permissionAsked(permission)
+            analytics.permissionAnswered(permission, isGranted)
+        }
+    }
+
+    /** The same question, which the user closed without an answer. */
+    fun closed(permission: Permission) {
+        scope.launch { analytics.permissionAsked(permission) }
     }
 }

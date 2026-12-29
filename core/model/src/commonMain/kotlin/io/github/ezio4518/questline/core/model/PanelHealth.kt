@@ -23,7 +23,7 @@ data class PanelHealth(
     /** Whether to show what the user can change on the phone, so that it leaves the panel alone. */
     val needsSteps: Boolean get() = wasStopped || isBeingFixed || !isSpared
 
-    /** What the user has to do something about, or null. */
+    /** What the user has to know, or null. They can do something about all but [PanelProblem.PAUSED]. */
     fun problem(settings: PanelSettings): PanelProblem? = when {
         !settings.isOn -> null
         isPaused -> PanelProblem.PAUSED

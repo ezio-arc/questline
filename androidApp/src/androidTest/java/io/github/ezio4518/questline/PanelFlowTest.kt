@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ezio4518.questline.core.data.SettingsRepository
 import io.github.ezio4518.questline.core.data.StopSource
@@ -145,6 +146,23 @@ class PanelFlowTest {
         app.onNodeWithText("Turn on").performClick()
         waitFor { isRunning() }
         waitFor { app.onAllNodesWithText(OFFER).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
+    fun theAnswerOnTheScreenOfThePhoneIsCountedOnTheWayBack() {
+        allow(isAllowed = false)
+        shell("logcat -c")
+        app.waitForText(OFFER)
+        app.onNodeWithText("Turn on").performClick()
+        waitFor { app.activity.lifecycle.currentState == Lifecycle.State.CREATED }
+        allow(isAllowed = true)
+        shell("input keyevent KEYCODE_BACK")
+
+        waitFor { isRunning() }
+        waitFor {
+            shell("logcat -d -s QuestlineEvents").lines()
+                .count { "permission_result {permission=overlay, granted=true}" in it } == 1
+        }
     }
 
     @Test

@@ -19,6 +19,8 @@ internal class ConnectionsInKeychain(logger: Logger) : ConnectionStore {
         } catch (_: SerializationException) {
             // The user can connect again, but not repair this.
             emptyList()
+        } catch (_: KeychainRefusedException) {
+            emptyList()
         }
     }
 

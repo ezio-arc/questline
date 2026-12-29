@@ -39,6 +39,8 @@ import platform.Foundation.NSNotificationCenter
 
 /** The calendars of the Calendar app. It fills them for the accounts in the System Settings. */
 internal class CalendarOnMac(private val store: EKEventStore) : PhoneCalendar {
+    override val mayRead: Boolean get() = mayReadCalendar()
+
     override fun changes(): Flow<Unit> {
         if (!mayReadCalendar()) return emptyFlow()
         return callbackFlow {
@@ -90,9 +92,16 @@ private fun EKCalendar.toInfo(isDefault: Boolean): CalendarInfo {
         id = CalendarId(calendarIdentifier),
         name = title.ifBlank { account },
         account = account,
-        isMain = isDefault || title == account
+        isMain = isDefault || isMain(title, account, allowsContentModifications)
     )
 }
+
+/**
+ * macOS often calls the account of Google just "Google", and only the calendar has the address. The
+ * ones that other people share have an address too, but the user can only read those.
+ */
+internal fun isMain(name: String, account: String, isEditable: Boolean): Boolean =
+    name == account || isEditable && '@' in name
 
 /** Null for an event that was called off. */
 internal fun EKEvent.toItem(zone: TimeZone): EventItem? {

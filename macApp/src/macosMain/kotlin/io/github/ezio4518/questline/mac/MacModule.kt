@@ -75,7 +75,7 @@ import platform.UserNotifications.UNUserNotificationCenter
 
 /** Who gets what. Each `single` is made once, when somebody first asks for it. */
 internal val macModule = module {
-    single<Logger> { ConsoleLogger() }
+    single<Logger> { LoggerOnMac() }
     single { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
     single { openSettingsRepository(get()) }
     single { openStorage(get()) }
@@ -109,8 +109,9 @@ internal val macModule = module {
             get()
         )
     }
-    single { OwnChanges(get(), get(), get(), get(), get()) }
-    single { SyncOnMac(get(), get(), get(), get(), get()) }
+    single { OwnChanges(get(), get(), get(), get(), get(), get()) }
+    single { SyncOnMac(get(), get(), get(), get()) }
+    single { DayOnMac(get(), sync = get<Backup>()::syncBeforeTheDay) }
     single { EKEventStore() }
     single<PhoneCalendar> { CalendarOnMac(get()) }
     single { CalendarFeed(get(), get(), get()) }
@@ -118,8 +119,8 @@ internal val macModule = module {
     single { UNUserNotificationCenter.currentNotificationCenter() }
     single<NoticeCare> { NoticeCareOnMac(get(), get()) }
     single<NoticeLogStore> { NoticeLogOnMac() }
-    single<AlarmClock> { AlarmOnMac(get()) { get<NoticeEngine>().tick() } }
-    single { NotifierOnMac(get(), get(), get()) } bind Notifier::class
+    single<AlarmClock> { AlarmOnMac(get()) { get<NoticesOnMac>().look() } }
+    single { NotifierOnMac(get(), get()) } bind Notifier::class
     single { NoticeReports(get(), get()) }
     single { PhoneOutlets(get(), get()) }
     single { NoticeEngine(get(), get(), get<CalendarFeed>().snapshots, get(), get(), get()) }
@@ -132,7 +133,7 @@ internal val macModule = module {
     viewModel { (id: TaskId) -> DetailsViewModel(id, get()) }
     viewModel { LockInViewModel(get(), get<CalendarFeed>().snapshots) }
     viewModel { WrapUpViewModel(get()) }
-    viewModel { CatchUpViewModel(get(), get()) }
+    viewModel { CatchUpViewModel(get(), get(), get<AnalyticsTracker>()::catchUpShown) }
     viewModel { OpenRitual(get()) }
     viewModel { AccountViewModel(get(), get(), eraser(get(), get()), get()) }
     viewModel { ConnectionsViewModel(get()) }

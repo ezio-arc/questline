@@ -7,7 +7,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class FakePanelCare(health: PanelHealth = PanelHealth()) : PanelCare {
     override val health = MutableStateFlow(health)
 
-    override fun check() = Unit
+    var checks = 0
+        private set
+
+    override fun check() {
+        checks++
+    }
 
     override fun askToShow() = Unit
 

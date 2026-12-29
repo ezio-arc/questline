@@ -2,7 +2,6 @@ package io.github.ezio4518.questline.core.rules
 
 import io.github.ezio4518.questline.core.model.Outcome
 import io.github.ezio4518.questline.core.model.Task
-import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.TaskStatus
 import io.github.ezio4518.questline.core.model.Tier
 import kotlinx.datetime.LocalDate
@@ -19,7 +18,9 @@ internal fun finish(task: Task, state: State, context: RuleContext): List<Effect
     val outcome = outcome(task.dueDate, context.now.today)
     val done = SaveTask(task.closed(TaskStatus.Done(context.now.instant, outcome)))
     val repeated = nextRepeat(task, state, context)?.let {
-        listOf(SaveTask(it)) + state.freshChecklist(task.id, it.id, context)
+        listOf(SaveTask(it)) + state.freshChecklist(task.id, it.id) { item ->
+            state.nextRound(item.id, context)
+        }
     }.orEmpty()
     return listOf(done) + repeated
 }
@@ -29,15 +30,16 @@ internal fun complete(task: Task, state: State, context: RuleContext): List<Effe
     val outcome = outcome(task.dueDate, today)
     val changes = finish(task, state, context)
 
-    val tasks = state.after(changes).tasks
-    val score = tasks.dayRecord(today, context.now)
-    val sweeps = task.tier == Tier.MAIN && task.plannedDate == today && score.isCleanSweep
+    val after = state.after(changes)
+    val score = after.dayRecord(today, context.now)
+    val isOfToday = task.plannedDate?.let { it <= today } ?: false
+    val sweeps = task.tier == Tier.MAIN && isOfToday && score.isCleanSweep
     val celebrateSweep = if (sweeps && state.day.lastSweepDate != today) {
         listOf(SaveDay(state.day.copy(lastSweepDate = today)), CelebrateCleanSweep(score.mainTotal))
     } else {
         emptyList()
     }
-    val doneToday = tasks.doneToday(context.now).size
+    val doneToday = after.tasks.doneToday(context.now).size
     return changes + CelebrateDone(task.id, outcome, doneToday) + celebrateSweep
 }
 
@@ -46,7 +48,7 @@ private fun nextRepeat(task: Task, state: State, context: RuleContext): Task? {
     val today = context.now.today
     val date = task.repeatRule?.after(maxOf(today, task.plannedDate ?: today)) ?: return null
     val next = task.copy(
-        id = TaskId(context.newId()),
+        id = state.nextRound(task.id, context),
         createdAt = context.now.instant,
         dueDate = null,
         untouchedDays = 0,

@@ -2,7 +2,6 @@ package io.github.ezio4518.questline
 
 import android.content.Context
 import android.os.Build
-import androidx.core.content.pm.PackageInfoCompat
 import io.github.ezio4518.questline.core.analytics.Analytics
 import io.github.ezio4518.questline.core.analytics.AnalyticsTracker
 import io.github.ezio4518.questline.core.analytics.PermissionAnswers
@@ -40,6 +39,7 @@ import io.github.ezio4518.questline.core.sync.Supabase
 import io.github.ezio4518.questline.core.sync.SupabaseSyncClient
 import io.github.ezio4518.questline.core.sync.SyncEngine
 import io.github.ezio4518.questline.core.sync.questlineServer
+import io.github.ezio4518.questline.feature.components.theme.hasWallpaperColors
 import io.github.ezio4518.questline.feature.details.DetailsViewModel
 import io.github.ezio4518.questline.feature.inbox.InboxViewModel
 import io.github.ezio4518.questline.feature.onboarding.OnboardingViewModel
@@ -63,9 +63,9 @@ import io.github.ezio4518.questline.logging.LocalStops
 import io.github.ezio4518.questline.logging.LogcatAnalytics
 import io.github.ezio4518.questline.logging.LogcatLogger
 import io.github.ezio4518.questline.logging.PostHogAnalytics
-import io.github.ezio4518.questline.logging.PostHogClient
 import io.github.ezio4518.questline.logging.PostHogStops
 import io.github.ezio4518.questline.logging.ScreenRecording
+import io.github.ezio4518.questline.logging.postHogClient
 import io.github.ezio4518.questline.panel.PanelCareOnPhone
 import io.github.ezio4518.questline.panel.PanelLinks
 import io.github.ezio4518.questline.panel.PanelService
@@ -77,6 +77,7 @@ import io.github.ezio4518.questline.system.StoredConnections
 import io.github.ezio4518.questline.system.StoredNoticeLog
 import io.github.ezio4518.questline.system.StoredSession
 import io.github.ezio4518.questline.system.SystemAlarm
+import io.github.ezio4518.questline.system.TimeInSleep
 import io.github.ezio4518.questline.system.TitlesOnPhone
 import io.github.ezio4518.questline.update.ReleaseFeed
 import io.github.ezio4518.questline.update.Updates
@@ -91,11 +92,12 @@ import org.koin.dsl.module
 /** Who gets what. Each `single` is made once, when somebody first asks for it. */
 val appModule = module {
     single<Logger> {
-        val logcat = LogcatLogger()
+        val logcat = LogcatLogger(showsDebug = androidContext().isDebuggable)
         CrashReports.of(androidContext())?.loggerAbove(logcat) ?: logcat
     }
     single { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
     single { openSettingsRepository(androidContext(), get()) }
+    single { FirstLook(get(), get()) }
     single { openStorage(androidContext(), get()) }
     single { get<Storage>().tasks }
     single { get<Storage>().sync }
@@ -119,18 +121,22 @@ val appModule = module {
             get()
         )
     }
-    single { OwnChanges(get(), get(), get(), get(), get()) }
+    single { OwnChanges(get(), get(), get(), get(), get(), get()) }
     single<PhoneCalendar> { CalendarOnPhone(androidContext()) }
     single { CalendarFeed(get(), get(), get()) }
-    single { PostHogClient(androidContext()) }
+    single { postHogClient(androidContext()) }
     single<Analytics> {
-        if (androidContext().isDebuggable) LogcatAnalytics() else PostHogAnalytics(get(), get())
+        if (androidContext().isPublished) PostHogAnalytics(get(), get()) else LogcatAnalytics()
     }
     single<StopSource> {
         val context = androidContext()
-        if (context.isDebuggable) LocalStops() else PostHogStops(get(), context.versionCode())
+        if (context.isPublished) {
+            PostHogStops(get(), context.versionCode(), get())
+        } else {
+            LocalStops()
+        }
     }
-    single { RemoteStops(get(), get()) }
+    single { RemoteStops(get(), get(), TimeInSleep) }
     single {
         val context = androidContext()
         Updates(context, ReleaseFeed(RELEASES), context.versionCode(), get(), PanelService::isOpen)
@@ -157,7 +163,7 @@ val appModule = module {
     viewModel { (id: TaskId) -> DetailsViewModel(id, get()) }
     viewModel { LockInViewModel(get(), get<CalendarFeed>().snapshots) }
     viewModel { WrapUpViewModel(get()) }
-    viewModel { CatchUpViewModel(get(), get()) }
+    viewModel { CatchUpViewModel(get(), get(), get<AnalyticsTracker>()::catchUpShown) }
     viewModel { OpenRitual(get()) }
     viewModel { PromptsViewModel(get(), get(), Surface.APP) }
     viewModel { AccountViewModel(get(), get(), eraser(get(), get()), get()) }
@@ -175,12 +181,9 @@ val appModule = module {
     viewModel { SettingsViewModel(get(), get(), get(), get(), get()) }
 }
 
-private fun Context.versionCode(): Int =
-    PackageInfoCompat.getLongVersionCode(packageManager.getPackageInfo(packageName, 0)).toInt()
-
 private fun aboutApp(context: Context) = AboutApp(
     version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty(),
-    hasWallpaperColors = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+    hasWallpaperColors = hasWallpaperColors,
     handleCanHide = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R,
     alarmsNeedPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 )

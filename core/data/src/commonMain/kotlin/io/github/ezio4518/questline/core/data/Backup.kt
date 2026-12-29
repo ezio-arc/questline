@@ -2,6 +2,7 @@ package io.github.ezio4518.questline.core.data
 
 import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.sync.Account
+import io.github.ezio4518.questline.core.sync.Session
 import io.github.ezio4518.questline.core.sync.SyncEngine
 import io.github.ezio4518.questline.core.sync.SyncOutcome
 import io.github.ezio4518.questline.core.sync.SyncProblem
@@ -45,6 +46,20 @@ data class BackupState(
     val problem: SyncProblem? = null
 )
 
+/** @property userId whose sync had the [problem]. */
+internal data class SyncProgress(
+    val running: Int = 0,
+    val problem: SyncProblem? = null,
+    val userId: String? = null
+) {
+    fun problemOf(session: Session): SyncProblem? = when {
+        session.isOver -> SyncProblem.SIGNED_OUT
+        // A new login has solved it.
+        problem == SyncProblem.SIGNED_OUT || userId != session.userId -> null
+        else -> problem
+    }
+}
+
 /**
  * Keeps the server and this phone the same while somebody is signed in.
  *
@@ -58,22 +73,25 @@ class Backup(
     private val stops: RemoteStops,
     private val clock: Clock = Clock.System
 ) {
-    private class Progress(val running: Int = 0, val problem: SyncProblem? = null)
-
-    private val progress = MutableStateFlow(Progress())
+    private val progress = MutableStateFlow(SyncProgress())
 
     val isOn: Flow<Boolean> =
         account.session.map { it != null && !it.isOver }.distinctUntilChanged()
 
-    val state: Flow<BackupState> = combine(account.session, progress) { session, progress ->
+    val state: Flow<BackupState> = combine(
+        account.session,
+        progress,
+        stops.stopped.map { Stoppable.SYNC in it }.distinctUntilChanged()
+    ) { session, progress, isStopped ->
         if (session == null) {
             BackupState()
         } else {
+            val problem = progress.problemOf(session).takeUnless { it == SyncProblem.PAUSED }
             BackupState(
                 user = User(session.userId, session.email),
                 isRunning = progress.running > 0,
                 syncedAt = session.syncedAt,
-                problem = if (session.isOver) SyncProblem.SIGNED_OUT else progress.problem
+                problem = problem ?: SyncProblem.PAUSED.takeIf { isStopped }
             )
         }
     }.distinctUntilChanged()
@@ -82,12 +100,12 @@ class Backup(
     suspend fun sync(): SyncOutcome? = scope.async { run() }.await()
 
     /**
-     * To be called before the day is opened, so that this phone doesn't roll over a task that was
-     * done on another one.
+     * To be called before the day is opened by the user. The alarm of the notices can open it earlier,
+     * without the server. A task that was moved or done on another phone still wins afterwards.
+     *
+     * @return null also when it took too long. The sync goes on then.
      */
-    suspend fun syncBeforeTheDay() {
-        withTimeoutOrNull(LONGEST_WAIT) { sync() }
-    }
+    suspend fun syncBeforeTheDay(): SyncOutcome? = withTimeoutOrNull(LONGEST_WAIT) { sync() }
 
     /** Brings what another device changed. Costs one small request when there is nothing new. */
     suspend fun catchUp() {
@@ -111,9 +129,10 @@ class Backup(
 
     private suspend fun run(): SyncOutcome? {
         val userId = account.session.first()?.userId ?: return null
-        progress.update { Progress(it.running + 1, it.problem) }
+        progress.update { it.copy(running = it.running + 1) }
         var outcome: SyncOutcome? = null
         try {
+            stops.refresh()
             outcome = if (stops.isStopped(Stoppable.SYNC)) {
                 SyncOutcome.Failed(SyncProblem.PAUSED)
             } else {
@@ -121,13 +140,11 @@ class Backup(
             }
         } finally {
             val problem = (outcome as? SyncOutcome.Failed)?.problem
-            progress.update { Progress(it.running - 1, problem) }
+            progress.update { SyncProgress(it.running - 1, problem, userId) }
         }
-        if (outcome is SyncOutcome.Done) {
-            account.synced(userId, clock.now())
-            // What came in can be from before today.
-            if (outcome.received > 0) quests.send(Command.StartDay, Surface.SYNC)
-        }
+        if (outcome is SyncOutcome.Done) account.synced(userId, clock.now())
+        // What came in can be from before today, also when the rest of the sync failed.
+        if (outcome.received > 0) quests.send(Command.StartDay, Surface.SYNC)
         return outcome
     }
 }

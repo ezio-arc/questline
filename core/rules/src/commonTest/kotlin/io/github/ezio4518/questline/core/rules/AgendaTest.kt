@@ -1,6 +1,9 @@
 package io.github.ezio4518.questline.core.rules
 
+import io.github.ezio4518.questline.core.model.DayState
 import io.github.ezio4518.questline.core.model.Rank
+import io.github.ezio4518.questline.core.model.RepeatRule
+import io.github.ezio4518.questline.core.model.Settings
 import io.github.ezio4518.questline.core.model.Task
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.TaskStatus
@@ -8,12 +11,14 @@ import io.github.ezio4518.questline.core.model.Tier
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Instant
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 
 class AgendaTest {
     private val thursday = LocalDate(2026, 12, 24)
+    private val here = DayState(lastRolloverDate = thursday, lastActiveDate = thursday)
     private val now = Now(
         Instant.parse("2026-12-24T10:00:00Z"),
         TimeZone.UTC,
@@ -71,6 +76,8 @@ class AgendaTest {
         assertEquals(false, asks(side.copy(pushCount = 1)))
         assertEquals(true, asks(side.copy(pushCount = 2)))
         assertEquals(true, asks(side.copy(tier = Tier.MAIN)))
+        val daily = RepeatRule(DayOfWeek.entries.toSet())
+        assertEquals(false, asks(side.copy(tier = Tier.MAIN, repeatRule = daily)))
     }
 
     @Test
@@ -85,6 +92,29 @@ class AgendaTest {
             listOf("2026-12-25T09:00:00Z"),
             times(task("a", LocalDate(2026, 12, 25), "09:00"), snoozed = snoozed)
         )
+    }
+
+    @Test
+    fun aTaskWithoutAReminderIsNotSnoozed() {
+        val snoozed = mapOf(TaskId("a") to now.instant)
+        assertEquals(emptyList(), times(task("a", thursday, null), snoozed = snoozed))
+    }
+
+    @Test
+    fun finalBossIsOnlyNewsInTheMorning() {
+        val boss = task("a", thursday, null).copy(pushCount = 3, needsDecision = true)
+        val said = agenda(State(tasks = listOf(boss), day = here), now)
+            .single { it.notice is Notice.FinalBoss }
+        assertEquals("2026-12-24T07:00:00Z", said.at.toString())
+        assertEquals("2026-12-24T13:00:00Z", said.until.toString())
+    }
+
+    @Test
+    fun theUserSetsWhenWrapUpIsSaid() {
+        val late = Settings(wake = LocalTime(13, 0), sleep = LocalTime(5, 0))
+        val state = State(tasks = listOf(task("a", thursday, null)), day = here, settings = late)
+        val said = agenda(state, now).single { it.notice is Notice.WrapUp }
+        assertEquals("2026-12-25T03:00:00Z", said.at.toString())
     }
 
     /** At 02:30 the clocks jump to 03:30, so 02:30 doesn't exist on that day. */

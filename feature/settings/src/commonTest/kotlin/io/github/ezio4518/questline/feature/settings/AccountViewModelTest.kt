@@ -5,6 +5,7 @@ import io.github.ezio4518.questline.core.data.RemoteStops
 import io.github.ezio4518.questline.core.sync.Account
 import io.github.ezio4518.questline.core.sync.Backend
 import io.github.ezio4518.questline.core.sync.GoogleProof
+import io.github.ezio4518.questline.core.sync.Head
 import io.github.ezio4518.questline.core.sync.Pull
 import io.github.ezio4518.questline.core.sync.Supabase
 import io.github.ezio4518.questline.core.sync.SyncEngine
@@ -50,7 +51,9 @@ private const val LOGIN =
 @OptIn(ExperimentalCoroutinesApi::class)
 class AccountViewModelTest {
     private object NoRows : SyncStore {
-        override suspend fun begin(userId: String) = 0L
+        override suspend fun begin(userId: String) = Head(0)
+
+        override suspend fun counts(count: String) = Unit
 
         override suspend fun apply(pull: Pull) = Unit
 
@@ -93,7 +96,7 @@ class AccountViewModelTest {
             }
         }
         val clock = FakeClock(Instant.parse("2026-12-26T08:00:00Z"))
-        val supabase = Supabase(Backend("https://quest.test", ""), HttpClient(engine))
+        val supabase = Supabase(Backend("https://quest.test", "")) { HttpClient(engine) }
         val account = Account(supabase, sessions, clock)
         val quests = testQuests(InMemoryTaskRepository(), backgroundScope, clock)
         val scope: CoroutineScope = backgroundScope

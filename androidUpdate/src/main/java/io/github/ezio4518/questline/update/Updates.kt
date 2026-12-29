@@ -118,7 +118,7 @@ class Updates(
 
             UpdateStep.CONFIRM -> onDisk { ready() }?.let { install(it, isUserHere = true) }
 
-            null -> Unit
+            UpdateStep.BY_HAND, null -> Unit
         }
     }
 

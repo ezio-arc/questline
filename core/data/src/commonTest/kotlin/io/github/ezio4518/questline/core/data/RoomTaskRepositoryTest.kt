@@ -23,14 +23,17 @@ import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.rules.NewTask
 import io.github.ezio4518.questline.core.rules.Now
 import io.github.ezio4518.questline.core.rules.RuleContext
+import io.github.ezio4518.questline.core.rules.SaveDay
 import io.github.ezio4518.questline.core.rules.State
 import io.github.ezio4518.questline.core.rules.TaskDetails
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
@@ -129,11 +132,27 @@ class RoomTaskRepositoryTest {
         assertEquals(DayState(lastSweepDate = TODAY), state.day)
     }
 
+    /** With one date in all of them, a mix-up would not show. */
+    @Test
+    fun everyDateOfTheDayComesBack() = runTest {
+        fun day(number: Int) = LocalDate(2026, 12, number)
+        val day = DayState(
+            lastRolloverDate = day(1),
+            lastActiveDate = day(2),
+            lastSweepDate = day(3),
+            lastLockInDate = day(4),
+            lastWrapUpDate = day(5)
+        )
+        repository.save(listOf(SaveDay(day)), NOON)
+        assertEquals(day, state().day)
+    }
+
     @Test
     fun aFinishedRitualIsRemembered() = runTest {
         run(Command.FinishRitual(Ritual.LOCK_IN, seconds = 20))
-        run(Command.FinishRitual(Ritual.WRAP_UP, seconds = 20))
-        assertEquals(DayState(lastLockInDate = TODAY, lastWrapUpDate = TODAY), state().day)
+        run(Command.FinishRitual(Ritual.WRAP_UP, seconds = 20), daysLater = 1)
+        val tomorrow = LocalDate(2026, 12, 26)
+        assertEquals(DayState(lastLockInDate = TODAY, lastWrapUpDate = tomorrow), state().day)
     }
 
     @Test
@@ -243,11 +262,83 @@ class RoomTaskRepositoryTest {
     }
 
     @Test
+    fun aTaskWithoutADayThatIsTickedNowIsStillThere() = runTest {
+        run(Command.OpenApp)
+        run(Command.Add(NewTask(TaskDetails("Some day"), plannedDate = null)))
+        val id = state().tasks.single().id
+        run(Command.OpenApp, daysLater = 10)
+        run(Command.Complete(id), daysLater = 10)
+
+        assertEquals(listOf("Some day"), state().tasks.map { it.title })
+    }
+
+    @Test
+    fun aPushThatIsTakenBackLeavesTheHistory() = runTest {
+        val id = add("Gym")
+        val pushed = run(Command.Push(id))
+        assertEquals(1, repository.pushHistory(id).first().size)
+
+        repository.undo(pushed, NOON)
+
+        assertEquals(emptyList(), repository.pushHistory(id).first())
+        assertEquals(TODAY, state().tasks.single().plannedDate)
+    }
+
+    @Test
+    fun theHistoryOfATaskIsQuietAboutTheOthers() = runTest {
+        val (gym, bank) = add("Gym") to add("Bank")
+        val seen = Channel<List<PushEvent>>(Channel.UNLIMITED)
+        val watcher = launch { repository.pushHistory(gym).collect(seen::send) }
+        assertEquals(emptyList(), seen.receive())
+
+        run(Command.Push(bank))
+        run(Command.Push(gym))
+
+        assertEquals(listOf(gym), seen.receive().map { it.taskId })
+        watcher.cancel()
+    }
+
+    @Test
+    fun aDeletedTaskKeepsNoText() = runTest {
+        val id = add("Secret")
+        run(Command.Edit(id) { it.copy(notes = "Secret notes") })
+        run(Command.AddItem(id, "Secret step"))
+        run(Command.Delete(id))
+
+        val rows = "${dao.anyTask(id.value)} ${database.syncDao().items()}"
+        assertFalse("Secret" in rows)
+    }
+
+    @Test
     fun theTasksAreFoundThroughAnIndex() = runTest {
         val sql = "EXPLAIN QUERY PLAN SELECT * FROM task WHERE $IN_USE"
         val plan = database.useReaderConnection { connection ->
             connection.usePrepared(sql) { buildList { while (it.step()) add(it.getText(3)) } }
         }
         assertEquals(emptyList(), plan.filter { it.startsWith("SCAN") })
+    }
+
+    @Test
+    fun aSaveWithoutAChangeLeavesTheOrderAlone() = runTest {
+        val first = add("Gym")
+        add("Bank")
+        run(Command.AddItem(first, "Shoes"))
+        run(Command.AddItem(first, "Towel"))
+        val before = state()
+
+        dao.save(checkNotNull(dao.anyTask(first.value)))
+        dao.save(checkNotNull(dao.anyItem(before.checklist.first().id.value)))
+
+        assertEquals(before, state())
+    }
+
+    @Test
+    fun aRowThatBreaksARuleIsNamed() = runTest {
+        val id = add("Gym").value
+        val row = checkNotNull(dao.anyTask(id))
+
+        val error = assertFailsWith<IllegalStateException> { row.copy(estimateMin = 1).toModel() }
+
+        assertTrue(id in error.message.orEmpty())
     }
 }

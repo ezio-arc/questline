@@ -45,10 +45,12 @@ class OnboardingTexts internal constructor(private val words: Words) {
         IntroStep.FIRST_TASK -> "What's the one thing you need to do today?"
     }
 
-    fun detail(step: IntroStep): String = when (step) {
-        IntroStep.WELCOME ->
-            "A short list of what matters today, right beside any app. Sign in to keep it safe, " +
-                "and the same on all your devices."
+    fun detail(step: IntroStep, isPhone: Boolean): String = when (step) {
+        IntroStep.WELCOME -> {
+            val place = if (isPhone) "one swipe away from any app" else "right beside any app"
+            "A short list of what matters today, $place. Sign in to keep it safe, and the same " +
+                "on all your devices."
+        }
 
         IntroStep.TIERS ->
             "${words.tier(Tier.MAIN)} has to happen today. ${words.tier(Tier.SIDE)} can move. " +

@@ -9,17 +9,13 @@ import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.lifecycle.lifecycleScope
 import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.logging.Logger
-import io.github.ezio4518.questline.core.logging.error
 import io.github.ezio4518.questline.core.words.ExportTexts
 import io.github.ezio4518.questline.feature.settings.ExportFormat
 import io.github.ezio4518.questline.feature.settings.ExportSource
-import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-
-private enum class ExportEvent { EXPORT_FAILED }
 
 /**
  * Asks where the file goes and writes it. The system's own screen for that gives access to this one
@@ -45,7 +41,7 @@ internal class ExportAccess(
                 when (format) {
                     ExportFormat.JSON -> json
                     ExportFormat.CSV -> csv
-                }.launch(ExportTexts.fileName(quests.today()))
+                }.launch(ExportTexts.fileName(quests.today(), format.name.lowercase()))
             } catch (_: ActivityNotFoundException) {
                 say(ExportTexts.NO_FILES)
             }
@@ -58,16 +54,8 @@ internal class ExportAccess(
         }
 
     private suspend fun write(format: ExportFormat, place: Uri) {
-        val isSaved = withContext(Dispatchers.IO) {
-            try {
-                // Cut to nothing first, or the end of a longer old file would stay.
-                val file = activity.applicationContext.contentResolver.openOutputStream(place, "wt")
-                file?.use { it.write(source.text(format).toByteArray()) } != null
-            } catch (e: IOException) {
-                logger.error(ExportEvent.EXPORT_FAILED, e)
-                false
-            }
-        }
+        val file = FileOfUser(activity.applicationContext.contentResolver, place)
+        val isSaved = withContext(Dispatchers.IO) { file.save(logger) { source.text(format) } }
         say(if (isSaved) ExportTexts.SAVED else ExportTexts.NOT_SAVED)
     }
 

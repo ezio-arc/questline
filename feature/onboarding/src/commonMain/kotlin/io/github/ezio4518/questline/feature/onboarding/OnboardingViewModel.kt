@@ -29,6 +29,9 @@ import kotlinx.coroutines.launch
 
 private const val STEP = "step"
 
+/** The notch is what a user of the phone doesn't know yet. */
+private val FOR_A_NEW_DEVICE = setOf(IntroStep.NOTCH, IntroStep.PHONE)
+
 /** What the phone allows the app. */
 class PhoneCare(val panel: PanelCare, val notices: NoticeCare)
 
@@ -68,10 +71,10 @@ class OnboardingViewModel(
 
     fun openBatterySettings() = care.panel.openBatterySettings()
 
-    /** Who brings tasks along knows the app, and only the phone is new. */
+    /** Who brings tasks along knows the app, and only the device is new. */
     fun signedIn() = leave(isDone = true) {
         if (quests.snapshots.first().hasTasks) {
-            IntroStep.PHONE.takeIf { it in pages }
+            pages.find { it in FOR_A_NEW_DEVICE }
         } else {
             IntroStep.TIERS
         }

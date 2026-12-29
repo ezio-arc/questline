@@ -5,6 +5,9 @@ import androidx.room3.Insert
 import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
 
+/** The lines of the push history that the server has. */
+internal const val KNOWN = "SELECT id FROM sync_base WHERE kind = '$PUSH_EVENT'"
+
 /** Reads whole tables, deleted rows too, because each of them can hold a change. */
 @Dao
 internal interface SyncDao {
@@ -37,9 +40,6 @@ internal interface SyncDao {
     suspend fun save(state: SyncStateEntity)
 
     /** What a rollover of this phone noted, and no other phone has heard of. */
-    @Query(
-        "DELETE FROM push_event WHERE taskId = :taskId AND auto = 1 " +
-            "AND id NOT IN (SELECT id FROM sync_base WHERE kind = :kind)"
-    )
-    suspend fun deleteOwnRollovers(taskId: String, kind: String)
+    @Query("DELETE FROM push_event WHERE taskId = :taskId AND auto = 1 AND id NOT IN ($KNOWN)")
+    suspend fun deleteOwnRollovers(taskId: String)
 }

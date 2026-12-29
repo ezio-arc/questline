@@ -32,6 +32,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -134,7 +135,9 @@ class PostHogOverHttp(
         }
         val answer = ask("flags/?v=2", question)?.second?.toJson()
         val found = answer?.get("flags") as? JsonObject
-        if (found == null || answer["errorsWhileComputingFlags"].isTrue) return false
+        if (found == null || answer["errorsWhileComputingFlags"].isTrue || answer.isOverQuota) {
+            return false
+        }
         val on = found.filterValues { (it as? JsonObject)?.get("enabled").isTrue }.keys
         oneAtATime.withLock { store.write(store.read().copy(flags = on)) }
         flags.value = on
@@ -187,6 +190,10 @@ private fun String.toJson(): JsonObject? = try {
 } catch (_: SerializationException) {
     null
 }
+
+/** PostHog leaves the flags out then and calls it no error. */
+private val JsonObject.isOverQuota: Boolean
+    get() = JsonPrimitive("feature_flags") in (get("quotaLimited") as? JsonArray).orEmpty()
 
 private val JsonElement?.isTrue: Boolean get() = (this as? JsonPrimitive)?.booleanOrNull == true
 

@@ -3,6 +3,7 @@ package io.github.ezio4518.questline.logging
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -31,5 +32,28 @@ class StackWithoutMessagesTest {
         assertEquals("java.lang.IllegalArgumentException", report.cause?.message)
         assertArrayEquals(outer.stackTrace, report.stackTrace)
         assertFalse(report.stackTraceToString().contains("visa"))
+    }
+
+    @Test
+    fun suppressedOnesAreThereWithoutTheirMessages() {
+        val crash = IllegalStateException("Submit visa form")
+        crash.addSuppressed(IllegalArgumentException("Submit visa form"))
+
+        val stack = crash.stackWithoutMessages()
+
+        assertTrue(stack.contains("Suppressed: java.lang.IllegalArgumentException\n"))
+        assertFalse(stack.contains("visa"))
+    }
+
+    @Test
+    fun aCircleOfCausesEnds() {
+        val inner = IllegalArgumentException()
+        val outer = IllegalStateException(inner)
+        inner.initCause(outer)
+
+        val report = outer.withoutMessages()
+
+        assertEquals("java.lang.IllegalArgumentException", report.cause?.message)
+        assertNull(report.cause?.cause)
     }
 }

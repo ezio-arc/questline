@@ -11,7 +11,10 @@ import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
-/** Supabase cuts an answer off after so many rows, and doesn't say so. */
+/**
+ * Supabase cuts an answer off after so many rows, and doesn't say so. "Max rows" in the settings of
+ * the project must not be lower, or the rest of a push would be lost.
+ */
 internal const val PAGE = 1000
 
 /** The functions and tables of `supabase/migrations`, for the user [userId]. */
@@ -36,7 +39,7 @@ class SupabaseSyncClient(
         } while (!isLast)
         return Pull(
             rows = rows.map { (key, row) -> SyncRow(key, row.body) },
-            revision = if (rows.isEmpty()) newest() else from
+            revision = from
         )
     }
 
@@ -45,8 +48,9 @@ class SupabaseSyncClient(
             "&order=revision,kind,id&limit=$PAGE"
     )
 
-    override suspend fun newest(): Long =
-        get<List<Head>>("sync_head?select=revision").firstOrNull()?.revision ?: 0
+    // All columns, because a server that is not up to date yet would refuse a new one by name.
+    override suspend fun newest(): Head = get<List<HeadRow>>("sync_head?select=*").firstOrNull()
+        ?.let { Head(it.revision, it.epoch) } ?: Head(0)
 
     override suspend fun push(known: Long, rows: List<SyncRow>): Long? {
         val body = buildJsonObject {
@@ -68,8 +72,10 @@ class SupabaseSyncClient(
         account.call(userId) { supabase.get("rest/v1/$path", it) }.read()
 }
 
+private val json = Json { ignoreUnknownKeys = true }
+
 private inline fun <reified T> JsonElement.read(): T = try {
-    Json.decodeFromJsonElement(this)
+    json.decodeFromJsonElement(this)
 } catch (_: SerializationException) {
     // Its message quotes the answer, which has the user's tasks.
     throw SyncException(SyncProblem.OTHER)
@@ -79,4 +85,4 @@ private inline fun <reified T> JsonElement.read(): T = try {
 private class Row(val kind: String, val id: String, val revision: Long, val body: JsonObject)
 
 @Serializable
-private class Head(val revision: Long)
+private class HeadRow(val revision: Long, val epoch: String? = null)

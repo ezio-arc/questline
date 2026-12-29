@@ -17,15 +17,14 @@ data class OtherWindow(val level: Int, val area: Area)
 
 /**
  * Whether an app has this display for itself. macOS has no answer of its own for other apps, but
- * the Dock's window is on each display that isn't in full screen, even while the Dock is hidden.
+ * the Dock's window is on each display that isn't in full screen, even while the Dock is hidden. In
+ * Split View, two windows share the width.
  */
 fun Display.isFullScreen(windows: List<OtherWindow>): Boolean {
     val here = windows.filter { area.contains(it.area.middle, it.area.y + it.area.height / 2) }
     return here.none { it.level == DOCK } &&
         here.any {
-            it.level == APPS &&
-                it.area.width >= area.width &&
-                it.area.height >= area.height - menuBar
+            it.level == APPS && it.area.height >= area.height - menuBar
         }
 }
 
@@ -47,6 +46,5 @@ fun windowsOnScreen(mainHeight: Double): List<OtherWindow> {
 
 private fun Map<*, *>.toArea(mainHeight: Double): Area {
     fun number(name: String) = (get(name) as? Number)?.toDouble() ?: 0.0
-    val height = number("Height")
-    return Area(number("X"), mainHeight - number("Y") - height, number("Width"), height)
+    return Area(number("X"), number("Y"), number("Width"), number("Height")).turnedOver(mainHeight)
 }

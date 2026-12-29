@@ -141,6 +141,16 @@ class OnboardingViewModelTest {
     }
 
     @Test
+    fun whoBringsTasksToAMacHearsOfTheNotch() = runPages {
+        saved.remove<IntroStep>("step")
+        add("Gym")
+        val pages = open(IntroStep.ON_MAC)
+        after { pages.signedIn() }
+
+        assertEquals(IntroStep.NOTCH, pages.now.step)
+    }
+
+    @Test
     fun whoSignsInWithoutTasksSeesAllPages() = runPages { pages ->
         after { pages.signedIn() }
         assertEquals(IntroStep.TIERS, pages.now.step)

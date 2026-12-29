@@ -8,10 +8,12 @@ import io.github.ezio4518.questline.core.model.CalendarId
 import io.github.ezio4518.questline.core.model.CalendarSettings
 import io.github.ezio4518.questline.core.model.EventId
 
-private object CalendarKeys {
+internal object CalendarKeys {
     val isOn = booleanPreferencesKey("calendar_is_on")
     val chosen = stringSetPreferencesKey("calendar_chosen")
     val isOffered = booleanPreferencesKey("calendar_is_offered")
+
+    /** The ids are the ones of this device's calendar store. On another one they are other events. */
     val asked = stringSetPreferencesKey("calendar_asked_events")
 }
 

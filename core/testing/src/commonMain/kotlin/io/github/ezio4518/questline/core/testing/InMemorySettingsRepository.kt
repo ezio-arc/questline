@@ -11,8 +11,22 @@ class InMemorySettingsRepository(start: AppSettings = AppSettings()) : SettingsR
     /** Every change is refused, as on a full disk. */
     var isFull = false
 
+    /** What a broken file leaves behind: the defaults, and the wish to get the old ones back. */
+    fun lose() {
+        settings.value = AppSettings(shareUsage = false)
+        wereLost = true
+    }
+
+    private var wereLost = false
+
+    override suspend fun read(): AppSettings = settings.value
+
     override suspend fun update(change: (AppSettings) -> AppSettings): Boolean {
         if (!isFull) settings.update(change)
         return !isFull
+    }
+
+    override suspend fun restoreLost(change: (AppSettings) -> AppSettings) {
+        if (wereLost && update(change)) wereLost = false
     }
 }

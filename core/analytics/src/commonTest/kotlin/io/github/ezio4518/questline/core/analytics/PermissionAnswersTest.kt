@@ -37,7 +37,13 @@ class PermissionAnswersTest {
             found(Permission.OVERLAY, isGranted = true)
         }
 
-        assertEquals(listOf("permission_result {permission=overlay, granted=true}"), tracked)
+        assertEquals(
+            listOf(
+                "permission_asked {permission=overlay}",
+                "permission_result {permission=overlay, granted=true}"
+            ),
+            tracked
+        )
     }
 
     @Test
@@ -48,7 +54,7 @@ class PermissionAnswersTest {
             found(Permission.EXACT_ALARM, isGranted = false)
         }
 
-        assertEquals(listOf("permission_result {permission=exact_alarm, granted=false}"), tracked)
+        assertEquals("permission_result {permission=exact_alarm, granted=false}", tracked.last())
     }
 
     @Test
@@ -59,5 +65,32 @@ class PermissionAnswersTest {
         }
 
         assertEquals(emptyList(), tracked)
+    }
+
+    @Test
+    fun whoeverGetsLostOnAScreenOfThePhoneIsCountedAsAsked() {
+        val tracked = tracked {
+            asked(Permission.OVERLAY)
+            appLeft()
+        }
+
+        assertEquals(listOf("permission_asked {permission=overlay}"), tracked)
+    }
+
+    @Test
+    fun aQuestionAboveTheAppIsCountedWithItsAnswer() {
+        val tracked = tracked {
+            decided(Permission.CALENDAR, isGranted = false)
+            closed(Permission.CALENDAR)
+        }
+
+        assertEquals(
+            listOf(
+                "permission_asked {permission=calendar}",
+                "permission_result {permission=calendar, granted=false}",
+                "permission_asked {permission=calendar}"
+            ),
+            tracked
+        )
     }
 }

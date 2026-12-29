@@ -1,6 +1,7 @@
 import org.apache.tools.ant.filters.ReplaceTokens
 import org.gradle.api.tasks.Exec
 import org.gradle.api.tasks.Sync
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -15,8 +16,10 @@ val ignoreXcodeVersion = "ignoreXcodeVersionCheck=true"
 kotlin {
     macosArm64 {
         compilations.named("main") {
-            cinterops.register("hotkey") {
-                extraOpts("-Xoverride-konan-properties", ignoreXcodeVersion)
+            listOf("hotkey", "systemlog").forEach { name ->
+                cinterops.register(name) {
+                    extraOpts("-Xoverride-konan-properties", ignoreXcodeVersion)
+                }
             }
         }
         binaries {
@@ -67,6 +70,11 @@ kotlin {
     }
 }
 
+tasks.withType<KotlinNativeTest>().configureEach {
+    // A test opens the files of the app, which must not be the ones of whoever runs it.
+    environment("CFFIXED_USER_HOME", layout.buildDirectory.dir("test-home").get().asFile.path)
+}
+
 // The framework of the language model is for Swift alone, so it has a program of its own.
 val titleProgram = layout.buildDirectory.file("swift/title")
 val compileTitle = tasks.register<Exec>("compileTitle") {
@@ -85,6 +93,9 @@ val compileTitle = tasks.register<Exec>("compileTitle") {
     )
 }
 
+val macFont = configurations.create("macFont") { isCanBeConsumed = false }
+dependencies { macFont(project(path = ":feature:components", configuration = macFont.name)) }
+
 // The program, its font and its description, in the folder that macOS calls an app.
 val contents = layout.buildDirectory.dir("Questline.app/Contents")
 val layOutApp = tasks.register<Sync>("layOutApp") {
@@ -98,7 +109,7 @@ val layOutApp = tasks.register<Sync>("layOutApp") {
     inputs.property("tokens", tokens)
     from("src/bundle/Info.plist") { filter<ReplaceTokens>("tokens" to tokens) }
     from("src/bundle/Questline.icns") { into("Resources") }
-    from("../feature/components/src/androidMain/res/font/space_grotesk.ttf") { into("Resources") }
+    from(macFont) { into("Resources") }
     from(tasks.named("linkReleaseExecutableMacosArm64")) {
         include("Questline.kexe")
         rename { "Questline" }

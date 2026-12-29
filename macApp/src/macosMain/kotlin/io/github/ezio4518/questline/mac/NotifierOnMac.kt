@@ -10,13 +10,10 @@ import io.github.ezio4518.questline.core.notices.NoticeAction
 import io.github.ezio4518.questline.core.notices.NoticeButton
 import io.github.ezio4518.questline.core.notices.NoticeCard
 import io.github.ezio4518.questline.core.notices.Notifier
+import io.github.ezio4518.questline.core.notices.noticeButtonSets
 import io.github.ezio4518.questline.core.rules.Notice
 import kotlin.concurrent.Volatile
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import platform.UserNotifications.UNMutableNotificationContent
 import platform.UserNotifications.UNNotification
 import platform.UserNotifications.UNNotificationAction
@@ -55,8 +52,7 @@ internal data class NoticeAnswer(
 /** The notifications of macOS. */
 internal class NotifierOnMac(
     private val center: UNUserNotificationCenter,
-    private val logger: Logger,
-    private val scope: CoroutineScope
+    private val logger: Logger
 ) : Notifier {
     /** Called on the main thread. */
     var onAnswer: (NoticeAnswer) -> Unit = {}
@@ -65,15 +61,14 @@ internal class NotifierOnMac(
     @Volatile
     private var wanted = emptySet<String>()
 
-    /** By their ids, which are their buttons. macOS has to know all that are in use. */
-    @Volatile
-    private var categories = emptyMap<String, UNNotificationCategory>()
-
     // The center itself holds it only weakly.
     private val answers = Answers()
 
     init {
         center.delegate = answers
+        // Once and all of them. Each call replaces the ones before, and a notification from before
+        // the last start would lose its buttons.
+        center.setNotificationCategories(noticeButtonSets.map { it.toCategory() }.toSet())
     }
 
     override fun show(card: NoticeCard, isSilent: Boolean) {
@@ -82,20 +77,13 @@ internal class NotifierOnMac(
             setTitle(card.title)
             setBody(card.text)
             setThreadIdentifier(notice.kind.name)
-            setCategoryIdentifier(categoryOf(card.buttons))
+            setCategoryIdentifier(card.buttons.categoryId)
             setUserInfo(notice.facts())
             if (!isSilent) setSound(UNNotificationSound.defaultSound)
         }
         val request = UNNotificationRequest.requestWithIdentifier(notice.key, content, null)
         center.addNotificationRequest(request) { problem ->
             if (problem != null) logger.warn(NotifierEvent.NOTICE_NOT_SHOWN)
-        }
-        if (notice is Notice.EventSoon) {
-            scope.launch {
-                // From its start on, "in 10" would be wrong.
-                delay(notice.minutes.minutes)
-                hide(notice)
-            }
         }
     }
 
@@ -109,21 +97,6 @@ internal class NotifierOnMac(
                 .map { it.request.identifier } - wanted
             center.removeDeliveredNotificationsWithIdentifiers(old)
         }
-    }
-
-    private fun categoryOf(buttons: List<NoticeButton>): String {
-        val id = buttons.joinToString { "${it.action} ${it.label}" }
-        if (id !in categories) {
-            val made = UNNotificationCategory.categoryWithIdentifier(
-                identifier = id,
-                actions = buttons.map { it.toAction() },
-                intentIdentifiers = emptyList<String>(),
-                options = UNNotificationCategoryOptionNone
-            )
-            categories += id to made
-            center.setNotificationCategories(categories.values.toSet())
-        }
-        return id
     }
 
     private inner class Answers :
@@ -151,18 +124,24 @@ internal class NotifierOnMac(
     }
 }
 
-private fun NoticeButton.toAction(): UNNotificationAction {
-    val opensApp = action == NoticeAction.PUSH_IN_APP || action == NoticeAction.OPEN
-    return UNNotificationAction.actionWithIdentifier(
-        identifier = action.name,
-        title = label,
-        options = if (opensApp) {
-            UNNotificationActionOptionForeground
-        } else {
-            UNNotificationActionOptionNone
-        }
-    )
-}
+private val List<NoticeButton>.categoryId get() = joinToString { "${it.action} ${it.label}" }
+
+private fun List<NoticeButton>.toCategory() = UNNotificationCategory.categoryWithIdentifier(
+    identifier = categoryId,
+    actions = map { it.toAction() },
+    intentIdentifiers = emptyList<String>(),
+    options = UNNotificationCategoryOptionNone
+)
+
+private fun NoticeButton.toAction() = UNNotificationAction.actionWithIdentifier(
+    identifier = action.name,
+    title = label,
+    options = if (action.opensApp) {
+        UNNotificationActionOptionForeground
+    } else {
+        UNNotificationActionOptionNone
+    }
+)
 
 /** All that [toAnswer] needs, because the app can have restarted by then. */
 internal fun Notice.facts(): Map<Any?, String> = buildMap {

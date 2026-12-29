@@ -207,7 +207,7 @@ private fun About(about: AboutApp, texts: SettingsTexts, onChange: OnChange) {
         ValueRow(
             title = words.onboarding.again,
             value = "",
-            onClick = { onChange { it.copy(intro = Intro.OPEN) } },
+            onClick = { onChange { it.copy(intro = Intro.OPEN_AGAIN) } },
             detail = words.onboarding.againDetail
         )
         Text(

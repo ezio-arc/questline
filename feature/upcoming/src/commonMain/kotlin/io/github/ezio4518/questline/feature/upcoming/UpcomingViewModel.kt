@@ -8,6 +8,7 @@ import io.github.ezio4518.questline.core.model.CalendarProblem
 import io.github.ezio4518.questline.core.model.CalendarSnapshot
 import io.github.ezio4518.questline.core.model.EventId
 import io.github.ezio4518.questline.core.model.problem
+import io.github.ezio4518.questline.core.rules.Now
 import io.github.ezio4518.questline.core.rules.UPCOMING_DAYS
 import io.github.ezio4518.questline.core.rules.upcoming
 import io.github.ezio4518.questline.feature.components.MeetingState
@@ -22,7 +23,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 
 /**
@@ -52,7 +52,7 @@ class UpcomingViewModel(
                 .takeIf { calendar is CalendarSnapshot.Connected }
             val meetings = days.map { it.key }
                 .mapNotNull { date ->
-                    calendar.knownOn(date, lastRead, now.zone)?.let { date to it }
+                    calendar.knownOn(date, lastRead, now)?.let { date to it }
                 }
                 .toMap()
             UpcomingState(now.today, days, meetings.askOnce(), calendar.problem, lastRead)
@@ -61,10 +61,10 @@ class UpcomingViewModel(
 }
 
 /** Null when they aren't known. Without a calendar there are none to know of. */
-private fun CalendarSnapshot.knownOn(date: LocalDate, lastRead: LocalDate?, zone: TimeZone) = when {
+private fun CalendarSnapshot.knownOn(date: LocalDate, lastRead: LocalDate?, now: Now) = when {
     this is CalendarSnapshot.Off -> emptyList()
     lastRead == null || date > lastRead -> null
-    else -> meetingsOn(date, zone)
+    else -> meetingsOn(date, now)
 }
 
 /** A repeating event is there on many days, and the question stands only at the first of them. */

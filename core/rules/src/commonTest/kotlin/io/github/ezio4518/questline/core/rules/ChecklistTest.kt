@@ -62,6 +62,16 @@ class ChecklistTest {
     }
 
     @Test
+    fun anItemHasTheLimitsOfATitle() {
+        assertEquals(
+            listOf<Effect>(Refuse(Refusal.TITLE_TOO_LONG)),
+            decide(withItems(0), Command.AddItem(a, "x".repeat(141)), stepContext())
+        )
+        val state = withItems(0).run(Command.AddItem(a, "Call\u0000 mum"))
+        assertEquals(listOf("Call mum"), state.titles(a))
+    }
+
+    @Test
     fun anItemCanBeTickedAndUnticked() {
         val state = withItems(1)
         val id = state.checklist.single().id

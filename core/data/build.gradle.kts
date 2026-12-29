@@ -1,3 +1,5 @@
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
+
 plugins {
     alias(libs.plugins.questline.kmp.library)
     alias(libs.plugins.kotlin.serialization)
@@ -56,4 +58,9 @@ ktlint {
 room3 {
     // Each version of the tables is saved here, so that a migration can be tested against it.
     schemaDirectory("$projectDir/schemas")
+}
+
+tasks.withType<KotlinNativeTest>().configureEach {
+    // A test opens the files of the app, which must not be the ones of whoever runs it.
+    environment("CFFIXED_USER_HOME", layout.buildDirectory.dir("test-home").get().asFile.path)
 }
