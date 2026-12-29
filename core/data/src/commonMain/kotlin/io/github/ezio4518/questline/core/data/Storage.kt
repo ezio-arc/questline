@@ -34,6 +34,8 @@ class Storage internal constructor(
     val sync: SyncStore = RoomSyncStore(database, settings, clock)
     private val tables = syncedTables(database, settings, clock)
 
+    fun close() = database.close()
+
     /**
      * Every task that isn't deleted, the finished ones of long ago too. Day by day in the user's own
      * order, and the Vault last.

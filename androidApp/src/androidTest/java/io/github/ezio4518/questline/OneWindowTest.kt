@@ -6,6 +6,9 @@ import android.content.Intent
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
 import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.runner.lifecycle.ActivityLifecycleCallback
+import androidx.test.runner.lifecycle.ActivityLifecycleMonitorRegistry
+import androidx.test.runner.lifecycle.Stage
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -19,15 +22,20 @@ class OneWindowTest {
 
     private val context: Context = InstrumentationRegistry.getInstrumentation().targetContext
 
+    private fun startFromLauncher() = context.startActivity(
+        context.packageManager.getLaunchIntentForPackage(context.packageName)
+    )
+
     /** Android opens a second window when the first start was not one of the launcher. */
     @Test
     fun theLauncherOpensTheSameWindowAgain() {
         ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)).use {
             app.waitForText("Submit visa form")
-            val fromLauncher = context.packageManager.getLaunchIntentForPackage(context.packageName)
+            var isBack = false
+            it.onActivity { activity -> activity.addOnNewIntentListener { isBack = true } }
 
-            context.startActivity(fromLauncher)
-            Thread.sleep(2_000)
+            startFromLauncher()
+            app.waitUntil(5_000) { isBack }
 
             val manager = context.getSystemService(ActivityManager::class.java)
             assertEquals(listOf(1), manager.appTasks.map { it.taskInfo?.numActivities })
@@ -47,10 +55,20 @@ class OneWindowTest {
             }
             app.waitForText("Call the bank")
 
-            context.startActivity(
-                context.packageManager.getLaunchIntentForPackage(context.packageName)
-            )
-            Thread.sleep(2_000)
+            var hasSecondWindowEnded = false
+            val stages = ActivityLifecycleMonitorRegistry.getInstance()
+            val watch = ActivityLifecycleCallback { activity, stage ->
+                if (activity is MainActivity &&
+                    stage == Stage.DESTROYED
+                ) {
+                    hasSecondWindowEnded = true
+                }
+            }
+            InstrumentationRegistry.getInstrumentation()
+                .runOnMainSync { stages.addLifecycleCallback(watch) }
+
+            startFromLauncher()
+            app.waitUntil(5_000) { hasSecondWindowEnded }
 
             app.waitForText("Call the bank")
             val manager = context.getSystemService(ActivityManager::class.java)

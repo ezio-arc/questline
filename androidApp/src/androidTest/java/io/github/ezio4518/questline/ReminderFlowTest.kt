@@ -22,8 +22,11 @@ import io.github.ezio4518.questline.core.notices.Notifier
 import io.github.ezio4518.questline.core.rules.Notice
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.plus
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -68,6 +71,24 @@ class ReminderFlowTest {
     }
 
     @Test
+    fun snoozeTakesTheReminderAwayAndLeavesTheTask() {
+        val before = task(GYM)
+        remindOf(GYM, NoticeAction.SNOOZE)
+        reminder().actions.single().actionIntent.send()
+        waitFor { reminders().isEmpty() }
+        assertEquals(before.plannedDate to before.status, task(GYM).run { plannedDate to status })
+    }
+
+    @Test
+    fun aPushThatNeedsNoAnswerMovesTheTaskToTomorrow() {
+        data.changeTo(GYM) { copy(tier = Tier.SIDE) }
+        val tomorrow = task(GYM).plannedDate?.plus(1, DateTimeUnit.DAY)
+        remindOf(GYM, NoticeAction.PUSH)
+        reminder().actions.single().actionIntent.send()
+        waitFor { task(GYM).plannedDate == tomorrow && reminders().isEmpty() }
+    }
+
+    @Test
     fun aThirdPushOpensFinalBoss() {
         data.changeTo(GYM) { copy(tier = Tier.SIDE, pushCount = 2) }
         remindOf(GYM, NoticeAction.PUSH_IN_APP)
@@ -93,12 +114,12 @@ class ReminderFlowTest {
 
     private fun remindOf(title: String, action: NoticeAction) {
         data.changeTo(title) { copy(reminderTime = DAY_START) }
-        // A tick from before the change would take the notification away again.
-        runBlocking { GlobalContext.get().get<NoticeEngine>().tick() }
         show(Notice.Reminder(task(title)), NoticeButton(action, action.name))
     }
 
     private fun show(notice: Notice, vararg buttons: NoticeButton) {
+        // A tick that SampleTasks started would take the notification away again.
+        runBlocking { GlobalContext.get().get<NoticeEngine>().tick() }
         val card = NoticeCard(notice, "Test", notice.key, text = "", buttons.toList())
         GlobalContext.get().get<Notifier>().show(card, isSilent = false)
         waitFor { reminders().size == 1 }

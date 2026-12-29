@@ -30,6 +30,7 @@ import org.junit.Test
 /** The database file on a real Android, with the SQLite that ships inside the app. */
 class TaskRepositoryOnPhoneTest {
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
+        .applicationContext
 
     @Before
     @After
@@ -44,11 +45,13 @@ class TaskRepositoryOnPhoneTest {
         val rules = RuleContext(now) { UUID.randomUUID().toString() }
 
         val settings = InMemorySettings()
-        openStorage(context, settings, FILE).tasks.run(
+        val storage = openStorage(context, settings, FILE)
+        storage.tasks.run(
             Command.Add(NewTask(TaskDetails(title), now.today)),
             Settings(),
             rules
         )
+        storage.close()
 
         val tasks = openStorage(context, settings, FILE).tasks.state.first().tasks
         assertEquals(1, tasks.count { it.title == title })
