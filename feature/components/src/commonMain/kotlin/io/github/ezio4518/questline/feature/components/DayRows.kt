@@ -72,7 +72,7 @@ private fun Settings.of(time: DayTime) = when (time) {
 }
 
 private fun Settings.with(time: DayTime, value: LocalTime) = when (time) {
-    DayTime.BOUNDARY -> copy(dayBoundary = value)
+    DayTime.BOUNDARY -> copy(dayBoundary = minOf(value, Settings.LATEST_DAY_BOUNDARY))
     DayTime.WAKE -> copy(wake = value)
     DayTime.SLEEP -> copy(sleep = value)
 }

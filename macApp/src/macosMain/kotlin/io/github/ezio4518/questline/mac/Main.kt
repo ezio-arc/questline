@@ -35,7 +35,7 @@ import io.github.ezio4518.questline.feature.components.QuickAddInput
 import io.github.ezio4518.questline.feature.components.TaskAction
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.isDark
-import io.github.ezio4518.questline.feature.onboarding.openIntroForNewUser
+import io.github.ezio4518.questline.feature.onboarding.openIntroOnNewDevice
 import io.github.ezio4518.questline.feature.panel.NotchPlace
 import io.github.ezio4518.questline.feature.panel.NotchRoute
 import io.github.ezio4518.questline.feature.panel.NotchTheme
@@ -121,7 +121,7 @@ private class QuestlineOnMac(private val koin: Koin) {
         sync.start()
         updates.start()
         scope.launch {
-            repository.openIntroForNewUser(quests)
+            repository.openIntroOnNewDevice()
             if (byUser) open()
         }
         scope.launch {

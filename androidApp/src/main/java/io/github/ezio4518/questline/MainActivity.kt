@@ -43,7 +43,7 @@ import io.github.ezio4518.questline.core.rules.TitleWriter
 import io.github.ezio4518.questline.feature.components.TaskAction
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.isDark
-import io.github.ezio4518.questline.feature.onboarding.openIntroForNewUser
+import io.github.ezio4518.questline.feature.onboarding.openIntroOnNewDevice
 import io.github.ezio4518.questline.feature.prompts.PromptsViewModel
 import io.github.ezio4518.questline.feature.rituals.OpenRitual
 import io.github.ezio4518.questline.feature.shell.Offer
@@ -129,7 +129,7 @@ class MainActivity : ComponentActivity() {
             }
         }
         lifecycleScope.launch {
-            settingsRepository.openIntroForNewUser(quests)
+            settingsRepository.openIntroOnNewDevice()
             knowsUser = true
         }
         // After a turn of the phone, the intent is still the old one.

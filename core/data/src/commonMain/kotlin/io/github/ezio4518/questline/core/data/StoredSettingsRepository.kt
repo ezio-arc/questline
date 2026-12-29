@@ -1,5 +1,6 @@
 package io.github.ezio4518.questline.core.data
 
+import androidx.datastore.core.DataMigration
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.IOException
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
@@ -10,6 +11,7 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.mutablePreferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import io.github.ezio4518.questline.core.logging.Logger
 import io.github.ezio4518.questline.core.logging.error
@@ -18,45 +20,143 @@ import io.github.ezio4518.questline.core.model.Intro
 import io.github.ezio4518.questline.core.model.Settings
 import io.github.ezio4518.questline.core.model.ThemeMode
 import io.github.ezio4518.questline.core.model.WordingMode
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.retryWhen
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.datetime.LocalTime
 import okio.Path.Companion.toPath
 
 internal const val SETTINGS_NAME = "settings.preferences_pb"
+internal const val DEVICE_SETTINGS_NAME = "device.preferences_pb"
 
-/** [SettingsRepository] in a small file. A broken file starts again with the defaults. */
+private val READ_AGAIN = 5.seconds
+
+/** After a broken file, until [StoredSettingsRepository.restoreLost]. */
+private val WERE_LOST = booleanPreferencesKey("were_lost")
+
+/** Nobody can tell any more whether the user said no to it. */
+private fun withoutAnswers(): MutablePreferences = mutablePreferencesOf(Keys.shareUsage to false)
+
+/**
+ * [SettingsRepository] in two small files.
+ *
+ * @param device holds what is only true on this device, so it stays out of a backup by the system.
+ */
 internal class StoredSettingsRepository(
-    private val store: DataStore<Preferences>,
+    private val shared: DataStore<Preferences>,
+    private val device: DataStore<Preferences>,
     private val logger: Logger
 ) : SettingsRepository {
-    /** @param path is asked for on the first read, because to find a folder can be slow. */
-    constructor(path: () -> String, logger: Logger) : this(
-        PreferenceDataStoreFactory.createWithPath(
-            corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() }
-        ) { path().toPath() },
-        logger
-    )
+    private val oneAtATime = Mutex()
 
-    override val settings: Flow<AppSettings> = store.data
-        .catch { e ->
-            if (e !is IOException) throw e
-            logger.error(Event.SETTINGS_NOT_READ, e)
-            emit(emptyPreferences())
-        }
-        .map { it.toModel() }
-        .distinctUntilChanged()
+    override val settings: Flow<AppSettings> =
+        combine(shared.readable(withoutAnswers()), device.readable(emptyPreferences())) { a, b ->
+            (a and b).toModel()
+        }.distinctUntilChanged()
+
+    override suspend fun read(): AppSettings = stored().toModel()
 
     override suspend fun update(change: (AppSettings) -> AppSettings): Boolean = try {
-        store.edit { it.save(change(it.toModel())) }
+        oneAtATime.withLock { save(change) }
         true
     } catch (e: IOException) {
         logger.error(Event.SETTINGS_NOT_SAVED, e)
         false
     }
+
+    override suspend fun restoreLost(change: (AppSettings) -> AppSettings) {
+        if (stored()[WERE_LOST] == true && update(change)) shared.edit { it.remove(WERE_LOST) }
+    }
+
+    private suspend fun stored(): Preferences = shared.data.first() and device.data.first()
+
+    /** Only what is different. A default that nobody touched can then still change in an update. */
+    private suspend fun save(change: (AppSettings) -> AppSettings) {
+        val old = stored().toModel()
+        val before = old.toPreferences()
+        val after = change(old).toPreferences()
+        val changed = (before.keys + after.keys).filter { before[it] != after[it] }
+        val (ofDevice, ofUser) = changed.partition { it in ON_THIS_DEVICE }
+        for ((store, keys) in listOf(shared to ofUser, device to ofDevice)) {
+            if (keys.isNotEmpty()) store.edit { file -> keys.forEach { file.put(it, after[it]) } }
+        }
+    }
+
+    /** Never ends, so a screen follows again as soon as the file can be read. */
+    private fun DataStore<Preferences>.readable(fallback: Preferences): Flow<Preferences> =
+        data.retryWhen { e, attempt ->
+            if (e !is IOException) return@retryWhen false
+            if (attempt == 0L) logger.error(Event.SETTINGS_NOT_READ, e)
+            emit(fallback)
+            delay(READ_AGAIN)
+            true
+        }
 }
+
+/** The paths are asked for on the first read, because to find a folder can be slow. */
+internal fun storedSettings(
+    shared: () -> String,
+    device: () -> String,
+    logger: Logger,
+    scope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+): SettingsRepository {
+    fun open(
+        path: () -> String,
+        migrations: List<DataMigration<Preferences>>,
+        fallback: () -> Preferences
+    ) = PreferenceDataStoreFactory.createWithPath(
+        corruptionHandler = ReplaceFileCorruptionHandler { e ->
+            logger.error(Event.SETTINGS_LOST, e)
+            fallback()
+        },
+        migrations = migrations,
+        scope = scope
+    ) { path().toPath() }
+
+    val user = open(shared, emptyList()) { withoutAnswers().apply { this[WERE_LOST] = true } }
+    val own = open(device, listOf(FromOneFile(user)), ::emptyPreferences)
+    return StoredSettingsRepository(user, own, logger)
+}
+
+/** Older versions kept everything in one file. */
+private class FromOneFile(private val old: DataStore<Preferences>) : DataMigration<Preferences> {
+    override suspend fun shouldMigrate(currentData: Preferences): Boolean =
+        ON_THIS_DEVICE.any { it in old.data.first() }
+
+    override suspend fun migrate(currentData: Preferences): Preferences {
+        val moved = old.data.first().asMap().filterKeys { it in ON_THIS_DEVICE }
+        return currentData.toMutablePreferences().apply {
+            (moved - currentData.asMap().keys).forEach { (key, value) -> put(key, value) }
+        }
+    }
+
+    override suspend fun cleanUp() {
+        old.edit { file -> ON_THIS_DEVICE.forEach { file.remove(it) } }
+    }
+}
+
+private infix fun Preferences.and(device: Preferences): Preferences =
+    toMutablePreferences().apply { device.asMap().forEach { (key, value) -> put(key, value) } }
+
+@Suppress("UNCHECKED_CAST")
+private fun MutablePreferences.put(key: Preferences.Key<*>, value: Any?) {
+    if (value == null) remove(key) else this[key as Preferences.Key<Any>] = value
+}
+
+private fun AppSettings.toPreferences(): Map<Preferences.Key<*>, Any> =
+    mutablePreferencesOf().also { it.save(this) }.asMap()
+
+private val ON_THIS_DEVICE: Set<Preferences.Key<*>> = setOf(Keys.intro, CalendarKeys.asked)
 
 private object Keys {
     val dayBoundary = stringPreferencesKey("day_boundary")
@@ -77,7 +177,8 @@ private fun Preferences.toModel(): AppSettings {
     val default = AppSettings()
     return AppSettings(
         rules = Settings(
-            dayBoundary = time(Keys.dayBoundary) ?: default.rules.dayBoundary,
+            dayBoundary = (time(Keys.dayBoundary) ?: default.rules.dayBoundary)
+                .coerceAtMost(Settings.LATEST_DAY_BOUNDARY),
             wake = time(Keys.wake) ?: default.rules.wake,
             sleep = time(Keys.sleep) ?: default.rules.sleep,
             mainQuestCap = (this[Keys.mainQuestCap] ?: default.rules.mainQuestCap)

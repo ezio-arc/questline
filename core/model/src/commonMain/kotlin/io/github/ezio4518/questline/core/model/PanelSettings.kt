@@ -19,7 +19,8 @@ data class PanelSettings(
 /**
  * The strip at the edge that the panel is pulled out by. The sizes are in dp.
  *
- * @property position how far down, in percent of the screen.
+ * @property position how far down, in percent of the way between the highest and the lowest place that
+ * the handle can have.
  * @property touchWidth the part that feels the finger, and [visibleWidth] the part that is drawn.
  * @property opacity in percent.
  */
