@@ -85,6 +85,7 @@ class AccountViewModelTest {
     private var unsent = 0
     private var erased = 0
     private var disconnected = 0
+    private var canDisconnect = true
     private var forgotten = 0
 
     private val proof = object : GoogleLogin {
@@ -101,7 +102,10 @@ class AccountViewModelTest {
             if (isEmptied) erased++ else unsent--
             isEmptied
         },
-        disconnect = { disconnected++ }
+        disconnect = {
+            disconnected++
+            canDisconnect
+        }
     )
 
     @BeforeTest
@@ -254,6 +258,18 @@ class AccountViewModelTest {
         model.signOut(proof, removeTasks = true)
         runCurrent()
         assertEquals(listOf(1, 1, 1), listOf(erased, disconnected, forgotten))
+        assertNull(sessions.saved)
+    }
+
+    @Test
+    fun aTokenThatStaysIsNotKeptFromTheUser() = runTest(main) {
+        val model = signedIn()
+        canDisconnect = false
+
+        model.signOut(proof, removeTasks = true)
+        runCurrent()
+
+        assertEquals(AccountProblem.TOKENS_STAY, model.now.problem)
         assertNull(sessions.saved)
     }
 

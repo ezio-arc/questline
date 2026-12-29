@@ -18,12 +18,16 @@ internal class FakeWeb {
     val requests = mutableListOf<HttpRequestData>()
     var isOnline = true
 
+    /** Comes before what [put] gave. Null leaves the answer to that. */
+    var answer: (HttpRequestData) -> String? = { null }
+
     val web = Web(
         HttpClient(
             MockEngine { request ->
                 if (!isOnline) throw IOException("no network")
                 requests += request
                 val address = request.url.toString()
+                answer(request)?.let { return@MockEngine respond(it) }
                 val answer = answers[address] ?: answers[address.substringBefore('?')]
                     ?: Answer("{}", HttpStatusCode.NotFound, headersOf())
                 respond(answer.body, answer.status, answer.headers)

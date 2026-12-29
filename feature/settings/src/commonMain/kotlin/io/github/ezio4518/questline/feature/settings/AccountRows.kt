@@ -164,6 +164,7 @@ fun AccountProblem.text(): String = when (this) {
     AccountProblem.NO_GOOGLE -> AccountTexts.NO_GOOGLE
     AccountProblem.SIGN_IN_FAILED -> AccountTexts.SIGN_IN_FAILED
     AccountProblem.NOT_REMOVED -> AccountTexts.NOT_REMOVED
+    AccountProblem.TOKENS_STAY -> AccountTexts.TOKENS_STAY
     AccountProblem.DELETE_OFFLINE -> AccountTexts.DELETE_OFFLINE
     AccountProblem.NOT_DELETED -> AccountTexts.NOT_DELETED
 }

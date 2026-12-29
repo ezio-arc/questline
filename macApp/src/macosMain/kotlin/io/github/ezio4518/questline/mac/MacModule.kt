@@ -9,9 +9,8 @@ import io.github.ezio4518.questline.core.analytics.PostHogOverHttp
 import io.github.ezio4518.questline.core.analytics.UsageNotesStore
 import io.github.ezio4518.questline.core.analytics.UsageSender
 import io.github.ezio4518.questline.core.connect.ConnectionStore
-import io.github.ezio4518.questline.core.connect.GitHubConnector
-import io.github.ezio4518.questline.core.connect.JiraConnector
 import io.github.ezio4518.questline.core.connect.Web
+import io.github.ezio4518.questline.core.connect.connectors
 import io.github.ezio4518.questline.core.data.Backup
 import io.github.ezio4518.questline.core.data.CalendarFeed
 import io.github.ezio4518.questline.core.data.Connections
@@ -102,7 +101,7 @@ internal val macModule = module {
     single<ConnectionStore> { ConnectionsInKeychain(get()) }
     single {
         Connections(
-            listOf(JiraConnector(get()), GitHubConnector(get())),
+            connectors(get()),
             get(),
             get(),
             get(),

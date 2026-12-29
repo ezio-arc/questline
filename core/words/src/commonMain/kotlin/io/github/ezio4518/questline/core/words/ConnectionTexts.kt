@@ -19,7 +19,12 @@ object ConnectionTexts {
     const val UPDATE_FIRST =
         "Update Questline on your other devices first. An older one stops its sync until you do."
 
-    const val WRONG_SITE = "There is no Jira at this address. It looks like $SITE_EXAMPLE."
+    const val WRONG_SITE =
+        "There is no Jira at this address. It looks like $SITE_EXAMPLE, also when your company " +
+            "uses a domain of its own."
+    const val MOVED =
+        "This site has a new address. Open Jira in the browser, and connect with the address " +
+            "that you see there."
     const val WRONG_TOKEN = "This token doesn't work. Check that you copied all of it."
     const val WRONG_LOGIN = "The email and the token don't fit together, or the token has ended."
     const val ENDED = "The token has ended or was taken back. Connect again with a new one."
@@ -27,6 +32,11 @@ object ConnectionTexts {
     const val OFFLINE_NOW = "No connection. Questline tries again by itself."
     const val BUSY = "The service is busy. Try again in a few minutes."
     const val NOT_SAVED = "This device couldn't store the token safely, so nothing was connected."
+    const val NOT_DISCONNECTED =
+        "The token couldn't be removed from this device. Please try again."
+    const val SOME_ITEMS =
+        "Some items couldn't be checked, so Questline can't tell yet whether they are done. It " +
+            "tries again by itself."
     const val FAILED = "That didn't work. Please try again."
     const val FAILED_NOW = "The last look didn't work. Questline tries again by itself."
 
@@ -80,7 +90,7 @@ object ConnectionTexts {
     fun hint(source: InboxSource): String? = when (source) {
         InboxSource.JIRA -> null
         InboxSource.GITHUB ->
-            "An organization may have to approve the token. Until then, you only see public " +
-                "repositories."
+            "Only github.com works, not a GitHub server of your company. An organization may " +
+                "have to approve the token. Until then, you only see public repositories."
     }
 }

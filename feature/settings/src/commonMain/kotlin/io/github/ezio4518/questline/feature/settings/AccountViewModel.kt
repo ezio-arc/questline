@@ -43,6 +43,9 @@ enum class AccountProblem {
     NO_GOOGLE,
     SIGN_IN_FAILED,
     NOT_REMOVED,
+
+    /** The sign-out worked, but a token for another service is still on this device. */
+    TOKENS_STAY,
     DELETE_OFFLINE,
     NOT_DELETED
 }
@@ -135,9 +138,11 @@ class AccountViewModel(
         if (removeTasks && ended == null) {
             AccountProblem.NOT_REMOVED
         } else {
+            val tokensStay = removeTasks && !eraser.disconnect()
+            if (removeTasks) quests.send(Command.OpenApp)
             ended?.let { account.logOut(it) }
             google.forget()
-            null
+            AccountProblem.TOKENS_STAY.takeIf { tokensStay }
         }
     }
 
@@ -148,10 +153,6 @@ class AccountViewModel(
         while (ended == null && triesLeft > 0 && backup.sync() is SyncOutcome.Done) {
             ended = account.signOut(eraser.eraseTasks)
             triesLeft--
-        }
-        if (ended != null) {
-            eraser.disconnect()
-            quests.send(Command.OpenApp)
         }
         return ended
     }

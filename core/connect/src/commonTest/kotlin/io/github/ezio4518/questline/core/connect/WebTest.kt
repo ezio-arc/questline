@@ -1,5 +1,6 @@
 package io.github.ezio4518.questline.core.connect
 
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import kotlin.test.Test
@@ -21,7 +22,7 @@ class WebTest {
             HttpStatusCode.Unauthorized to ConnectProblem.WRONG_TOKEN,
             HttpStatusCode.Forbidden to ConnectProblem.NOT_ALLOWED,
             HttpStatusCode.TooManyRequests to ConnectProblem.BUSY,
-            HttpStatusCode.BadGateway to ConnectProblem.BUSY,
+            HttpStatusCode.BadGateway to ConnectProblem.DOWN,
             HttpStatusCode.BadRequest to ConnectProblem.OTHER
         )
         for ((status, expected) in table) {
@@ -38,6 +39,14 @@ class WebTest {
         assertEquals(ConnectProblem.OTHER, problem())
         fake.isOnline = false
         assertEquals(ConnectProblem.OFFLINE, problem())
+    }
+
+    @Test
+    fun anAnswerFromAnotherHostIsNoAnswer() = runTest {
+        val moved = "https://new.example.com/page"
+        fake.put(PAGE, "", HttpStatusCode.MovedPermanently, headersOf(HttpHeaders.Location, moved))
+        fake.put(moved, "\"hello\"", HttpStatusCode.Unauthorized)
+        assertEquals(ConnectProblem.MOVED, problem())
     }
 
     @Test

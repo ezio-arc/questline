@@ -25,7 +25,8 @@ data class Login(val token: Secret, val site: String = "", val email: String = "
  * A login that the other side accepted. It stays on this device: it is in no backup, no sync and no
  * export.
  *
- * @property account who the user is there. Items of somebody else are never touched with this login.
+ * @property account who the user is there, in the form that the [Connector] gives it. Items of
+ * somebody else are never touched with this login.
  * @property name how the other side calls the user.
  * @property cloudId only for a Jira token with scopes, which works at another address.
  */
@@ -42,8 +43,12 @@ data class Connection(
 
 /** Port for the safe place of this device. */
 interface ConnectionStore {
-    suspend fun read(): List<Connection>
+    /**
+     * @return null when the place doesn't open at the moment. What can never be read again counts as
+     * nothing, so that the user can connect anew.
+     */
+    suspend fun read(): List<Connection>?
 
-    /** @return whether they were saved. */
+    /** @return whether they were saved. An empty list needs no earlier read. */
     suspend fun write(connections: List<Connection>): Boolean
 }

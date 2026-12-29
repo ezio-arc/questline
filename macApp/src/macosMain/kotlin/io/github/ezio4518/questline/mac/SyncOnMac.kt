@@ -37,7 +37,10 @@ internal class SyncOnMac(
             NSWorkspaceDidWakeNotification,
             null,
             null
-        ) { _ -> scope.launch { backup.sync() } }
+        ) { _ ->
+            scope.launch { backup.sync() }
+            scope.launch { connections.refresh() }
+        }
     }
 
     /** The user looks at the list now. */

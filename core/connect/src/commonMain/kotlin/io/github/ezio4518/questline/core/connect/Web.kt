@@ -6,9 +6,11 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.request
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.Url
 import io.ktor.http.isSuccess
 import kotlinx.io.IOException
 import kotlinx.serialization.DeserializationStrategy
@@ -73,6 +75,10 @@ class Web(client: HttpClient = HttpClient()) {
             headers.forEach { (name, value) -> header(name, value) }
             parameters.forEach { (name, value) -> parameter(name, value) }
         }
+        // Ktor leaves the login out when a redirect leads to another host, so its answer says nothing.
+        if (response.request.url.host != Url(url).host) {
+            throw ConnectException(ConnectProblem.MOVED)
+        }
         Answer(response.status, response.headers, response.bodyAsText())
     } catch (e: IOException) {
         throw ConnectException(ConnectProblem.OFFLINE, e)
@@ -87,7 +93,7 @@ class Web(client: HttpClient = HttpClient()) {
 
             status == HttpStatusCode.Forbidden && !isLimited -> ConnectProblem.NOT_ALLOWED
             isLimited || status == HttpStatusCode.TooManyRequests -> ConnectProblem.BUSY
-            status.value >= HttpStatusCode.InternalServerError.value -> ConnectProblem.BUSY
+            status.value >= HttpStatusCode.InternalServerError.value -> ConnectProblem.DOWN
             else -> ConnectProblem.OTHER
         }
 

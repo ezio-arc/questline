@@ -15,6 +15,10 @@ object InboxTexts {
     const val DISMISS = "Dismiss"
     const val UNDO = "Undo"
 
+    /** The tags of a pull request. They are stored with the item. */
+    const val REVIEW = "Review"
+    const val OWN_PULL_REQUEST = "My PR"
+
     fun dismissed(title: String): String = "Dismissed: $title"
 
     /** For TalkBack, because every row has the same buttons. */

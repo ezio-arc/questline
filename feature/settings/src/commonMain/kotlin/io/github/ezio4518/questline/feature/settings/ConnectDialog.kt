@@ -66,31 +66,53 @@ internal fun ConnectDialog(
         title = { Text(ConnectionTexts.connectTo(source)) },
         text = {
             ConnectForm(source, problem, actions.onLinkOpen) {
-                if (asksForSite) {
-                    Field(
-                        value = site,
-                        onValueChange = { site = it },
-                        label = ConnectionTexts.SITE,
-                        example = ConnectionTexts.SITE_EXAMPLE,
-                        type = KeyboardType.Uri
-                    )
-                    Field(
-                        value = email,
-                        onValueChange = { email = it },
-                        label = ConnectionTexts.EMAIL,
-                        type = KeyboardType.Email
-                    )
-                }
-                Field(
-                    value = token,
-                    onValueChange = { token = it },
-                    label = ConnectionTexts.TOKEN,
-                    type = KeyboardType.Password,
+                LoginFields(
+                    login = TypedLogin(token, site, email),
+                    asksForSite = asksForSite,
+                    onChange = {
+                        site = it.site
+                        email = it.email
+                        token = it.token
+                    },
                     onDone = connect
                 )
             }
         },
         properties = DialogProperties(dismissOnClickOutside = false)
+    )
+}
+
+/** What is in the fields. Its token must not get into the saved state either. */
+internal class TypedLogin(val token: String = "", val site: String = "", val email: String = "")
+
+@Composable
+internal fun LoginFields(
+    login: TypedLogin,
+    asksForSite: Boolean,
+    onChange: (TypedLogin) -> Unit,
+    onDone: () -> Unit
+) {
+    if (asksForSite) {
+        Field(
+            value = login.site,
+            onValueChange = { onChange(TypedLogin(login.token, it, login.email)) },
+            label = ConnectionTexts.SITE,
+            example = ConnectionTexts.SITE_EXAMPLE,
+            type = KeyboardType.Uri
+        )
+        Field(
+            value = login.email,
+            onValueChange = { onChange(TypedLogin(login.token, login.site, it)) },
+            label = ConnectionTexts.EMAIL,
+            type = KeyboardType.Email
+        )
+    }
+    Field(
+        value = login.token,
+        onValueChange = { onChange(TypedLogin(it, login.site, login.email)) },
+        label = ConnectionTexts.TOKEN,
+        type = KeyboardType.Password,
+        onDone = onDone
     )
 }
 
@@ -169,6 +191,7 @@ private fun Field(
 
 private fun ConnectProblem.textInForm(source: InboxSource): String = when (this) {
     ConnectProblem.WRONG_SITE -> ConnectionTexts.WRONG_SITE
+    ConnectProblem.MOVED -> ConnectionTexts.MOVED
     ConnectProblem.WRONG_TOKEN -> when (source) {
         InboxSource.JIRA -> ConnectionTexts.WRONG_LOGIN
         InboxSource.GITHUB -> ConnectionTexts.WRONG_TOKEN
@@ -176,7 +199,7 @@ private fun ConnectProblem.textInForm(source: InboxSource): String = when (this)
 
     ConnectProblem.NOT_ALLOWED -> ConnectionTexts.notAllowed(source)
     ConnectProblem.OFFLINE -> ConnectionTexts.OFFLINE
-    ConnectProblem.BUSY -> ConnectionTexts.BUSY
+    ConnectProblem.BUSY, ConnectProblem.DOWN -> ConnectionTexts.BUSY
     ConnectProblem.NOT_SAVED -> ConnectionTexts.NOT_SAVED
-    ConnectProblem.OTHER -> ConnectionTexts.FAILED
+    ConnectProblem.SOME_ITEMS, ConnectProblem.OTHER -> ConnectionTexts.FAILED
 }

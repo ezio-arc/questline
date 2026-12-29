@@ -13,14 +13,14 @@ internal class ConnectionsInKeychain(logger: Logger) : ConnectionStore {
     private val item = KeychainItem(logger, account = "connections")
     private val json = Json { ignoreUnknownKeys = true }
 
-    override suspend fun read(): List<Connection> = withContext(Dispatchers.IO) {
+    override suspend fun read(): List<Connection>? = withContext(Dispatchers.IO) {
         try {
             item.find()?.let { json.decodeFromString<List<Connection>>(it) }.orEmpty()
         } catch (_: SerializationException) {
             // The user can connect again, but not repair this.
             emptyList()
         } catch (_: KeychainRefusedException) {
-            emptyList()
+            null
         }
     }
 

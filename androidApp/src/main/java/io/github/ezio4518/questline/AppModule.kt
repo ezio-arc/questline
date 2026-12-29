@@ -6,9 +6,8 @@ import io.github.ezio4518.questline.core.analytics.Analytics
 import io.github.ezio4518.questline.core.analytics.AnalyticsTracker
 import io.github.ezio4518.questline.core.analytics.PermissionAnswers
 import io.github.ezio4518.questline.core.connect.ConnectionStore
-import io.github.ezio4518.questline.core.connect.GitHubConnector
-import io.github.ezio4518.questline.core.connect.JiraConnector
 import io.github.ezio4518.questline.core.connect.Web
+import io.github.ezio4518.questline.core.connect.connectors
 import io.github.ezio4518.questline.core.data.Backup
 import io.github.ezio4518.questline.core.data.CalendarFeed
 import io.github.ezio4518.questline.core.data.Connections
@@ -115,12 +114,13 @@ val appModule = module {
     single<ConnectionStore> { StoredConnections(androidContext()) }
     single {
         Connections(
-            listOf(JiraConnector(get()), GitHubConnector(get())),
-            get(),
-            get(),
-            get(),
-            get(),
-            get()
+            connectors = connectors(get()),
+            store = get(),
+            inbox = get(),
+            quests = get(),
+            scope = get(),
+            logger = get(),
+            time = TimeInSleep
         )
     }
     single { OwnChanges(get(), get(), get(), get(), get(), get()) }
