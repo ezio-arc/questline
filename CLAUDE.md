@@ -52,7 +52,7 @@ To do: Play Store + trademark search, domain/handle check, logo and icon (must r
 |---|---|---|
 | 1 | Start: Samsung-Edge-Panel-like panel with a todo/priority list, drag-drop, per-day priority, Google + GitHub connected | Explored |
 | 2 | Broadened to an "everything hub" (Calendar, Reminders, Keep, GitHub, Fit…) with our own data model; integrations as plugins | Kept the architecture idea (own core, plugins), narrowed scope |
-| 3 | **GitHub deprioritised**: PRs/reviews have no priority or due date → no planning signal. Jira is better later (has priority + due date) | GitHub → V3; Jira → V2.2 |
+| 3 | **GitHub deprioritised**: PRs/reviews have no priority or due date → no planning signal. Jira is better later (has priority + due date) | GitHub → V3; Jira → V2.2. Changed later: both came with the inbox of V2.2 ([28](docs/adr/0028-inbox.md), [30](docs/adr/0030-github.md)) |
 | 4 | **V1 = app's own priority list + Google Calendar only** | Locked |
 | 5 | Priority system: Must/Flex tiers + drag rank + push escalation | Locked, renamed Main Quest / Side Quest |
 | 6 | Engineering detail paused; focus on product: competitors, V1/V2 cut, design, login, breakage, extensibility, events vs tasks, Gen Z terms | Done |
@@ -70,7 +70,7 @@ To do: Play Store + trademark search, domain/handle check, logo and icon (must r
 - Google Keep integration — **Keep API is Workspace-only, not available for personal Google accounts.** → build own notes later + share-to-app + Takeout import.
 - Google Fit API — **deprecated/being shut down in 2026; use Health Connect (on-device)** for steps/sleep/workouts (V2).
 - Google Reminders — merged into Google Tasks; covered by Google Tasks sync (V2).
-- GitHub in V1/V2 — V3.
+- GitHub in V1. It came in V2.2, for reviews and own pull requests only.
 - Accessibility-service-based panel — not needed; overlay permission is enough and avoids Play policy scrutiny.
 
 ---
@@ -501,14 +501,14 @@ Dashboards: activation funnel, panel share of completions, ghost rate, ritual ad
 - **V2-8 Areas**: done so far: Work and Personal, typed as `#work` / `#personal`, with a filter in Today, the panel and the notch. Still open: own areas (≤10) with colours; optional time-based auto-filter (Work, weekdays 10:00–19:00).
 
 ### V2.2 — Inputs & insights
-- **V2-9 Inbox + connectors**: one Inbox; triage to Today/Vault/Let it go. **Jira first** (priority + due date map to Main/Side suggestion). Gmail starred → Inbox. Connector items never enter Today without user action. GitHub stays V3.
+- **V2-9 Inbox + connectors**: one Inbox; triage to Today/Vault/Let it go. **Jira first** (priority + due date map to Main/Side suggestion). Gmail starred → Inbox. Connector items never enter Today without user action. GitHub is in too: reviews that wait for the user, and own open pull requests. Still open: the Main/Side suggestion from Jira's priority and due date, which needs a new column, and Gmail.
 - **V2-10 Recap**: weekly/monthly W's, Clean sweeps, best day, most-ghosted task, estimate accuracy; shareable "Wrapped"-style card (no titles unless opted in); one honest nudge per recap.
 - **V2-11 Panel 2.0**: swipeable pages (Today, Upcoming, Reps, Inbox); optional second handle on opposite edge; panel styles (glass, solid, minimal).
 
 V2 success: habit active after 2 weeks 40% · Replan applied weekly 20% WAU · widget installed 35% WAU · Inbox triaged <24h 70% · D30 30%.
 
 ### V3+ parking lot
-GitHub, notes / brain-dump (+ Keep share-in, Takeout import), Wear OS tile, AI day planner, accountability buddies, web app, Notion/Todoist import. (iOS moved up to V1.5 — §14a.)
+Notes / brain-dump (+ Keep share-in, Takeout import), Wear OS tile, AI day planner, accountability buddies, web app, Notion/Todoist import. (iOS moved up to V1.5 — §14a.)
 
 ---
 
