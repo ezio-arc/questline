@@ -239,7 +239,7 @@ task or meeting changed · alarm rings · boot · update · clock or time zone c
 - Exact alarms use `SCHEDULE_EXACT_ALARM`, which the user has to give. Google Play keeps `USE_EXACT_ALARM` for alarm clocks and calendars. Without it the alarm still comes (`setAndAllowWhileIdle`), only later.
 - A button of a notification can't say that something went wrong. When its command fails, the app says so at the next look (`Surface.canSpeak`).
 - What was said and what is snoozed is in the file `notices`, which the backup leaves out.
-- **What is said besides reminders**: Lock in (wake + 30 min), Wrap-up (sleep − 1 h), Final Boss (at wake), before a meeting (10 min, **off** at first), calendar stopped (at wake, every day until it is back), panel stopped (once in 24 h). Each has a switch in Settings and its own Android channel, and none comes in the night or long after its time.
+- **What is said besides reminders**: Lock in (wake + 30 min), Wrap-up (sleep − 1 h), Final Boss (at wake), before a meeting (10 min, **off** at first), calendar stopped (at wake, every day until it is back), panel stopped (once in 24 h). Each has a switch in Settings and its own Android channel, and none comes in the night or long after its time. While the user has the app in front, none of the nudges comes: Lock in, Wrap-up, Final Boss, calendar and panel stopped. The screen says the same.
 - **At most 6 a day** (`Thresholds.noticesPerDay`). Reminders and the notice before a meeting always come. A reminder counts towards the 6, the notice before a meeting doesn't, or a day full of meetings would have no room for the evening. After 3 days without the user, only these two are left.
 
 ## 8. Testing & quality gates
