@@ -1,6 +1,7 @@
 package io.github.ezio4518.questline.feature.prompts
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.data.Surface
 import io.github.ezio4518.questline.core.model.EventId
@@ -32,6 +33,7 @@ import kotlin.test.assertNull
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -62,7 +64,21 @@ class PromptsViewModelTest {
     @AfterTest
     fun resetMain() = Dispatchers.resetMain()
 
+    /** An open question waits for its end, and without a last closeApp a test would never end. */
+    private fun runPrompts(test: suspend TestScope.() -> Unit) = runTest(main) {
+        try {
+            test()
+        } finally {
+            closeApp()
+        }
+    }
+
+    private fun closeApp() {
+        if (::viewModel.isInitialized) viewModel.viewModelScope.cancel()
+    }
+
     private fun TestScope.start(task: Task, saved: SavedStateHandle = SavedStateHandle()) {
+        closeApp()
         repository = InMemoryTaskRepository(State(tasks = listOf(task)))
         quests = testQuests(repository, backgroundScope, FakeClock(NOON))
         viewModel = PromptsViewModel(quests, saved, Surface.APP, main)
@@ -84,7 +100,7 @@ class PromptsViewModelTest {
     }
 
     @Test
-    fun aPushSaysWhatHappenedAndCanBeTakenBack() = runTest(main) {
+    fun aPushSaysWhatHappenedAndCanBeTakenBack() = runPrompts {
         start(gym)
 
         act(TaskAction.Push(ID))
@@ -97,7 +113,7 @@ class PromptsViewModelTest {
     }
 
     @Test
-    fun undoIsGoneOnceItWouldTakeBackALaterChange() = runTest(main) {
+    fun undoIsGoneOnceItWouldTakeBackALaterChange() = runPrompts {
         start(gym)
         act(TaskAction.Push(ID))
 
@@ -109,7 +125,7 @@ class PromptsViewModelTest {
     }
 
     @Test
-    fun whatAnotherSurfaceDidIsNotAnnounced() = runTest(main) {
+    fun whatAnotherSurfaceDidIsNotAnnounced() = runPrompts {
         start(gym)
 
         quests.send(Command.Push(ID), Surface.PANEL)
@@ -120,7 +136,7 @@ class PromptsViewModelTest {
     }
 
     @Test
-    fun undoIsAlsoGoneWhenAnotherSurfaceChangedTheTask() = runTest(main) {
+    fun undoIsAlsoGoneWhenAnotherSurfaceChangedTheTask() = runPrompts {
         start(gym)
         act(TaskAction.Push(ID))
 
@@ -132,7 +148,7 @@ class PromptsViewModelTest {
     }
 
     @Test
-    fun undoStaysAfterAChangeOfSomethingElse() = runTest(main) {
+    fun undoStaysAfterAChangeOfSomethingElse() = runPrompts {
         start(gym)
         act(TaskAction.Push(ID))
 
@@ -145,16 +161,101 @@ class PromptsViewModelTest {
     }
 
     @Test
-    fun theSecondPushSaysThatTheTaskWentUp() = runTest(main) {
+    fun theSecondPushSaysThatTheTaskWentUp() = runPrompts {
         start(gym.copy(pushCount = 1))
 
         act(TaskAction.Push(ID))
 
         assertEquals("↻2 Ghosting it 👀 · now in Main Quest", text)
+        val aloud = viewModel.message.value?.aloud?.invoke(GenZWords)
+        assertEquals("Pushed 2 times, now in Main Quest", aloud)
     }
 
     @Test
-    fun aMainQuestIsPushedOnlyAfterAYes() = runTest(main) {
+    fun aTickAndAnUntickAreTwoThings() = runPrompts {
+        start(gym)
+
+        act(TaskAction.ChangeDone(ID, done = true))
+        assertIs<TaskStatus.Done>(task.status)
+
+        act(TaskAction.ChangeDone(ID, done = false))
+        assertEquals(TaskStatus.Open, task.status)
+    }
+
+    @Test
+    fun anotherTierIsSaidAndCanBeTakenBack() = runPrompts {
+        val bonus = gym.copy(tier = Tier.BONUS, pushCount = 2)
+        start(bonus)
+
+        act(TaskAction.Move(ID, Tier.MAIN))
+        assertEquals(Tier.MAIN, task.tier)
+        assertEquals("Moved to Main Quest", text)
+
+        undo()
+        assertEquals(bonus, task)
+
+        act(TaskAction.Move(ID, Tier.BONUS))
+        assertNull(viewModel.message.value)
+    }
+
+    @Test
+    fun anOpenTaskIsStillOpenAfterTheSystemClosedTheApp() = runPrompts {
+        val saved = SavedStateHandle()
+        start(gym, saved)
+        act(TaskAction.Open(ID))
+        assertEquals(ID.value, viewModel.openTask.value)
+
+        start(gym, saved)
+        assertEquals(ID.value, viewModel.openTask.value)
+
+        viewModel.closeTask()
+        assertNull(viewModel.openTask.value)
+    }
+
+    @Test
+    fun aRemovedStepComesBackWithUndo() = runPrompts {
+        start(gym)
+        quests.send(Command.AddItem(ID, "Shoes"))
+        val steps = repository.state.value.checklist
+
+        quests.send(Command.RemoveItem(steps.single().id))
+        runCurrent()
+        assertEquals(emptyList(), repository.state.value.checklist)
+
+        undo()
+        assertEquals(steps, repository.state.value.checklist)
+    }
+
+    @Test
+    fun aQuestionIsOverOnceItsTaskIsDoneElsewhere() = runPrompts {
+        start(gym.copy(tier = Tier.MAIN))
+        for (question in listOf(TaskAction.Push(ID), TaskAction.PickDate(ID))) {
+            act(question)
+            assertNotNull(viewModel.prompt.value)
+
+            quests.send(Command.Complete(ID), Surface.PANEL)
+            runCurrent()
+            assertNull(viewModel.prompt.value)
+
+            quests.send(Command.Reopen(ID), Surface.PANEL)
+            runCurrent()
+            assertNull(viewModel.prompt.value)
+        }
+    }
+
+    @Test
+    fun aTaskWithoutADayIsNoLongerAskedToBePushed() = runPrompts {
+        start(gym.copy(tier = Tier.MAIN))
+        act(TaskAction.Push(ID))
+
+        quests.send(Command.SendToVault(ID), Surface.PANEL)
+        runCurrent()
+
+        assertNull(viewModel.prompt.value)
+    }
+
+    @Test
+    fun aMainQuestIsPushedOnlyAfterAYes() = runPrompts {
         start(gym.copy(tier = Tier.MAIN))
 
         act(TaskAction.Push(ID))
@@ -174,7 +275,7 @@ class PromptsViewModelTest {
     }
 
     @Test
-    fun aQuestionComesBackAfterTheSystemClosedTheApp() = runTest(main) {
+    fun aQuestionComesBackAfterTheSystemClosedTheApp() = runPrompts {
         val saved = SavedStateHandle()
         start(gym.copy(tier = Tier.MAIN), saved)
         act(TaskAction.Push(ID))
@@ -185,7 +286,7 @@ class PromptsViewModelTest {
     }
 
     @Test
-    fun theThirdPushOpensFinalBossWhichOnlyAChoiceCloses() = runTest(main) {
+    fun theThirdPushOpensFinalBossWhichOnlyAChoiceCloses() = runPrompts {
         start(gym.copy(pushCount = 2))
 
         act(TaskAction.Push(ID))
@@ -203,7 +304,7 @@ class PromptsViewModelTest {
     }
 
     @Test
-    fun closingTheCalendarLeadsBackToFinalBoss() = runTest(main) {
+    fun closingTheCalendarLeadsBackToFinalBoss() = runPrompts {
         start(gym.copy(pushCount = 3, needsDecision = true))
 
         viewModel.answer(PromptAnswer.Choose(ID, FinalBossChoice.PICK_DATE))
@@ -223,7 +324,7 @@ class PromptsViewModelTest {
     }
 
     @Test
-    fun lettingGoClosesTheTask() = runTest(main) {
+    fun lettingGoClosesTheTask() = runPrompts {
         start(gym.copy(pushCount = 3, needsDecision = true))
 
         viewModel.answer(PromptAnswer.Choose(ID, FinalBossChoice.LET_GO))
@@ -235,7 +336,7 @@ class PromptsViewModelTest {
     }
 
     @Test
-    fun theVaultAndBack() = runTest(main) {
+    fun theVaultAndBack() = runPrompts {
         start(gym)
 
         act(TaskAction.SendToVault(ID))
@@ -248,7 +349,7 @@ class PromptsViewModelTest {
     }
 
     @Test
-    fun aDeletedTaskComesBackWithUndo() = runTest(main) {
+    fun aDeletedTaskComesBackWithUndo() = runPrompts {
         start(gym)
 
         act(TaskAction.Delete(ID))
@@ -260,7 +361,7 @@ class PromptsViewModelTest {
     }
 
     @Test
-    fun anAddedTaskSaysWhereItIs() = runTest(main) {
+    fun anAddedTaskSaysWhereItIs() = runPrompts {
         start(gym)
         suspend fun add(title: String, day: LocalDate?) {
             quests.send(Command.Add(NewTask(TaskDetails(title), day)))
@@ -278,7 +379,7 @@ class PromptsViewModelTest {
     }
 
     @Test
-    fun aFailureIsNotKeptFromTheUser() = runTest(main) {
+    fun aFailureIsNotKeptFromTheUser() = runPrompts {
         start(gym)
         repository.beforeSaving = { error("disk full") }
 
@@ -290,7 +391,7 @@ class PromptsViewModelTest {
 
     /** A notification has no place to say it. */
     @Test
-    fun theAppTellsOfAFailureThatNobodyElseCanTell() = runTest(main) {
+    fun theAppTellsOfAFailureThatNobodyElseCanTell() = runPrompts {
         start(gym)
         repository.beforeSaving = { error("disk full") }
 
@@ -304,7 +405,7 @@ class PromptsViewModelTest {
     }
 
     @Test
-    fun anOldTimerLeavesANewMessageAlone() = runTest(main) {
+    fun anOldTimerLeavesANewMessageAlone() = runPrompts {
         start(gym)
         act(TaskAction.ChangeDone(ID, done = true))
         val old = assertNotNull(viewModel.message.value)
@@ -316,7 +417,7 @@ class PromptsViewModelTest {
     }
 
     @Test
-    fun aFinishedTaskIsCelebratedByItsName() = runTest(main) {
+    fun aFinishedTaskIsCelebratedByItsName() = runPrompts {
         start(gym.copy(tier = Tier.MAIN))
         val cheers = mutableListOf<Cheer>()
         backgroundScope.launch { viewModel.cheers.toList(cheers) }
@@ -333,7 +434,7 @@ class PromptsViewModelTest {
     }
 
     @Test
-    fun whatAnotherSurfaceFinishedIsNotCelebratedHere() = runTest(main) {
+    fun whatAnotherSurfaceFinishedIsNotCelebratedHere() = runPrompts {
         start(gym)
         val cheers = mutableListOf<Cheer>()
         backgroundScope.launch { viewModel.cheers.toList(cheers) }
@@ -346,7 +447,66 @@ class PromptsViewModelTest {
     }
 
     @Test
-    fun aPrepTaskIsAMainTaskOnTheDayOfTheMeeting() = runTest(main) {
+    fun aDoubleTapOnAMeetingMakesOneTask() = runPrompts {
+        start(gym)
+        val link = EventLink(EventId("7"), NOON, NOON)
+        val meeting = MeetingState(link, TOMORROW, "Pay rent", detail = "")
+
+        repeat(2) { viewModel.addTask(meeting, isPrep = false) }
+        runCurrent()
+
+        val added = repository.state.value.tasks.filter { it.linkedEventId == link.id }
+        assertEquals(listOf("Pay rent"), added.map { it.title })
+    }
+
+    @Test
+    fun aMeetingCanBeAddedAgainAfterUndo() = runPrompts {
+        start(gym)
+        val meeting =
+            MeetingState(EventLink(EventId("7"), NOON, NOON), TOMORROW, "Pay rent", detail = "")
+        viewModel.addTask(meeting, isPrep = false)
+        runCurrent()
+        undo()
+        assertEquals(listOf(gym), repository.state.value.tasks)
+
+        viewModel.addTask(meeting, isPrep = false)
+        runCurrent()
+        assertEquals(2, repository.state.value.tasks.size)
+    }
+
+    @Test
+    fun aSaveWithoutAChangeKeepsUndo() = runPrompts {
+        start(gym)
+        act(TaskAction.Push(ID))
+        val pushed = viewModel.message.value
+
+        quests.send(Command.Edit(ID) { it })
+        runCurrent()
+        assertEquals(pushed, viewModel.message.value)
+
+        quests.send(Command.Edit(ID) { it.copy(title = "Gym at 6") })
+        runCurrent()
+        assertNull(viewModel.message.value)
+    }
+
+    @Test
+    fun aMeetingThatCouldNotBeSavedCanBeAddedAgain() = runPrompts {
+        start(gym)
+        val meeting =
+            MeetingState(EventLink(EventId("7"), NOON, NOON), TOMORROW, "Pay rent", detail = "")
+        repository.beforeSaving = { error("disk full") }
+        viewModel.addTask(meeting, isPrep = false)
+        runCurrent()
+
+        repository.beforeSaving = {}
+        viewModel.addTask(meeting, isPrep = false)
+        runCurrent()
+
+        assertEquals(2, repository.state.value.tasks.size)
+    }
+
+    @Test
+    fun aPrepTaskIsAMainTaskOnTheDayOfTheMeeting() = runPrompts {
         start(gym)
         val link = EventLink(EventId("7"), NOON, NOON)
 

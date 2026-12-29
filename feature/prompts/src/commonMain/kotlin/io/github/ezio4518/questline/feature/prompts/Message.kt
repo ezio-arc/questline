@@ -16,7 +16,9 @@ import io.github.ezio4518.questline.core.words.addedTo
 import io.github.ezio4518.questline.core.words.addedToVault
 import io.github.ezio4518.questline.core.words.movedTo
 import io.github.ezio4518.questline.core.words.refusal
+import io.github.ezio4518.questline.core.words.wasMovedTo
 import io.github.ezio4518.questline.core.words.wasPushed
+import io.github.ezio4518.questline.core.words.wasPushedAloud
 import io.github.ezio4518.questline.core.words.wasSentToVault
 import io.github.ezio4518.questline.feature.components.Cheer
 import kotlinx.datetime.LocalDate
@@ -26,9 +28,15 @@ import kotlinx.datetime.LocalDate
  *
  * @property undo what the Undo button takes back, or null without one.
  * @property finished the title of the task when this celebrates one, or null.
+ * @property aloud what TalkBack says in place of [text], or null for the same.
  */
 @Immutable
-class Message(val undo: Decision?, val finished: String? = null, val text: (Words) -> String)
+class Message(
+    val undo: Decision?,
+    val finished: String? = null,
+    val aloud: ((Words) -> String)? = null,
+    val text: (Words) -> String
+)
 
 /** What to say about a decision. Null when the screen shows it already, or nothing changed. */
 internal fun Decision.message(): Message? {
@@ -36,7 +44,9 @@ internal fun Decision.message(): Message? {
     return when {
         refused != null -> Message(undo = null) { it.refusal(refused.reason) }
         effects.none { it is Effect.Change } -> null
-        else -> textAfter(command)?.let { Message(undo = this, finishedTitle(), it) }
+        else -> textAfter(command)?.let {
+            Message(undo = this, finishedTitle(), aloudAfter(command), it)
+        }
     }
 }
 
@@ -59,6 +69,7 @@ private fun Decision.textAfter(command: Command): ((Words) -> String)? = when (c
         }
 
     is Command.Push -> textAfterPush(command.id)
+    is Command.Move -> textAfterMove(command)
     is Command.PickDate -> { _ -> movedTo(command.date, today) }
     is Command.MoveAllToToday -> { _ -> movedTo(today, today) }
     is Command.SendToVault, is Command.SendAllToVault -> { words -> words.wasSentToVault() }
@@ -74,9 +85,19 @@ private fun Decision.textAfterAdd(date: LocalDate?): (Words) -> String = when (d
     else -> { _ -> addedTo(date, today) }
 }
 
+/** Another place in the same tier is on the screen already. Another tier can cost the count. */
+private fun Decision.textAfterMove(command: Command.Move): ((Words) -> String)? {
+    val old = before.tasks.find { it.id == command.id }
+    return if (old == null || old.tier == command.tier) {
+        null
+    } else {
+        { words -> words.wasMovedTo(command.tier) }
+    }
+}
+
 private fun Decision.textAfterPush(id: TaskId): ((Words) -> String)? {
     val old = before.tasks.find { it.id == id }
-    val new = effects.firstNotNullOfOrNull { (it as? SaveTask)?.task?.takeIf { it.id == id } }
+    val new = savedTask(id)
     val date = new?.plannedDate
     return when {
         // The third push doesn't move the task. The Final Boss sheet opens instead.
@@ -88,5 +109,16 @@ private fun Decision.textAfterPush(id: TaskId): ((Words) -> String)? {
         else -> { _ -> movedTo(date, today) }
     }
 }
+
+private fun Decision.aloudAfter(command: Command): ((Words) -> String)? {
+    val id = (command as? Command.Push)?.id
+    val old = before.tasks.find { it.id == id }
+    val new = id?.let(::savedTask)
+    if (old == null || new == null || new.pushCount == old.pushCount) return null
+    return { words -> words.wasPushedAloud(new.pushCount, new.isPromotedFrom(old)) }
+}
+
+private fun Decision.savedTask(id: TaskId): Task? =
+    effects.firstNotNullOfOrNull { (it as? SaveTask)?.task?.takeIf { it.id == id } }
 
 private fun Task.isPromotedFrom(old: Task) = tier == Tier.MAIN && old.tier != Tier.MAIN

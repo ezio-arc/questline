@@ -7,16 +7,22 @@ import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import io.github.ezio4518.questline.feature.components.DateDialog
+import kotlinx.coroutines.launch
 
 /** The open question, above whatever screen is there. */
 @Composable
 fun Prompts(prompt: Prompt?, onAnswer: (PromptAnswer) -> Unit, modifier: Modifier = Modifier) {
     val close = { onAnswer(PromptAnswer.Close) }
     // Without the key, a second Final Boss would come up in the sheet that is still closing.
-    key(prompt?.let { it::class to it.id }) {
+    key(prompt?.key) {
         when (prompt) {
             is Prompt.ConfirmPush -> ConfirmPushSheet(
                 prompt = prompt,
@@ -44,6 +50,14 @@ fun Prompts(prompt: Prompt?, onAnswer: (PromptAnswer) -> Unit, modifier: Modifie
     }
 }
 
+/** The same after the system closed the app, which a class isn't. */
+private val Prompt.key: String
+    get() = when (this) {
+        is Prompt.ConfirmPush -> "push"
+        is Prompt.FinalBoss -> "boss"
+        is Prompt.PickDate -> "date"
+    } + " ${id.value}"
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ConfirmPushSheet(
@@ -52,13 +66,27 @@ private fun ConfirmPushSheet(
     onKeep: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    var isAnswered by remember { mutableStateOf(false) }
+    // The answer takes the sheet away, so it has to be down first.
+    val slideDown = { answer: () -> Unit ->
+        if (!isAnswered) {
+            isAnswered = true
+            scope.launch { sheet.hide() }.invokeOnCompletion { answer() }
+        }
+    }
     ModalBottomSheet(
-        onDismissRequest = onKeep,
+        onDismissRequest = { if (!isAnswered) onKeep() },
         modifier = modifier,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = sheet,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
-        ConfirmPushContent(prompt.title, onPush, onKeep)
+        ConfirmPushContent(
+            title = prompt.title,
+            onPush = { slideDown(onPush) },
+            onKeep = { slideDown(onKeep) }
+        )
     }
 }
 
@@ -80,7 +108,10 @@ private fun FinalBossSheet(
         sheetGesturesEnabled = false,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
         dragHandle = null,
-        properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false)
+        properties = ModalBottomSheetProperties(
+            shouldDismissOnBackPress = false,
+            shouldDismissOnClickOutside = false
+        )
     ) {
         FinalBossContent(prompt, onChoice)
     }

@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalAccessibilityManager
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -28,6 +29,7 @@ private const val SHOWN_MS = 5_000L
  * Says [message] for 5 seconds, or longer for somebody who set their phone to need more time.
  *
  * @param sideSpace to the left and to the right of the bar.
+ * @param isCovered something is above the bar, so the time hasn't started yet.
  */
 @Composable
 fun MessageBar(
@@ -35,13 +37,15 @@ fun MessageBar(
     onUndo: (Message) -> Unit,
     onTimeUp: (Message) -> Unit,
     modifier: Modifier = Modifier,
-    sideSpace: Dp = Spacing.l
+    sideSpace: Dp = Spacing.l,
+    isCovered: Boolean = false
 ) {
     if (message == null) return
     val words = QuestlineTheme.words
     val currentOnTimeUp by rememberUpdatedState(onTimeUp)
     val accessibility = LocalAccessibilityManager.current
-    LaunchedEffect(message, accessibility) {
+    LaunchedEffect(message, accessibility, isCovered) {
+        if (isCovered) return@LaunchedEffect
         val time = accessibility?.calculateRecommendedTimeoutMillis(
             originalTimeoutMillis = SHOWN_MS,
             containsText = true,
@@ -66,7 +70,11 @@ fun MessageBar(
         contentColor = MaterialTheme.colorScheme.onSurface
     ) {
         if (message.finished == null) {
-            Text(message.text(words))
+            val aloud = message.aloud?.invoke(words)
+            Text(
+                text = message.text(words),
+                modifier = Modifier.semantics { aloud?.let { contentDescription = it } }
+            )
         } else {
             Win(message.text(words), message.finished)
         }

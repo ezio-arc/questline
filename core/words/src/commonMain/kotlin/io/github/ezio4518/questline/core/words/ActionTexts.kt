@@ -14,6 +14,8 @@ fun Words.sendToVault(): String = "Move to $vault"
 
 fun Words.wasSentToVault(): String = "Moved to $vault"
 
+fun Words.wasMovedTo(tier: Tier): String = "Moved to ${tier(tier)}"
+
 fun Words.addedToVault(): String = "Added to $vault"
 
 fun movedTo(date: LocalDate, today: LocalDate): String = "Moved to ${date.inSentence(today)}"
@@ -24,6 +26,12 @@ fun addedTo(date: LocalDate, today: LocalDate): String = "Added to ${date.inSent
 fun Words.wasPushed(count: Int, isPromoted: Boolean): String {
     val badge = "↻$count ${pushBadge(count)}"
     return if (isPromoted) "$badge · now in ${tier(Tier.MAIN)}" else badge
+}
+
+/** The same without the arrow and the emoji, which TalkBack would read by their names. */
+fun Words.wasPushedAloud(count: Int, isPromoted: Boolean): String {
+    val times = pushedTimes(count)
+    return if (isPromoted) "$times, now in ${tier(Tier.MAIN)}" else times
 }
 
 /** `Pushed 3 times since Mon`. After a week the day alone could be any Monday. */
