@@ -281,20 +281,19 @@ fun TaskBadges(task: TaskRowState, modifier: Modifier = Modifier, showsTier: Boo
     if (!task.hasBadges && !showsTier) return
     val words = QuestlineTheme.words
     val signals = QuestlineTheme.signals
-    if (task.outcome != null) {
-        Badge(
-            text = words.outcome(task.outcome),
-            modifier = modifier,
-            color = signals.done,
-            background = signals.doneContainer
-        )
-    } else {
-        FlowRow(
-            modifier = modifier,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
-            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-            itemVerticalAlignment = Alignment.CenterVertically
-        ) {
+    FlowRow(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+        itemVerticalAlignment = Alignment.CenterVertically
+    ) {
+        if (task.outcome != null) {
+            Badge(
+                text = words.outcome(task.outcome),
+                color = signals.done,
+                background = signals.doneContainer
+            )
+        } else {
             if (showsTier) Badge(words.tier(task.tier))
             if (task.pushCount > 0) {
                 val spoken = words.pushedTimes(task.pushCount)
@@ -308,8 +307,8 @@ fun TaskBadges(task: TaskRowState, modifier: Modifier = Modifier, showsTier: Boo
             if (task.overdue) OverdueTag()
             task.reminderTime?.let { Badge(it.text(), icon = QuestlineIcons.Schedule) }
             task.estimateMin?.let { Badge(minutesText(it)) }
-            task.area?.let { Badge(it.text) }
         }
+        task.area?.let { Badge(it.text) }
     }
 }
 

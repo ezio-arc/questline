@@ -47,13 +47,17 @@ data class QuickAddInput(
         var input = this
         while (true) {
             val word = input.read(today).tokens.find { it.kind == QuickAdd.Kind.AREA } ?: break
-            input = input.edited(input.text.removeRange(word.range).trimEnd())
+            input = input.edited(input.text.withoutWord(word.range))
         }
         val message = untitled?.let {
             it.copy(asks = it.asks.filterNot { ask -> ask in AREA_WORDS })
         }
         return input.copy(area = area, untitled = message)
     }
+
+    /** For a message, whose `#work` was not the choice of the user. An [area] that was is kept. */
+    fun orInArea(area: Area?, today: LocalDate): QuickAddInput =
+        if (area == null) this else inArea(area, today)
 
     /**
      * The same input after the user typed. A tapped-away word moves along with its text, and
@@ -128,6 +132,13 @@ data class QuickAddInput(
             }
         )
     }
+}
+
+/** Takes one of the spaces around the word along, so that the words beside it stay apart. */
+private fun String.withoutWord(range: IntRange): String = when {
+    getOrNull(range.last + 1) == ' ' -> removeRange(range.first..range.last + 1)
+    getOrNull(range.first - 1) == ' ' -> removeRange(range.first - 1..range.last)
+    else -> removeRange(range)
 }
 
 internal val QuickAdd.isTooLong: Boolean get() = title.length > Task.MAX_TITLE_LENGTH

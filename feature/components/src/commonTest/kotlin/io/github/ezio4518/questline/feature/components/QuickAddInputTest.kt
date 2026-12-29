@@ -162,4 +162,23 @@ class QuickAddInputTest {
         assertEquals("Call the bank today", pasted.onOneLine())
         assertEquals("Call  the bank", "Call  the bank".onOneLine())
     }
+
+    @Test
+    fun aTapKeepsTheWordsAroundTheAreaApart() {
+        fun textAfterATap(typed: String) = QuickAddInput(typed).inArea(Area.PERSONAL, today).text
+
+        assertEquals("call mum ", textAfterATap("call mum #work "))
+        assertEquals("call mum", textAfterATap("call mum #work"))
+        assertEquals("call mum", textAfterATap("call #work mum"))
+        assertEquals("call mum", textAfterATap("#work call mum"))
+    }
+
+    @Test
+    fun aMessageKeepsTheAreaThatTheUserTappedBefore() {
+        val message = QuickAddInput.of(CopiedMessage("Fix it", listOf("5pm", "#work"), ""), today)
+        assertEquals(Area.WORK, message.orInArea(null, today).read(today).area)
+        val mine = message.orInArea(Area.PERSONAL, today)
+        assertEquals(Area.PERSONAL, mine.read(today).area)
+        assertEquals("Fix it 5pm", mine.text)
+    }
 }

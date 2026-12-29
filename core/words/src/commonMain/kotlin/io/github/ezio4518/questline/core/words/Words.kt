@@ -1,5 +1,6 @@
 package io.github.ezio4518.questline.core.words
 
+import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.Outcome
 import io.github.ezio4518.questline.core.model.Task
 import io.github.ezio4518.questline.core.model.Tier
@@ -71,14 +72,14 @@ interface Words {
     val quickAddDefault: String get() = "No date word? It lands today, in ${tier(Tier.SIDE)}."
     val quickAddDefaultInVault: String get() = "No date word? It waits in $vault."
     val quickAddHelp: String
-        get() = "Type ! for ${tier(Tier.MAIN)}, ? for ${tier(Tier.BONUS)}, " +
-            "#work or #personal for its area"
+        get() = "Type ! for ${tier(Tier.MAIN)}, ? for ${tier(Tier.BONUS)}"
     val fromCopied: String get() = "Fill from what I copied"
     val titlesByAi: String get() = "Let AI on this phone write the title"
     val titlesDownloading: String get() = "Downloading the model…"
     val titlesByAiHelp: String
         get() = "This downloads a model once, which can be large. Your messages stay on the phone."
     val allAreas: String get() = "All"
+    val allAreasSpoken: String get() = "All areas"
     val titleTooLong: String
         get() = "A title can have ${Task.MAX_TITLE_LENGTH} characters at most"
     val add: String get() = "Add"
@@ -109,6 +110,8 @@ interface Words {
 
     /** What TalkBack says for the badge, which shows only an arrow and a number. */
     fun pushedTimes(count: Int): String = if (count == 1) "Pushed once" else "Pushed $count times"
+
+    fun emptyInArea(area: Area): String = "Nothing tagged ${area.text}"
 
     fun nothingFound(query: String): String = "Nothing found for “$query”"
 

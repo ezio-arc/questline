@@ -7,7 +7,9 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import io.github.ezio4518.questline.core.model.Area
@@ -28,7 +30,11 @@ fun AreaFilter(chosen: Area?, onChoose: (Area?) -> Unit, modifier: Modifier = Mo
                 selected = area == chosen,
                 onClick = { onChoose(area) },
                 label = { Text(area?.text ?: words.allAreas) },
-                modifier = Modifier.semantics { role = Role.RadioButton }
+                modifier = Modifier.semantics {
+                    role = Role.RadioButton
+                    // "All" alone doesn't say of what.
+                    if (area == null) contentDescription = words.allAreasSpoken
+                }
             )
         }
     }
@@ -42,8 +48,15 @@ internal fun AreaPicker(chosen: Area?, onChoose: (Area?) -> Unit, modifier: Modi
             FilterChip(
                 selected = area == chosen,
                 onClick = { onChoose(area.takeIf { it != chosen }) },
-                label = { Text(area.text) }
+                label = { Text(area.text) },
+                modifier = Modifier.leavesFocusWhereItIs()
             )
         }
     }
 }
+
+/**
+ * For a chip beside a text field. On a Mac a click takes the focus, and Enter and Space would then
+ * press the chip again instead of going on with the text.
+ */
+internal fun Modifier.leavesFocusWhereItIs(): Modifier = focusProperties { canFocus = false }

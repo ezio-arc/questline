@@ -3,6 +3,7 @@ package io.github.ezio4518.questline.feature.components
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
+import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.Outcome
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.Tier
@@ -24,7 +25,7 @@ internal val sampleRows = listOf(
     row("Pushed for the third time", Tier.MAIN).copy(pushCount = 3, overdue = true),
     row("Bonus", Tier.BONUS),
     row("A title so long that even two lines are not enough for all of it, so it ends early"),
-    row("Done early").copy(outcome = Outcome.EARLY),
+    row("Done early").copy(outcome = Outcome.EARLY, area = Area.WORK),
     row("Done on time", Tier.MAIN).copy(outcome = Outcome.ON_TIME),
     row("Done late").copy(outcome = Outcome.LATE, pushCount = 2)
 )

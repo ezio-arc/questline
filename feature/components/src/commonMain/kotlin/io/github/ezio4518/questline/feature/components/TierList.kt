@@ -21,21 +21,30 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.Tier
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.Spacing
 
-/** One tier of the day. A drag past its heading puts a task into the next tier. */
-fun LazyListScope.tierList(tier: Tier, drag: SectionDrag<Tier>, onAction: (TaskAction) -> Unit) =
-    section(
-        key = tier,
-        drag = drag,
-        onAction = onAction,
-        heading = { list, modifier -> TierHeading(list.key, list.tasks.size, modifier) },
-        empty = { EmptyTier(tier, it) },
-        moves = { tasks, index -> movesInside(tier, tasks, index) }
-    )
+/**
+ * One tier of the day. A drag past its heading puts a task into the next tier.
+ *
+ * @param area the only one that is shown, or null for all of them.
+ */
+fun LazyListScope.tierList(
+    tier: Tier,
+    drag: SectionDrag<Tier>,
+    onAction: (TaskAction) -> Unit,
+    area: Area? = null
+) = section(
+    key = tier,
+    drag = drag,
+    onAction = onAction,
+    heading = { list, modifier -> TierHeading(list.key, list.tasks.size, modifier) },
+    empty = { EmptyTier(tier, area, it) },
+    moves = { tasks, index -> movesInside(tier, tasks, index) }
+)
 
 /** Rows that stay where they are. */
 fun LazyListScope.taskRows(tasks: List<TaskRowState>, onAction: (TaskAction) -> Unit) {
@@ -91,10 +100,14 @@ private fun TierHeading(tier: Tier, count: Int, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun EmptyTier(tier: Tier, modifier: Modifier = Modifier) {
+private fun EmptyTier(tier: Tier, area: Area?, modifier: Modifier = Modifier) {
     val words = QuestlineTheme.words
     Text(
-        text = if (tier == Tier.MAIN) words.emptyMain else words.emptyTier,
+        text = when {
+            area != null -> words.emptyInArea(area)
+            tier == Tier.MAIN -> words.emptyMain
+            else -> words.emptyTier
+        },
         modifier = modifier.padding(vertical = Spacing.xs),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.bodySmall

@@ -127,7 +127,7 @@ fun QuickAddForm(
                 AreaPicker(read.area, { onInputChange(input.inArea(it, today.date)) })
             }
             if (input.text.isEmpty() && input.notes.isNullOrBlank()) {
-                FromCopied(today.date) { onInputChange(it.copy(area = input.area)) }
+                FromCopied(today.date) { onInputChange(it.orInArea(input.area, today.date)) }
             }
             input.untitled?.let { message ->
                 BetterTitle(message) {
@@ -278,7 +278,9 @@ private fun PartChip(label: String, onClick: () -> Unit) {
         selected = false,
         onClick = onClick,
         label = { Text(label, style = MaterialTheme.typography.bodySmall) },
-        modifier = Modifier.semantics { contentDescription = words.removeToken(label) },
+        modifier = Modifier
+            .leavesFocusWhereItIs()
+            .semantics { contentDescription = words.removeToken(label) },
         trailingIcon = {
             Icon(
                 imageVector = QuestlineIcons.Close,
