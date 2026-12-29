@@ -35,6 +35,9 @@ val Area.text: String
         Area.PERSONAL -> "Personal"
     }
 
+/** For a list that shows only this area and has no task of it. */
+val Area.emptyText: String get() = "Nothing tagged $text"
+
 /** `Pushed from Mon 21 Dec`, or `Not finished on Mon 21 Dec` when the day did it. */
 fun PushEvent.text(today: LocalDate): String {
     val from = fromDate.inSentence(today)

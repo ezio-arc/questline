@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.Tier
+import io.github.ezio4518.questline.core.words.emptyText
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.Spacing
 
@@ -104,7 +105,7 @@ private fun EmptyTier(tier: Tier, area: Area?, modifier: Modifier = Modifier) {
     val words = QuestlineTheme.words
     Text(
         text = when {
-            area != null -> words.emptyInArea(area)
+            area != null -> area.emptyText
             tier == Tier.MAIN -> words.emptyMain
             else -> words.emptyTier
         },

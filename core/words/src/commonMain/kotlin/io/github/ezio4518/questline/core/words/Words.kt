@@ -1,6 +1,5 @@
 package io.github.ezio4518.questline.core.words
 
-import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.Outcome
 import io.github.ezio4518.questline.core.model.Task
 import io.github.ezio4518.questline.core.model.Tier
@@ -110,8 +109,6 @@ interface Words {
 
     /** What TalkBack says for the badge, which shows only an arrow and a number. */
     fun pushedTimes(count: Int): String = if (count == 1) "Pushed once" else "Pushed $count times"
-
-    fun emptyInArea(area: Area): String = "Nothing tagged ${area.text}"
 
     fun nothingFound(query: String): String = "Nothing found for “$query”"
 

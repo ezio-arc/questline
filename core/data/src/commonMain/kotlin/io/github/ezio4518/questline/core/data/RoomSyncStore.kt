@@ -66,7 +66,7 @@ internal class RoomSyncStore(
     /** The settings are saved last. They are in a file, which a failed transaction can't take back. */
     override suspend fun apply(pull: Pull) = database.withWriteTransaction {
         val pulled = pull.rows.groupBy { it.key.kind }
-        val bases = bases()
+        val bases = dao.basesByKey()
         val takesTheirDay = bases.isEmpty() && isNewPhone(database)
         val stopped = mutableSetOf<String>()
         for (table in tables) {
@@ -92,7 +92,7 @@ internal class RoomSyncStore(
     }
 
     override suspend fun changes(): List<SyncRow> = database.withReadTransaction {
-        val bases = bases()
+        val bases = dao.basesByKey()
         tables.flatMap { table ->
             table.bodies().mapNotNull { (id, own) ->
                 val key = RowKey(table.kind, id)
@@ -113,10 +113,10 @@ internal class RoomSyncStore(
 
     private suspend fun save(change: (SyncStateEntity) -> SyncStateEntity) =
         dao.save(change(checkNotNull(dao.state()) { "begin comes first" }))
-
-    private suspend fun bases(): Map<RowKey, JsonObject> = dao.bases()
-        .associate { RowKey(it.kind, it.id) to it.toJson() }
 }
+
+private suspend fun SyncDao.basesByKey(): Map<RowKey, JsonObject> =
+    bases().associate { RowKey(it.kind, it.id) to it.toJson() }
 
 private fun SyncBaseEntity.toJson() = Json.parseToJsonElement(body).jsonObject
 
