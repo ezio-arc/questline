@@ -107,7 +107,7 @@ private class QuestlineOnMac(private val koin: Koin) {
         notch.state.openness > 0f || laterWindow.isInitialized() && window.isOpen
     }
     private val export = ExportOnMac(koin.get(), quests, koin.get(), scope)
-    private val menuBarItem = MenuBarItem(notch::toggle, ::addCopied, window::show, ::openSettings)
+    private val menuBarItem = MenuBarItem(notch::show, ::addCopied, { open() }, ::openSettings)
     private val mainMenu = MainMenu(notch::add, ::openSettings)
 
     fun start(byUser: Boolean) {
@@ -193,9 +193,12 @@ private class QuestlineOnMac(private val koin: Koin) {
         window.show()
     }
 
-    private fun openSettings() = openAt(Tab.SETTINGS)
-
-    private fun openFromNotch(task: TaskId?) = if (task == null) openAt(Tab.TODAY) else open(task)
+    /** What lies above the tabs would hide them. */
+    private fun openSettings() {
+        rituals.close()
+        missed.close()
+        openAt(Tab.SETTINGS)
+    }
 
     private fun openAt(tab: Tab) {
         prompts.closeTask()
@@ -215,7 +218,7 @@ private class QuestlineOnMac(private val koin: Koin) {
                         todayViewModel = notchDay,
                         promptsViewModel = notchPrompts,
                         showsDay = settings.notch.showsDay,
-                        onAppOpen = ::openFromNotch,
+                        onAppOpen = { if (it == null) openAt(Tab.TODAY) else open(it) },
                         onEarsChange = { notch.hasEars = it },
                         onBusyChange = notch::look,
                         onClose = notch::close,
