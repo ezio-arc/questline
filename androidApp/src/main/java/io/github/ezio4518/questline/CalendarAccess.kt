@@ -69,6 +69,8 @@ internal class CalendarAccess(
 
     override fun answered(event: EventId) = change { it.copy(asked = it.asked + event) }
 
+    override fun askAgain(event: EventId) = change { it.copy(asked = it.asked - event) }
+
     /** To be called on every return to the app. */
     fun check() {
         val isAllowed = activity.mayReadCalendar()

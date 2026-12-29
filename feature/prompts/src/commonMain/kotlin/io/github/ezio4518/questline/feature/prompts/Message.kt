@@ -41,22 +41,19 @@ internal fun Decision.message(): Message? {
 }
 
 /** What the screen celebrates, or null. */
-internal fun Decision.cheer(): Cheer? =
-    effects.firstNotNullOfOrNull { it as? CelebrateDone }?.let { done ->
-        Cheer(done.outcome, isSweep = effects.any { it is CelebrateCleanSweep })
-    }
+internal fun Decision.cheer(): Cheer? = celebration?.let { done ->
+    Cheer(done.outcome, isSweep = effects.any { it is CelebrateCleanSweep })
+}
 
 private fun Decision.finishedTitle(): String? =
-    effects.firstNotNullOfOrNull { it as? CelebrateDone }?.let { done ->
-        before.tasks.find { it.id == done.id }?.title
-    }
+    celebration?.let { done -> before.tasks.find { it.id == done.id }?.title }
+
+private val Decision.celebration: CelebrateDone?
+    get() = effects.firstNotNullOfOrNull { it as? CelebrateDone }
 
 private fun Decision.textAfter(command: Command): ((Words) -> String)? = when (command) {
     is Command.Add -> textAfterAdd(command.task.plannedDate)
-    is Command.Complete ->
-        effects.firstNotNullOfOrNull { it as? CelebrateDone }?.let { done ->
-            { it.win(done.outcome, done.doneToday) }
-        }
+    is Command.Complete -> celebration?.let { done -> { it.win(done.outcome, done.doneToday) } }
 
     is Command.Push -> textAfterPush(command.id)
     is Command.PickDate -> { _ -> movedTo(command.date, today) }

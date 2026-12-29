@@ -18,6 +18,7 @@ import io.github.ezio4518.questline.core.rules.TaskDetails
 import io.github.ezio4518.questline.core.testing.FakeClock
 import io.github.ezio4518.questline.core.testing.InMemoryTaskRepository
 import io.github.ezio4518.questline.core.testing.testQuests
+import io.github.ezio4518.questline.core.words.CalendarTexts
 import io.github.ezio4518.questline.core.words.GenZWords
 import io.github.ezio4518.questline.feature.components.Cheer
 import io.github.ezio4518.questline.feature.components.MeetingState
@@ -47,6 +48,8 @@ private val NOON = Instant.parse("2026-12-25T12:00:00Z")
 private val TODAY = LocalDate(2026, 12, 25)
 private val TOMORROW = LocalDate(2026, 12, 26)
 private val ID = TaskId("gym")
+private val MEETING =
+    MeetingState(EventLink(EventId("7"), NOON, NOON), TOMORROW, "Design review", detail = "")
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PromptsViewModelTest {
@@ -348,19 +351,72 @@ class PromptsViewModelTest {
     @Test
     fun aPrepTaskIsAMainTaskOnTheDayOfTheMeeting() = runTest(main) {
         start(gym)
-        val link = EventLink(EventId("7"), NOON, NOON)
-
-        val meeting = MeetingState(link, TOMORROW, "Design review", detail = "")
-        viewModel.addTask(meeting, isPrep = true)
+        viewModel.addTask(MEETING, isPrep = true)
         runCurrent()
 
         val prep = repository.state.value.tasks.last()
         assertEquals("Prep: Design review", prep.title)
         assertEquals(TOMORROW, prep.plannedDate)
         assertEquals(Tier.MAIN, prep.tier)
-        assertEquals(link.id, prep.linkedEventId)
+        assertEquals(MEETING.link.id, prep.linkedEventId)
 
         undo()
         assertEquals(gym, task)
+    }
+
+    @Test
+    fun aSecondPrepTaskIsNotAdded() = runTest(main) {
+        start(gym)
+        repeat(2) { viewModel.addTask(MEETING, isPrep = true) }
+        runCurrent()
+        assertEquals(listOf(gym.title, "Prep: Design review"), titles())
+        assertEquals("Added to tomorrow", text)
+
+        viewModel.addTask(MEETING, isPrep = true)
+        runCurrent()
+        assertEquals(CalendarTexts.HAS_PREP, text)
+        assertEquals(2, titles().size)
+
+        quests.send(Command.Complete(repository.state.value.tasks.last().id))
+        viewModel.addTask(MEETING, isPrep = true)
+        runCurrent()
+        assertEquals(3, titles().size)
+    }
+
+    @Test
+    fun aMeetingTurnedIntoATaskIsASideTaskWithItsOwnTitle() = runTest(main) {
+        start(gym)
+        viewModel.addTask(MEETING, isPrep = false)
+        runCurrent()
+
+        val added = repository.state.value.tasks.last()
+        assertEquals(MEETING.title, added.title)
+        assertEquals(Tier.SIDE, added.tier)
+        assertEquals(MEETING.date, added.plannedDate)
+        assertEquals(MEETING.link.id, added.linkedEventId)
+    }
+
+    @Test
+    fun onlyUndoOfTheTaskInPlaceOfAMeetingAsksAgain() = runTest(main) {
+        start(gym)
+        val askedAgain = mutableListOf<EventId>()
+        for (isPrep in listOf(true, false)) {
+            viewModel.addTask(MEETING, isPrep)
+            runCurrent()
+            viewModel.undo(assertNotNull(viewModel.message.value), askedAgain::add)
+            runCurrent()
+            assertEquals(listOf(gym.title), titles())
+        }
+        assertEquals(listOf(MEETING.link.id), askedAgain)
+    }
+
+    private fun titles() = repository.state.value.tasks.map { it.title }
+
+    @Test
+    fun aQuestionOfThePanelStaysOutOfTheApp() = runTest(main) {
+        start(gym.copy(tier = Tier.MAIN))
+        quests.send(Command.Push(ID), Surface.PANEL)
+        runCurrent()
+        assertNull(viewModel.prompt.value)
     }
 }

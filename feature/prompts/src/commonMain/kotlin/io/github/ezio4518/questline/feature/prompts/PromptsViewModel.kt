@@ -4,9 +4,12 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.ezio4518.questline.core.data.CommandResult
+import io.github.ezio4518.questline.core.data.Decision
 import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.data.Snapshot
 import io.github.ezio4518.questline.core.data.Surface
+import io.github.ezio4518.questline.core.model.EventId
+import io.github.ezio4518.questline.core.model.EventLink
 import io.github.ezio4518.questline.core.model.Task
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.TaskStatus
@@ -34,6 +37,7 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -43,10 +47,10 @@ import kotlinx.coroutines.launch
  * Carries out what the user does to a task on any screen, asks when the rules need an answer, and
  * says what happened.
  *
+ * [saved] outlives the app being closed by the system, so an open question comes back with it.
+ *
  * @param surface who this one speaks for. It stays silent about what another surface did. Only the
  * app also tells about a failure of one that can't speak.
- *
- * [saved] outlives the app being closed by the system, so an open question comes back with it.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PromptsViewModel(
@@ -55,6 +59,7 @@ class PromptsViewModel(
     private val surface: Surface,
     worker: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
+    private val preparing = mutableSetOf<EventLink>()
     private val mutableMessage = MutableStateFlow<Message?>(null)
 
     val message: StateFlow<Message?> = mutableMessage.asStateFlow()
@@ -114,20 +119,27 @@ class PromptsViewModel(
     fun addTask(meeting: MeetingState, isPrep: Boolean) {
         viewModelScope.launch {
             val title = if (isPrep) CalendarTexts.prep(meeting.title) else meeting.title
+            if (isPrep && !preparing.add(meeting.link)) return@launch
+            if (isPrep && quests.snapshots.first().isPrepared(meeting, title)) {
+                preparing -= meeting.link
+                mutableMessage.value = Message(undo = null) { CalendarTexts.HAS_PREP }
+                return@launch
+            }
             quests.sendForToday(surface) { today ->
                 Command.Add(
                     NewTask(
-                        details = TaskDetails(title.take(Task.MAX_TITLE_LENGTH)),
+                        details = TaskDetails(title.asTitle()),
                         plannedDate = maxOf(meeting.date, today),
                         tier = if (isPrep) Tier.MAIN else Tier.SIDE,
                         linkedEventId = meeting.link.id
                     )
                 )
             }
+            preparing -= meeting.link
         }
     }
 
-    /** An open question closes with any answer. Only the choice of a day leads on to one. */
+    /** Closes the calendar and the question about a push. Final Boss goes only with its task. */
     fun answer(answer: PromptAnswer) {
         saved[PICKING] = null
         saved[CONFIRMING] = null
@@ -150,10 +162,13 @@ class PromptsViewModel(
         saved[OPEN] = null
     }
 
-    fun undo(message: Message) {
+    /** @param onAskAgain gets the event that has no task any more, though the user wanted one. */
+    fun undo(message: Message, onAskAgain: (EventId) -> Unit = {}) {
         val decision = message.undo ?: return
         forget(message)
-        viewModelScope.launch { quests.undo(decision, surface) }
+        viewModelScope.launch {
+            if (quests.undo(decision, surface)) decision.answeredEvent?.let(onAskAgain)
+        }
     }
 
     /** A newer message stays. */
@@ -196,6 +211,17 @@ class PromptsViewModel(
         const val CONFIRMING = "confirming"
     }
 }
+
+/** A task in place of the event. One to get ready for it doesn't answer its question. */
+private val Decision.answeredEvent: EventId?
+    get() = (command as? Command.Add)?.task?.takeIf { it.tier == Tier.SIDE }?.linkedEventId
+
+private fun Snapshot.isPrepared(meeting: MeetingState, title: String): Boolean = state.tasks.any {
+    it.linkedEventId == meeting.link.id && it.status == TaskStatus.Open &&
+        it.plannedDate == maxOf(meeting.date, now.today) && it.title == title.asTitle()
+}
+
+private fun String.asTitle(): String = take(Task.MAX_TITLE_LENGTH)
 
 private fun notSaved() = Message(undo = null) { it.notSaved }
 

@@ -84,7 +84,7 @@ private fun Win(text: String, title: String) {
         Text(
             text = title,
             overflow = TextOverflow.Ellipsis,
-            maxLines = 1,
+            maxLines = 2,
             style = MaterialTheme.typography.bodySmall
         )
     }

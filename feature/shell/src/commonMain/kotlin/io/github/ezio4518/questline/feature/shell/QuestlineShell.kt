@@ -150,7 +150,7 @@ fun QuestlineShell(
                 onRitualClose = rituals::close,
                 onCatchUpClose = missed::close
             ) {
-                MessageBar(message, prompts::undo, prompts::forget)
+                MessageBar(message, { prompts.undo(it, calendar::askAgain) }, prompts::forget)
             }
         }
     }

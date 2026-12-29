@@ -16,4 +16,7 @@ interface CalendarActions {
 
     /** The user said whether [event] becomes a task, so nobody asks again. */
     fun answered(event: EventId)
+
+    /** Takes the answer back. */
+    fun askAgain(event: EventId)
 }
