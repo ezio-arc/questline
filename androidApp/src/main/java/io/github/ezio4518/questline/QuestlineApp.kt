@@ -22,7 +22,8 @@ import kotlinx.coroutines.launch
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
 
-class QuestlineApp : Application() {
+/** Open for the device tests, which start it on files of their own. */
+open class QuestlineApp : Application() {
     override fun onCreate() {
         super.onCreate()
         // Before anything else can crash. A developer wants to read the messages.
