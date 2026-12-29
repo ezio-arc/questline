@@ -94,7 +94,10 @@ class Quests(
 
     suspend fun today(): LocalDate = now(ruleSettings.first()).today
 
-    /** Commands are carried out in the order in which they were sent. */
+    /**
+     * Commands are carried out in the order in which they were sent. A caller that waits for
+     * something first loses its place, and a later tap of the user can overtake it.
+     */
     suspend fun send(command: Command, surface: Surface = Surface.APP): CommandResult =
         sendForToday(surface) { command }
 
