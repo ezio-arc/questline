@@ -13,6 +13,7 @@ import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.android.ide.common.rendering.api.SessionParams
 import io.github.ezio4518.questline.core.model.Outcome
+import io.github.ezio4518.questline.core.rules.AppDay
 import io.github.ezio4518.questline.core.words.ClassicWords
 import io.github.ezio4518.questline.core.words.GenZWords
 import io.github.ezio4518.questline.core.words.PanelTexts
@@ -20,6 +21,7 @@ import io.github.ezio4518.questline.core.words.Words
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.Spacing
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import org.junit.Rule
 import org.junit.Test
 
@@ -91,7 +93,7 @@ class ComponentsScreenshotTest {
     private fun Form(text: String, notes: String? = null) {
         QuickAddForm(
             input = QuickAddInput(text, notes = notes),
-            today = LocalDate(2026, 12, 24),
+            today = AppDay(LocalDate(2026, 12, 24), startsAt = LocalTime(4, 0)),
             onInputChange = {},
             onAdd = {},
             onCancel = {}
@@ -112,6 +114,9 @@ class ComponentsScreenshotTest {
 
     @Test
     fun quickAddUnderstood() = shoot { Form("pay rent tmrw 9am 30m ! #personal") }
+
+    @Test
+    fun quickAddInTheNight() = shoot { Form("cab 3am tmrw") }
 
     @Test
     fun quickAddClassic() = shoot(words = ClassicWords) { Form("water plants every mon ?") }

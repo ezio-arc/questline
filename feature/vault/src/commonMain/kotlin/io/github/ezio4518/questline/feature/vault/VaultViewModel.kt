@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.ezio4518.questline.core.data.CommandResult
 import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.model.TaskId
+import io.github.ezio4518.questline.core.rules.AppDay
 import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.rules.QuickAdd
 import io.github.ezio4518.questline.core.rules.inVault
@@ -18,7 +19,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.datetime.LocalDate
 
 /**
  * @property tasks all the tasks without a day, the newest first.
@@ -26,7 +26,7 @@ import kotlinx.datetime.LocalDate
  */
 @Immutable
 data class VaultState(
-    val today: LocalDate,
+    val today: AppDay,
     val tasks: List<TaskRowState>,
     val notes: Map<TaskId, String> = emptyMap()
 ) {
@@ -46,7 +46,7 @@ class VaultViewModel(
         .map { (state, now) ->
             val tasks = state.tasks.inVault()
             VaultState(
-                today = now.today,
+                today = now.day,
                 tasks = tasks.map { it.toRowState(now.today) },
                 notes = tasks.mapNotNull { task -> task.notes?.let { task.id to it } }.toMap()
             )

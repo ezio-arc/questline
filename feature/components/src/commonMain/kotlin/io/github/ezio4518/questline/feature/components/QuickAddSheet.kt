@@ -36,11 +36,11 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.ezio4518.questline.core.model.Area
+import io.github.ezio4518.questline.core.rules.AppDay
 import io.github.ezio4518.questline.core.rules.QuickAdd
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.Spacing
 import kotlinx.coroutines.launch
-import kotlinx.datetime.LocalDate
 
 /**
  * The bar at the bottom of a screen, and the sheet that it opens.
@@ -51,7 +51,7 @@ import kotlinx.datetime.LocalDate
  */
 @Composable
 fun QuickAdder(
-    today: LocalDate,
+    today: AppDay,
     onAdd: (typed: QuickAdd, onFail: () -> Unit) -> Unit,
     modifier: Modifier = Modifier,
     isForVault: Boolean = false,
@@ -134,7 +134,7 @@ fun QuickAddBar(onClick: () -> Unit, modifier: Modifier = Modifier) {
  */
 @Composable
 fun QuickAddSheet(
-    today: LocalDate,
+    today: AppDay,
     onAdd: (QuickAdd) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
@@ -151,7 +151,7 @@ fun QuickAddSheet(
 private fun InputSheet(
     input: QuickAddInput,
     onInputChange: (QuickAddInput) -> Unit,
-    today: LocalDate,
+    today: AppDay,
     onAdd: (QuickAdd) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,

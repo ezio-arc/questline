@@ -40,10 +40,12 @@ import androidx.compose.ui.unit.dp
 import io.github.ezio4518.questline.core.model.PushEvent
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.Tier
+import io.github.ezio4518.questline.core.rules.AppDay
 import io.github.ezio4518.questline.core.rules.TaskDetails
 import io.github.ezio4518.questline.core.words.DetailsTexts
 import io.github.ezio4518.questline.core.words.minutesText
 import io.github.ezio4518.questline.core.words.text
+import io.github.ezio4518.questline.core.words.textOn
 import io.github.ezio4518.questline.core.words.textSeenFrom
 import io.github.ezio4518.questline.feature.components.Place
 import io.github.ezio4518.questline.feature.components.QuestlineIcons
@@ -58,6 +60,7 @@ import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.Spacing
 import io.github.ezio4518.questline.feature.components.withLinks
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 
 /** All of one task. A done task only shows, until it is taken back. */
 @Composable
@@ -192,7 +195,7 @@ private fun Fields(
         FieldRow(
             Field.REMINDER,
             DetailsTexts.REMINDER,
-            details.reminderTime?.text(),
+            details.reminderTime?.textOn(state.plannedDay),
             needsDay = true
         )
         FieldRow(Field.ESTIMATE, DetailsTexts.ESTIMATE, details.estimateMin?.let(::minutesText))
@@ -272,7 +275,7 @@ private fun DetailsPreview() {
     QuestlineTheme {
         DetailsScreen(
             state = DetailsState.Shown(
-                today = today,
+                day = AppDay(today, startsAt = LocalTime(4, 0)),
                 task = TaskRowState(TaskId("a"), "Submit visa form", Tier.MAIN, overdue = true),
                 details = TaskDetails("Submit visa form", notes = "The photo is in the folder"),
                 plannedDate = today

@@ -10,6 +10,7 @@ import io.github.ezio4518.questline.core.model.EventTime
 import io.github.ezio4518.questline.core.model.Ritual
 import io.github.ezio4518.questline.core.model.Tier
 import io.github.ezio4518.questline.core.model.problem
+import io.github.ezio4518.questline.core.rules.AppDay
 import io.github.ezio4518.questline.core.rules.Now
 import io.github.ezio4518.questline.core.rules.State
 import io.github.ezio4518.questline.core.rules.allDayEvents
@@ -47,7 +48,7 @@ import kotlinx.datetime.LocalDate
  */
 @Immutable
 data class TodayState(
-    val date: LocalDate,
+    val day: AppDay,
     val name: String?,
     val streak: Int?,
     val allDay: List<String>,
@@ -63,6 +64,8 @@ data class TodayState(
     val meetings: Int = 0,
     val tomorrow: List<TaskRowState> = emptyList()
 ) {
+    val date: LocalDate get() = day.date
+
     val isSwept: Boolean get() = mainTotal > 0 && mainDone == mainTotal
 
     /** The same day with the tasks of [area] alone, or with all of them for null. */
@@ -86,7 +89,7 @@ fun todayState(state: State, calendar: CalendarSnapshot, now: Now, name: String?
     val events = (calendar as? CalendarSnapshot.Connected)?.events
     val isStacked = mainQuestIsStacked(state.tasks, today, state.settings)
     return TodayState(
-        date = today,
+        day = now.day,
         name = name,
         streak = visibleStreak(streak(state.records, record)),
         allDay = allDayEvents(events.orEmpty(), today).map { it.shownTitle }.distinct(),

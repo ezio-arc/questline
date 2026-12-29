@@ -1,6 +1,7 @@
 package io.github.ezio4518.questline.core.words
 
 import io.github.ezio4518.questline.core.model.RepeatRule
+import io.github.ezio4518.questline.core.rules.AppDay
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -44,6 +45,17 @@ class TimeTextsTest {
             "Sat 1:00 – 2:00 am",
             eventTimeText(saturday.atTime(1, 0), saturday.atTime(2, 0), friday)
         )
+    }
+
+    @Test
+    fun aReminderInTheNightNamesItsRealDay() {
+        val friday = AppDay(LocalDate(2026, 12, 25), startsAt = LocalTime(4, 0))
+        assertEquals("Sat 12:00 am", LocalTime(0, 0).textOn(friday))
+        assertEquals("Sat 3:59 am", LocalTime(3, 59).textOn(friday))
+        assertEquals("4:00 am", LocalTime(4, 0).textOn(friday))
+        assertEquals("7:00 pm", LocalTime(19, 0).textOn(friday))
+        assertEquals("3:00 am", LocalTime(3, 0).textOn(friday.copy(startsAt = LocalTime(2, 0))))
+        assertEquals("3:00 am", LocalTime(3, 0).textOn(null))
     }
 
     private fun LocalDateTime.date(day: Int) = LocalDate(2026, 12, day).atTime(time)

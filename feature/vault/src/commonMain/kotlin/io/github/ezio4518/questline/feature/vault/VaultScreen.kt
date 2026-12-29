@@ -29,6 +29,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.Tier
+import io.github.ezio4518.questline.core.rules.AppDay
 import io.github.ezio4518.questline.core.rules.QuickAdd
 import io.github.ezio4518.questline.feature.components.LocalRowCursor
 import io.github.ezio4518.questline.feature.components.Place
@@ -42,6 +43,7 @@ import io.github.ezio4518.questline.feature.components.taskRows
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.Spacing
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 
 /** The tasks without a day. Only the text of the search lives here. */
 @Composable
@@ -161,7 +163,8 @@ private fun VaultPreview() {
     val tasks = listOf("Learn Kannada basics", "Backup old laptop photos").map {
         TaskRowState(TaskId(it), it, Tier.SIDE, place = Place.VAULT)
     }
+    val today = AppDay(LocalDate(2026, 12, 24), startsAt = LocalTime(4, 0))
     QuestlineTheme {
-        VaultScreen(VaultState(LocalDate(2026, 12, 24), tasks), onAction = {}, onAdd = { _, _ -> })
+        VaultScreen(VaultState(today, tasks), onAction = {}, onAdd = { _, _ -> })
     }
 }

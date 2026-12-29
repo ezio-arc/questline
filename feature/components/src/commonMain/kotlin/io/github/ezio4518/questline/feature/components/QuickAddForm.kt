@@ -48,6 +48,7 @@ import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.github.ezio4518.questline.core.rules.AppDay
 import io.github.ezio4518.questline.core.rules.QuickAdd
 import io.github.ezio4518.questline.core.rules.readMessage
 import io.github.ezio4518.questline.core.rules.toNewTask
@@ -57,11 +58,13 @@ import io.github.ezio4518.questline.core.words.Words
 import io.github.ezio4518.questline.core.words.landsIn
 import io.github.ezio4518.questline.core.words.minutesText
 import io.github.ezio4518.questline.core.words.text
+import io.github.ezio4518.questline.core.words.textOn
 import io.github.ezio4518.questline.core.words.textSeenFrom
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.Spacing
 import io.github.ezio4518.questline.feature.components.theme.mainRow
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 
 /**
  * The quick-add line, with everything it understood shown live.
@@ -75,7 +78,7 @@ import kotlinx.datetime.LocalDate
 @Composable
 fun QuickAddForm(
     input: QuickAddInput,
-    today: LocalDate,
+    today: AppDay,
     onInputChange: (QuickAddInput) -> Unit,
     onAdd: (QuickAdd) -> Unit,
     onCancel: () -> Unit,
@@ -84,7 +87,7 @@ fun QuickAddForm(
     isForVault: Boolean = false
 ) {
     val words = QuestlineTheme.words
-    val read = remember(input, today) { input.read(today) }
+    val read = remember(input, today) { input.read(today.date) }
     // Notes that came with a message leave the keyboard to the title.
     var asksForNotes by remember { mutableStateOf(false) }
     Column(
@@ -121,14 +124,14 @@ fun QuickAddForm(
                         modifier = Modifier.padding(vertical = Spacing.xs)
                     )
                 }
-                AreaPicker(read.area, { onInputChange(input.inArea(it, today)) })
+                AreaPicker(read.area, { onInputChange(input.inArea(it, today.date)) })
             }
             if (input.text.isEmpty() && input.notes.isNullOrBlank()) {
-                FromCopied(today) { onInputChange(it.copy(area = input.area)) }
+                FromCopied(today.date) { onInputChange(it.copy(area = input.area)) }
             }
             input.untitled?.let { message ->
                 BetterTitle(message) {
-                    val titled = QuickAddInput.of(it, today)
+                    val titled = QuickAddInput.of(it, today.date)
                     onInputChange(titled.copy(area = input.area, notes = input.notes))
                 }
             }
@@ -244,7 +247,7 @@ private val KeyEvent.isEnter: Boolean get() = key == Key.Enter || key == Key.Num
 @Composable
 private fun Understood(
     read: QuickAdd,
-    today: LocalDate,
+    today: AppDay,
     isForVault: Boolean,
     onRemove: (List<QuickAdd.Token>) -> Unit
 ) {
@@ -253,7 +256,7 @@ private fun Understood(
     val words = QuestlineTheme.words
     Column {
         Text(
-            text = read.goal(words, today, isForVault),
+            text = read.goal(words, today.date, isForVault),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall
         )
@@ -300,9 +303,9 @@ private fun QuickAdd.goal(words: Words, today: LocalDate, isForVault: Boolean): 
     return words.landsIn(task.plannedDate, task.tier, today)
 }
 
-private fun QuickAdd.label(kind: QuickAdd.Kind, words: Words, today: LocalDate) = when (kind) {
-    QuickAdd.Kind.DATE -> plannedDate.textSeenFrom(today)
-    QuickAdd.Kind.TIME -> reminderTime?.text()
+private fun QuickAdd.label(kind: QuickAdd.Kind, words: Words, today: AppDay) = when (kind) {
+    QuickAdd.Kind.DATE -> plannedDate.textSeenFrom(today.date)
+    QuickAdd.Kind.TIME -> reminderTime?.textOn(today.copy(date = plannedDate))
     QuickAdd.Kind.TIER -> words.tier(tier)
     QuickAdd.Kind.REPEAT -> repeatRule?.text()
     QuickAdd.Kind.ESTIMATE -> estimateMin?.let(::minutesText)
@@ -329,7 +332,7 @@ private fun QuickAddFormPreview() {
     QuestlineTheme {
         QuickAddForm(
             input = input,
-            today = LocalDate(2026, 12, 24),
+            today = AppDay(LocalDate(2026, 12, 24), startsAt = LocalTime(4, 0)),
             onInputChange = { input = it },
             onAdd = {},
             onCancel = {}

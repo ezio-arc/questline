@@ -8,11 +8,13 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.runComposeUiTest
+import io.github.ezio4518.questline.core.rules.AppDay
 import io.github.ezio4518.questline.core.words.GenZWords
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 
 @OptIn(ExperimentalTestApi::class)
 class QuickAdderTest {
@@ -45,7 +47,7 @@ class QuickAdderTest {
         setContent {
             QuestlineTheme(dark = true, words = GenZWords) {
                 QuickAdder(
-                    today = LocalDate(2026, 12, 24),
+                    today = AppDay(LocalDate(2026, 12, 24), startsAt = LocalTime(4, 0)),
                     onAdd = { typed, onFail ->
                         added += typed.title
                         if (isBroken) onFail()

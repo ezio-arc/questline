@@ -10,6 +10,7 @@ import io.github.ezio4518.questline.core.model.PushEventId
 import io.github.ezio4518.questline.core.model.Rank
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.Tier
+import io.github.ezio4518.questline.core.rules.AppDay
 import io.github.ezio4518.questline.core.rules.TaskDetails
 import io.github.ezio4518.questline.core.words.ClassicWords
 import io.github.ezio4518.questline.core.words.GenZWords
@@ -29,10 +30,11 @@ class DetailsScreenshotTest {
     val paparazzi = Paparazzi(deviceConfig = LONG_PHONE)
 
     private val today = LocalDate(2026, 12, 24)
+    private val day = AppDay(today, startsAt = LocalTime(4, 0))
     private val id = TaskId("a")
 
     private val full = DetailsState.Shown(
-        today = today,
+        day = day,
         task = TaskRowState(
             id,
             "Submit visa form",
@@ -97,6 +99,17 @@ class DetailsScreenshotTest {
     )
 
     @Test
+    fun reminderInTheNight() {
+        val time = LocalTime(3, 0)
+        shoot(
+            full.copy(
+                task = full.task.copy(reminderTime = time),
+                details = full.details.copy(reminderTime = time)
+            )
+        )
+    }
+
+    @Test
     fun lightClassic() = shoot(words = ClassicWords, dark = false)
 
     @Test
@@ -108,7 +121,7 @@ class DetailsScreenshotTest {
     @Test
     fun plainTaskInTheVault() = shoot(
         DetailsState.Shown(
-            today = today,
+            day = day,
             task = TaskRowState(id, "Learn Kannada", Tier.SIDE, place = Place.VAULT),
             details = TaskDetails("Learn Kannada"),
             plannedDate = null

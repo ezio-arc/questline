@@ -88,7 +88,7 @@ fun TodayScreen(
     Scaffold(
         modifier = modifier,
         snackbarHost = messageBar,
-        bottomBar = { QuickAdder(today.date, onAdd, area = area) }
+        bottomBar = { QuickAdder(today.day, onAdd, area = area) }
     ) { insets ->
         val rows = shown.tiers.flatMap { it.tasks } + if (showDone) shown.done else emptyList()
         RowKeys(rows, listState, onAction, Modifier.padding(insets)) {

@@ -63,7 +63,7 @@ class ShareActivity : ComponentActivity() {
             finish()
             return
         }
-        val days = quests.snapshots.map { it.now.today }.distinctUntilChanged()
+        val days = quests.snapshots.map { it.now.day }.distinctUntilChanged()
         setContent {
             val settings by settingsRepository.settings.collectAsStateWithLifecycle(null)
             val today by days.collectAsStateWithLifecycle(null)
@@ -75,7 +75,7 @@ class ShareActivity : ComponentActivity() {
                         today = day,
                         onAdd = ::add,
                         onDismiss = ::finish,
-                        start = QuickAddInput.of(shared, day)
+                        start = QuickAddInput.of(shared, day.date)
                     )
                 }
             }

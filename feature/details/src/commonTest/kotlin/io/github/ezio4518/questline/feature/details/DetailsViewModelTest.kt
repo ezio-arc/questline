@@ -2,12 +2,17 @@ package io.github.ezio4518.questline.feature.details
 
 import androidx.lifecycle.viewModelScope
 import io.github.ezio4518.questline.core.data.Quests
+import io.github.ezio4518.questline.core.data.SettingsRepository
 import io.github.ezio4518.questline.core.data.TaskRepository
+import io.github.ezio4518.questline.core.model.AppSettings
+import io.github.ezio4518.questline.core.model.Settings
 import io.github.ezio4518.questline.core.model.Tier
+import io.github.ezio4518.questline.core.rules.AppDay
 import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.rules.NewTask
 import io.github.ezio4518.questline.core.rules.TaskDetails
 import io.github.ezio4518.questline.core.testing.FakeClock
+import io.github.ezio4518.questline.core.testing.InMemorySettingsRepository
 import io.github.ezio4518.questline.core.testing.InMemoryTaskRepository
 import io.github.ezio4518.questline.core.testing.testQuests
 import io.github.ezio4518.questline.feature.components.Place
@@ -35,6 +40,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 import kotlinx.datetime.plus
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -51,9 +57,10 @@ class DetailsViewModelTest {
     fun resetMain() = Dispatchers.resetMain()
 
     private suspend fun TestScope.openVisaForm(
-        repository: TaskRepository = InMemoryTaskRepository()
+        repository: TaskRepository = InMemoryTaskRepository(),
+        settings: SettingsRepository = InMemorySettingsRepository()
     ): DetailsViewModel {
-        quests = testQuests(repository, backgroundScope, clock)
+        quests = testQuests(repository, backgroundScope, clock, settings = settings)
         quests.send(Command.OpenApp)
         quests.send(Command.Add(NewTask(TaskDetails("Visa form"), today, Tier.SIDE)))
         val viewModel =
@@ -77,6 +84,17 @@ class DetailsViewModelTest {
             TaskDetails("Visa form", "Two photos", estimateMin = 30),
             viewModel.shown.details
         )
+    }
+
+    @Test
+    fun theDayOfTheReminderStartsWhenTheUserSaid() = runTest(main) {
+        val rules = Settings(dayBoundary = LocalTime(5, 30))
+        val viewModel = openVisaForm(settings = InMemorySettingsRepository(AppSettings(rules)))
+        assertEquals(AppDay(today, LocalTime(5, 30)), viewModel.shown.plannedDay)
+
+        quests.send(Command.SendToVault(viewModel.shown.task.id))
+        runCurrent()
+        assertEquals(null, viewModel.shown.plannedDay)
     }
 
     /** "Save" and then back, faster than the phone reads its database. */

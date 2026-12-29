@@ -16,6 +16,7 @@ import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.test.runComposeUiTest
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.Tier
+import io.github.ezio4518.questline.core.rules.AppDay
 import io.github.ezio4518.questline.core.words.GenZWords
 import io.github.ezio4518.questline.feature.components.Place
 import io.github.ezio4518.questline.feature.components.RowCursorHost
@@ -25,10 +26,12 @@ import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 
 @OptIn(ExperimentalTestApi::class)
 class VaultScreenTest {
     private val actions = mutableListOf<TaskAction>()
+    private val today = AppDay(LocalDate(2026, 12, 24), startsAt = LocalTime(4, 0))
     private val tasks = listOf("Learn Kannada", "Read about index funds").map {
         TaskRowState(TaskId(it), it, Tier.SIDE, place = Place.VAULT)
     }
@@ -64,7 +67,7 @@ class VaultScreenTest {
             QuestlineTheme(dark = true, words = GenZWords) {
                 RowCursorHost(hasKeyboard = true, isAsked = false) {
                     VaultScreen(
-                        vault = VaultState(LocalDate(2026, 12, 24), tasks),
+                        vault = VaultState(today, tasks),
                         onAction = { actions += it },
                         onAdd = { _, _ -> }
                     )
