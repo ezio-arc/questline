@@ -9,15 +9,17 @@ class BackupRulesTest {
     private val perPhone = setOf(
         "notices.xml",
         "questions.xml",
+        "updates.xml",
         "panel_life.xml",
         "account.xml",
         "connections.xml",
         "posthog-android-${PostHogProject.TOKEN}.xml",
-        "CLARITY_SHARED_PREFERENCES.xml"
+        "CLARITY_SHARED_PREFERENCES.xml",
+        "profiling"
     )
 
     private fun leftOut(text: String): Set<String> =
-        Regex("""<exclude domain="sharedpref" path="(.+?)"""")
+        Regex("""<exclude domain="(?:sharedpref|file)" path="(.+?)"""")
             .findAll(text).map { it.groupValues[1] }.toSet()
 
     private fun rules(name: String) = File("src/main/res/xml/$name.xml").readText()
