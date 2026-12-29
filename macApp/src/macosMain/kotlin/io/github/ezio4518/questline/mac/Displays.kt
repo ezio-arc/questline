@@ -75,6 +75,6 @@ class Displays {
     }
 }
 
-private fun NSNotificationCenter.on(name: String?, action: () -> Unit) {
+internal fun NSNotificationCenter.on(name: String?, action: () -> Unit) {
     addObserverForName(name, `object` = null, queue = NSOperationQueue.mainQueue) { action() }
 }

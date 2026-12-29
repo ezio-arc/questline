@@ -11,7 +11,8 @@ import kotlinx.coroutines.launch
 import platform.AppKit.NSWorkspace
 import platform.AppKit.NSWorkspaceDidWakeNotification
 
-private val EVERY = 5.minutes
+/** For the notices, and for an own change that didn't go out, also while the display is off. */
+private val SYNCS_EVERY = 5.minutes
 
 /** The notch can show the list at any moment, so it has to be right before anybody looks. */
 private val CATCHES_UP_EVERY = 15.seconds
@@ -25,11 +26,11 @@ internal class SyncOnMac(
 ) {
     fun start() {
         scope.launch { changes.follow { backup.sync() } }
-        scope.launch { backup.follow(CATCHES_UP_EVERY) }
+        WhileDisplayIsOn(scope) { backup.follow(CATCHES_UP_EVERY) }.start()
         scope.launch { connections.follow() }
         scope.launch {
             while (true) {
-                delay(EVERY)
+                delay(SYNCS_EVERY)
                 backup.sync()
             }
         }
