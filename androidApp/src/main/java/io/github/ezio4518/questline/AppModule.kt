@@ -133,7 +133,7 @@ val appModule = module {
             LocalStops()
         }
     }
-    single { RemoteStops(get(), get()) }
+    single { RemoteStops(get(), get(), PhoneClock) }
     single {
         val context = androidContext()
         Updates(context, ReleaseFeed(RELEASES), context.versionCode(), get(), PanelService::isOpen)
