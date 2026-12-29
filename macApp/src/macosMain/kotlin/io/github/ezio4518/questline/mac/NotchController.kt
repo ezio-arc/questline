@@ -32,12 +32,13 @@ private const val EDGE = 10.0
  * Opens and closes the panel at the notch, and decides on which display it is.
  *
  * @param scope of the main thread.
- * @param isAsking a question is open, whose answer would get lost.
- * @param stopAsking closes that question without an answer.
+ * @param isAsked a question covers the panel.
+ * @param isAsking it is one whose answer would get lost, and that [stopAsking] can close.
  * @param onLook the user opens the panel.
  */
 class NotchController(
     private val scope: CoroutineScope,
+    private val isAsked: () -> Boolean,
     private val isAsking: () -> Boolean,
     private val stopAsking: () -> Unit,
     onLook: () -> Unit,
@@ -60,9 +61,7 @@ class NotchController(
     private var nextLook: Job? = null
 
     private val displays = Displays(scope)
-    private val window = pointer().let { (x, y) ->
-        NotchWindow(displays.home ?: displays.at(x, y), ::onKey) { content(this, it) }
-    }
+    private val window = NotchWindow(::onKey) { content(this, it) }
 
     fun start() {
         val moves = NSEventMaskMouseMoved or NSEventMaskLeftMouseDragged or NSEventMaskLeftMouseUp
@@ -75,26 +74,27 @@ class NotchController(
             event
         }
         displays.watch(
-            onChange = { if (intent is NotchIntent.Open) close() },
+            onChange = ::close,
             onSpaceChange = { if (state.openness == 0f) rest() }
         )
     }
 
-    /** For the shortcut and the menu, which work on every display. */
-    fun toggle() {
-        if (intent is NotchIntent.Open) {
-            close()
-        } else {
+    /** For the shortcut. It only takes the keys when the pointer has opened the panel already. */
+    fun toggle() = if (intent is NotchIntent.Open && window.hasKeys) close() else show()
+
+    /** Opens the panel for the keyboard, on the display with the pointer. */
+    fun show() {
+        if (intent !is NotchIntent.Open) {
             val (x, y) = pointer()
             open(displays.at(x, y), wasInside = false)
-            window.takeKeys()
         }
+        window.takeKeys()
     }
 
     /** Opens the panel to type a new task, which may be [filled] in already. */
     fun add(filled: QuickAddInput? = null) {
-        if (intent !is NotchIntent.Open) toggle()
-        if (isAsking()) return
+        show()
+        if (isAsked()) return
         // What the user typed by hand stays. A message that was filled in before makes way.
         val typed = state.draft?.takeIf { !it.isBlank && !it.isFilled }
         state.draft = typed ?: filled ?: state.draft ?: QuickAddInput()
@@ -110,6 +110,7 @@ class NotchController(
 
     /** The pointer may still be in the notch. It has to leave before that opens it again. */
     fun close() {
+        if (intent !is NotchIntent.Open) return
         intent = NotchIntent.Closed(isBlocked = true)
         hide()
     }
@@ -133,7 +134,7 @@ class NotchController(
     fun look() {
         val before = intent
         val isBusy = isAsking() || state.draft?.isBlank == false
-        val after = before.next(whereIsThePointer(), start.elapsedNow(), isBusy)
+        val after = before.next(pointerIn(hoverArea, window.area), start.elapsedNow(), isBusy)
         intent = after
         if (after is NotchIntent.Open && before is NotchIntent.Closed) {
             open(displays.home, wasInside = true)
@@ -150,45 +151,44 @@ class NotchController(
         }
     }
 
-    private fun whereIsThePointer(): Pointer {
-        val (x, y) = pointer()
-        val notch = displays.home?.notch.takeUnless { isAway }
-        val ears = if (hasEars) NOTCH_EAR.value.toDouble() else 0.0
-        return Pointer(
-            inNotch = notch?.widerBy(ears)?.contains(x, y) == true,
-            inPanel = window.area.grownBy(EDGE).contains(x, y),
-            isPressed = NSEvent.pressedMouseButtons.toInt() != 0
-        )
-    }
+    /** Where the pointer opens the panel. */
+    private val hoverArea: Area?
+        get() {
+            val ears = if (hasEars) NOTCH_EAR.value.toDouble() else 0.0
+            return displays.home?.notch.takeUnless { isAway }?.widerBy(ears)
+        }
 
     private fun onPressElsewhere() {
         if (intent is NotchIntent.Open) {
             close()
-        } else if (whereIsThePointer().inNotch) {
+        } else if (pointerIn(hoverArea, window.area).inNotch) {
             open(displays.home, wasInside = true)
+            window.takeKeys()
         }
     }
 
     private fun onKey(event: NSEvent): Boolean {
-        val typed = event.typedText()
-        if (event.keyCode == ESCAPE_KEY) {
-            // Closes only what is on top.
-            when {
-                isAsking() -> stopAsking()
-                state.draft != null -> state.draft = null
-                else -> close()
-            }
-        } else if (typed.isNotBlank() && !isAsking()) {
-            // The next letters can come before the text field is there.
-            state.draft = (state.draft ?: QuickAddInput()).let { it.edited(it.text + typed) }
-        } else {
-            return false
+        if (event.keyCode != ESCAPE_KEY) return !isAsked() && state.type(event.typedText())
+        // Closes only what is on top.
+        when {
+            isAsking() -> stopAsking()
+            isAsked() || state.draft == null -> close()
+            else -> state.draft = null
         }
         return true
     }
 }
 
 private fun pointer(): Pair<Double, Double> = NSEvent.mouseLocation.useContents { x to y }
+
+private fun pointerIn(notch: Area?, panel: Area?): Pointer {
+    val (x, y) = pointer()
+    return Pointer(
+        inNotch = notch?.contains(x, y) == true,
+        inPanel = panel?.grownBy(EDGE)?.contains(x, y) == true,
+        isPressed = NSEvent.pressedMouseButtons.toInt() != 0
+    )
+}
 
 /** Empty for shortcuts and for keys like the arrows. */
 private fun NSEvent.typedText(): String {

@@ -66,6 +66,25 @@ class PanelStateTest {
     }
 
     @Test
+    fun lettersBeforeTheFieldIsThereStartATask() {
+        panel.open()
+        panel.cursor.listen()
+        assertFalse(panel.type(" "))
+        assertNull(panel.draft)
+        listOf("a", " ", "b").forEach { assertTrue(panel.type(it)) }
+        assertEquals("a b", panel.draft?.text)
+    }
+
+    /** Or the space of a quick "a b" is Done for the task at the cursor. */
+    @Test
+    fun theRowsStopWithTheFirstLetter() {
+        panel.open()
+        panel.cursor.listen()
+        panel.type("a")
+        assertFalse(panel.cursor.isListening)
+    }
+
+    @Test
     fun aTapBesideAnEmptyFormClosesOnlyTheForm() {
         panel.open()
         panel.draft = QuickAddInput(" ")

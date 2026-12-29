@@ -94,6 +94,7 @@ private class QuestlineOnMac(private val koin: Koin) {
 
     private val notch = NotchController(
         scope = scope,
+        isAsked = { notchPrompts.prompt.value != null },
         isAsking = { notchPrompts.prompt.value.let { it != null && it !is Prompt.FinalBoss } },
         stopAsking = { notchPrompts.answer(PromptAnswer.Close) },
         onLook = ::lookAtList
