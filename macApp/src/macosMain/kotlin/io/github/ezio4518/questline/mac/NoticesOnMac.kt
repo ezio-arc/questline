@@ -1,11 +1,8 @@
 package io.github.ezio4518.questline.mac
 
 import io.github.ezio4518.questline.core.analytics.AnalyticsTracker
-import io.github.ezio4518.questline.core.data.Quests
-import io.github.ezio4518.questline.core.data.Surface
 import io.github.ezio4518.questline.core.notices.NoticeAction
 import io.github.ezio4518.questline.core.notices.NoticeEngine
-import io.github.ezio4518.questline.core.rules.Command
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import platform.AppKit.NSWorkspace
@@ -18,13 +15,10 @@ import platform.Foundation.NSSystemTimeZoneDidChangeNotification
 import platform.Foundation.beginActivityWithOptions
 import platform.darwin.NSObjectProtocol
 
-private val WITHOUT_A_SCREEN = setOf(NoticeAction.DONE, NoticeAction.PUSH, NoticeAction.SNOOZE)
-
 /** Keeps the reminders on time, and does what the user answers to them. */
 internal class NoticesOnMac(
     private val engine: NoticeEngine,
     private val notifier: NotifierOnMac,
-    private val quests: Quests,
     private val day: DayOnMac,
     private val analytics: AnalyticsTracker,
     private val scope: CoroutineScope
@@ -67,20 +61,9 @@ internal class NoticesOnMac(
         if (answer.action == NoticeAction.OPEN) {
             scope.launch { analytics.noticeOpened(answer.kind) }
         }
-        val id = answer.task.takeIf { answer.action in WITHOUT_A_SCREEN } ?: return false
-        scope.launch {
-            // The task can be a Main Quest by now. The button to push it was clear enough.
-            when (answer.action) {
-                NoticeAction.DONE -> send(Command.Complete(id))
-                NoticeAction.PUSH -> send(Command.Push(id, confirmed = true))
-                else -> engine.snooze(id)
-            }
-            engine.tick()
-        }
+        val id = answer.task
+        if (id == null || answer.action.opensApp) return false
+        scope.launch { engine.answer(answer.action, id) }
         return true
-    }
-
-    private suspend fun send(command: Command) {
-        quests.send(command, Surface.NOTIFICATION)
     }
 }

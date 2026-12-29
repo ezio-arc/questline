@@ -72,6 +72,21 @@ class NoticeEngine(
         update { it.copy(snoozed = it.snoozed + (id to until)) }
     }
 
+    /** Does what the user chose on the reminder of [id], as far as that needs no screen. */
+    suspend fun answer(action: NoticeAction, id: TaskId) {
+        when (action) {
+            NoticeAction.DONE -> quests.send(Command.Complete(id), Surface.NOTIFICATION)
+            NoticeAction.SNOOZE -> snooze(id)
+            // The task can be a Main Quest by now. Nobody can be asked here, and the button was
+            // clear enough.
+            NoticeAction.PUSH ->
+                quests.send(Command.Push(id, confirmed = true), Surface.NOTIFICATION)
+
+            NoticeAction.PUSH_IN_APP, NoticeAction.OPEN -> Unit
+        }
+        tick()
+    }
+
     /**
      * Only the user can bring the panel back.
      *

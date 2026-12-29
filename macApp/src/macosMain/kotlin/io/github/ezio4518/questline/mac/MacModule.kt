@@ -119,11 +119,11 @@ internal val macModule = module {
     single<NoticeCare> { NoticeCareOnMac(get(), get()) }
     single<NoticeLogStore> { NoticeLogOnMac() }
     single<AlarmClock> { AlarmOnMac(get()) { get<NoticesOnMac>().look() } }
-    single { NotifierOnMac(get(), get(), get()) } bind Notifier::class
+    single { NotifierOnMac(get(), get()) } bind Notifier::class
     single { NoticeReports(get(), get()) }
     single { PhoneOutlets(get(), get()) }
     single { NoticeEngine(get(), get(), get<CalendarFeed>().snapshots, get(), get(), get()) }
-    single { NoticesOnMac(get(), get(), get(), get(), get(), get()) }
+    single { NoticesOnMac(get(), get(), get(), get(), get()) }
     single<LoginItem> { LoginItemOnMac(get()) }
     single { MissedDays(get()) }
     viewModel { TodayViewModel(get(), get<CalendarFeed>().snapshots) }
