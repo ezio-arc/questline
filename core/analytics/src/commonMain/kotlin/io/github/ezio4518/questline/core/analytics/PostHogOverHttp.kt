@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -80,7 +81,7 @@ class PostHogOverHttp(
     client: HttpClient = HttpClient()
 ) : Analytics,
     StopSource {
-    private class Happened(val event: AnalyticsEvent, val at: Instant) {
+    private class Happened(val event: AnalyticsEvent, val at: Instant, val agreement: Int) {
         /** With it, PostHog counts an event once that it got twice. */
         val id = Uuid.random()
     }
@@ -103,6 +104,9 @@ class PostHogOverHttp(
 
     private val waiting = Channel<Happened>(MOST_KEPT, BufferOverflow.DROP_OLDEST)
     private val oneAtATime = Mutex()
+
+    /** Goes up when the user stops sharing. An event only counts under the one that it came in. */
+    private val agreement = MutableStateFlow(0)
     private val flags = MutableStateFlow<Set<String>?>(null)
 
     override val stopped: Flow<Set<Stoppable>> = flags
@@ -124,8 +128,10 @@ class PostHogOverHttp(
     }
 
     override fun track(event: AnalyticsEvent) {
-        waiting.trySend(Happened(event, clock.now()))
+        waiting.trySend(Happened(event, clock.now(), agreement.value))
     }
+
+    override fun forgetWaiting() = agreement.update { it + 1 }
 
     override suspend fun refresh(): Boolean {
         val question = buildJsonObject {
@@ -146,11 +152,12 @@ class PostHogOverHttp(
 
     /** Also when the user stopped sharing meanwhile, or when PostHog can't read the [events]. */
     private suspend fun isDone(events: List<Happened>): Boolean {
-        if (!settings.settings.first().shareUsage) return true
+        val wanted = events.filter { it.agreement == agreement.value }
+        if (wanted.isEmpty() || !settings.settings.first().shareUsage) return true
         val id = ownId()
         val message = buildJsonObject {
             put("api_key", PostHogProject.TOKEN)
-            put("batch", buildJsonArray { for (event in events) add(event.toJson(id)) })
+            put("batch", buildJsonArray { for (event in wanted) add(event.toJson(id)) })
         }
         val status = ask("batch/", message)?.first
         return status != null &&

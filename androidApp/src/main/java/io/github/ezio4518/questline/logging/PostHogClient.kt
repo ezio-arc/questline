@@ -4,11 +4,13 @@ import android.content.Context
 import com.posthog.PersonProfiles
 import com.posthog.PostHogEvent
 import com.posthog.PostHogInterface
+import com.posthog.PostHogInternal
 import com.posthog.android.PostHogAndroid
 import com.posthog.android.PostHogAndroidConfig
 import curtains.Curtains
 import io.github.ezio4518.questline.core.analytics.OwnNames
 import io.github.ezio4518.questline.core.analytics.PostHogProject
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -37,13 +39,20 @@ private val fromPostHog = setOf(
     "\$geoip_disable"
 )
 
+/** The name that PostHog gives it, so that events of an older version are found too. */
+private const val WAITING = "posthog-disk-queue"
+
 /**
  * The one connection to PostHog.
  *
+ * @param waiting the folder with the events that PostHog didn't send yet, each in a file.
  * @param start runs when the connection is first needed, so PostHog hears nothing from a user who
  * doesn't share the usage.
  */
-class PostHogClient(private val start: suspend () -> PostHogInterface) {
+class PostHogClient(
+    private val waiting: () -> File,
+    private val start: suspend () -> PostHogInterface
+) {
     private val oneAtATime = Mutex()
     private var postHog: PostHogInterface? = null
 
@@ -57,17 +66,31 @@ class PostHogClient(private val start: suspend () -> PostHogInterface) {
             connected.work()
         }
     }
+
+    /**
+     * PostHog has no function for this. It goes on without a file that is gone, but not without its
+     * folder.
+     */
+    suspend fun deleteWaiting() = oneAtATime.withLock {
+        withContext(Dispatchers.IO) {
+            waiting().walk().filter { it.isFile }.forEach { it.delete() }
+        }
+    }
 }
 
 /** Under a random id that this installation gets from PostHog. */
-fun postHogClient(context: Context) = PostHogClient {
-    // PostHog listens to the list of open windows as it starts. Curtains makes that list on the
-    // first look at it, which is safe only on the main thread.
-    withContext(Dispatchers.Main) { Curtains.rootViews }
-    PostHogAndroid.with(context, postHogConfig())
+fun postHogClient(context: Context): PostHogClient {
+    val waiting = { File(context.cacheDir, WAITING) }
+    return PostHogClient(waiting) {
+        // PostHog listens to the list of open windows as it starts. Curtains makes that list on the
+        // first look at it, which is safe only on the main thread.
+        withContext(Dispatchers.Main) { Curtains.rootViews }
+        PostHogAndroid.with(context, postHogConfig(waiting()))
+    }
 }
 
-internal fun postHogConfig() = PostHogAndroidConfig(
+@OptIn(PostHogInternal::class)
+internal fun postHogConfig(waiting: File) = PostHogAndroidConfig(
     projectToken = PostHogProject.TOKEN,
     host = PostHogProject.HOST,
     captureApplicationLifecycleEvents = false,
@@ -76,6 +99,7 @@ internal fun postHogConfig() = PostHogAndroidConfig(
     capturePushNotificationSubscriptions = false,
     capturePushNotificationOpened = false
 ).apply {
+    storagePrefix = waiting.path
     personProfiles = PersonProfiles.NEVER
     setDefaultPersonProperties = false
     preloadFeatureFlags = false

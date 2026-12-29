@@ -38,12 +38,22 @@ class AnalyticsTrackerTest {
     private val clock = FakeClock(Instant.parse("2026-12-24T10:00:00Z"))
     private val settings = InMemorySettingsRepository()
     private val tracked = mutableListOf<String>()
+    private var timesForgotten = 0
+    private val analytics = object : Analytics {
+        override fun track(event: AnalyticsEvent) {
+            tracked += event.toString()
+        }
+
+        override fun forgetWaiting() {
+            timesForgotten++
+        }
+    }
     private lateinit var quests: Quests
     private lateinit var tracker: AnalyticsTracker
 
     private fun runTracked(test: suspend TestScope.() -> Unit) = runTest {
         quests = testQuests(InMemoryTaskRepository(), backgroundScope, clock, settings = settings)
-        tracker = AnalyticsTracker(quests, settings) { tracked += it.toString() }
+        tracker = AnalyticsTracker(quests, settings, analytics)
         tracker.startIn(backgroundScope)
         runCurrent()
         send(Command.OpenApp)
@@ -292,6 +302,18 @@ class AnalyticsTrackerTest {
         add("Gym")
 
         assertEquals(1, tracked.size)
+    }
+
+    @Test
+    fun whatWaitsIsForgottenEachTimeThatTheUserSaysNo() = runTracked {
+        assertEquals(0, timesForgotten)
+
+        for (isShared in listOf(false, true, false)) {
+            settings.update { it.copy(shareUsage = isShared) }
+            runCurrent()
+        }
+
+        assertEquals(2, timesForgotten)
     }
 
     @Test

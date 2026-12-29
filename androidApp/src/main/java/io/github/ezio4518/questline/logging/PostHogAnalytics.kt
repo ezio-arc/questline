@@ -15,4 +15,8 @@ class PostHogAnalytics(private val client: PostHogClient, private val scope: Cor
             client.use { capture(event.name, properties = event.properties) }
         }
     }
+
+    override fun forgetWaiting() {
+        scope.launch(start = CoroutineStart.UNDISPATCHED) { client.deleteWaiting() }
+    }
 }

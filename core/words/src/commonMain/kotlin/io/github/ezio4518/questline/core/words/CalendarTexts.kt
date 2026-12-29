@@ -7,7 +7,8 @@ object CalendarTexts {
     const val TITLE = "Calendar"
     const val SHOW = "Show my calendar"
     const val DETAIL =
-        "Meetings and free time beside your tasks. They are only read, and never leave your device."
+        "Meetings and free time beside your tasks. They are only read, and stay on this device " +
+            "unless you turn one into a task."
     const val OFFER = "See your meetings here"
     const val OFFER_DETAIL = "Questline can read this device's calendar and show your free time."
     const val CONNECT = "Connect"

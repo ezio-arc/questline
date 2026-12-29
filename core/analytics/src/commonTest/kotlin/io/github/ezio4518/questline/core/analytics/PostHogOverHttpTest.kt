@@ -137,6 +137,25 @@ class PostHogOverHttpTest {
     }
 
     @Test
+    fun whatWaitedIsNotSentWhenTheUserSharesAgain() = runTest {
+        answer = { throw IOException("offline") }
+        val postHog = postHog()
+        postHog.track(event())
+        advanceTimeBy(11.seconds)
+        postHog.track(event())
+        asked.clear()
+
+        postHog.forgetWaiting()
+        answer = { 200 to "{}" }
+        advanceTimeBy(20.minutes)
+        assertEquals(emptyList(), asked)
+
+        postHog.track(event())
+        advanceTimeBy(11.seconds)
+        assertEquals(1, batch(0).size)
+    }
+
+    @Test
     fun aFlagStopsAPartAndStillDoesAfterARestart() = runTest {
         answer = {
             200 to """{"errorsWhileComputingFlags":false,"flags":{""" +

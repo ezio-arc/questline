@@ -1,6 +1,7 @@
 package io.github.ezio4518.questline.logging
 
 import com.posthog.PostHogEvent
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
@@ -39,8 +40,9 @@ class PostHogClientTest {
 
     @Test
     fun postHogCapturesNothingByItselfAndAsksUsBeforeItSends() {
-        val config = postHogConfig()
+        val config = postHogConfig(File("waiting"))
 
+        assertEquals("waiting", config.storagePrefix)
         assertFalse(config.captureApplicationLifecycleEvents)
         assertFalse(config.captureDeepLinks)
         assertFalse(config.captureScreenViews)
@@ -54,7 +56,7 @@ class PostHogClientTest {
     @Test
     fun itStartsOnceAndKeepsTheOrder() = runTest {
         var starts = 0
-        val client = PostHogClient {
+        val client = PostHogClient(waiting = { File("none") }) {
             starts++
             fakePostHog { _, _ -> null }
         }
