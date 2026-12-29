@@ -197,6 +197,8 @@ private class QuestlineOnMac(private val koin: Koin) {
                         showsDay = settings.notch.showsDay,
                         onAppOpen = ::open,
                         onEarsChange = { notch.hasEars = it },
+                        onBusyChange = notch::look,
+                        onClose = notch::close,
                         onEventOpen = calendar::open
                     )
                 }

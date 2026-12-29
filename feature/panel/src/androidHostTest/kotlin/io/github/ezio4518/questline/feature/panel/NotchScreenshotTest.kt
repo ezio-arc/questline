@@ -11,16 +11,23 @@ import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.android.resources.Density
 import com.android.resources.ScreenOrientation
+import io.github.ezio4518.questline.core.data.Decision
+import io.github.ezio4518.questline.core.model.CalendarProblem
 import io.github.ezio4518.questline.core.model.TaskId
+import io.github.ezio4518.questline.core.rules.Command
+import io.github.ezio4518.questline.core.rules.State
 import io.github.ezio4518.questline.core.words.ClassicWords
 import io.github.ezio4518.questline.core.words.GenZWords
 import io.github.ezio4518.questline.core.words.Words
 import io.github.ezio4518.questline.feature.components.QuickAddInput
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
+import io.github.ezio4518.questline.feature.prompts.Message
+import io.github.ezio4518.questline.feature.prompts.MessageBar
 import io.github.ezio4518.questline.feature.prompts.Prompt
 import io.github.ezio4518.questline.feature.today.TodayState
 import io.github.ezio4518.questline.feature.today.sampleToday
 import io.github.ezio4518.questline.feature.today.sampleTodayWithAreas
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.datetime.LocalDate
 import org.junit.Rule
 import org.junit.Test
@@ -36,7 +43,8 @@ class NotchScreenshotTest {
         today: TodayState = sampleToday(),
         prompt: Prompt? = null,
         draft: QuickAddInput? = null,
-        words: Words = GenZWords
+        words: Words = GenZWords,
+        message: Message? = null
     ) = paparazzi.snapshot {
         QuestlineTheme(words = words) {
             NotchTheme {
@@ -48,13 +56,19 @@ class NotchScreenshotTest {
                         today = today,
                         prompt = prompt,
                         draft = draft,
+                        // An open one asks for the keyboard, which these pictures can't show.
+                        isOpen = false,
+                        cheers = emptyFlow(),
                         onAnswer = {},
                         onDraftChange = {},
+                        onDraftLeave = {},
                         onAdd = {},
                         onAction = {},
                         onAppOpen = {},
                         onEventOpen = {}
-                    )
+                    ) {
+                        MessageBar(message, onUndo = {}, onTimeUp = {}, sideSpace = 0.dp)
+                    }
                 }
             }
         }
@@ -80,6 +94,22 @@ class NotchScreenshotTest {
 
     @Test
     fun emptyDayIsOpen() = shoot(today = emptyDay())
+
+    @Test
+    fun brokenCalendar() = shoot(
+        today = sampleToday().copy(
+            upNext = null,
+            calendarProblem = CalendarProblem.NOT_ALLOWED
+        )
+    )
+
+    @Test
+    fun message() = shoot(message = Message(undo = MOVED) { "Moved to tomorrow" })
+
+    /** The open panel fades in above the closed notch. */
+    @Test
+    fun halfOpenWithReducedMotion() =
+        shoot(openness = 0.5f, place = NotchPlace(DpSize(185.dp, 32.dp), reducesMotion = true))
 
     @Test
     fun withoutANotch() = shoot(place = NotchPlace(notch = null))
@@ -116,6 +146,7 @@ class NotchScreenshotTest {
     private companion object {
         val TASK = TaskId("visa")
         val TODAY = LocalDate(2026, 12, 24)
+        val MOVED = Decision(Command.OpenApp, State(), emptyList(), TODAY)
 
         /** The calendar of Material circles the real day, so its month must not be on a picture. */
         val LONG_AGO = LocalDate(2025, 5, 15)

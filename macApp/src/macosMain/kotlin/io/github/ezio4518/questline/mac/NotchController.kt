@@ -129,7 +129,8 @@ class NotchController(
 
     private val isAway get() = displays.isHomeFullScreen && !opensInFullScreen
 
-    private fun look() {
+    /** Asks again what the pointer means, because something around it has changed. */
+    fun look() {
         val before = intent
         val isBusy = isAsking() || state.draft?.isBlank == false
         val after = before.next(whereIsThePointer(), start.elapsedNow(), isBusy)
