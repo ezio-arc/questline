@@ -12,13 +12,13 @@ fun interface Analytics {
  * @property name such as `task_pushed`.
  */
 class AnalyticsEvent internal constructor(name: EventName, properties: Properties.() -> Unit = {}) {
-    val name: String = name.name.lowercase()
+    val name: String = name.sent
     val properties: Map<String, Any> = Properties().apply(properties).toMap()
 
     override fun toString(): String = "$name $properties"
 }
 
-/** The names of section 10 of the product spec, and `day_closed`. */
+/** The names of section 10 of the product spec, and a few more that `docs/observability.md` lists. */
 internal enum class EventName {
     TASK_CREATED,
     TASK_COMPLETED,
@@ -32,6 +32,8 @@ internal enum class EventName {
     WORDING_MODE_CHANGED,
     PANEL_OPENED,
     PANEL_HEALTH_ISSUE,
+    OFFER_ANSWERED,
+    PERMISSION_ASKED,
     PERMISSION_RESULT,
     CALENDAR_CONNECTED,
     NOTICE_SENT,
@@ -67,23 +69,32 @@ internal enum class Property {
     DAYS_MISSED,
     ITEMS_COUNT,
     STEP,
-    ACTION
+    ACTION,
+    REPEATED
 }
+
+/** All that this module can send, for a last check before an event leaves the device. */
+object OwnNames {
+    val events: Set<String> = EventName.entries.map { it.sent }.toSet()
+    val properties: Set<String> = Property.entries.map { it.sent }.toSet()
+}
+
+private val Enum<*>.sent: String get() = name.lowercase()
 
 /** There is no overload for text on purpose. */
 class Properties internal constructor() {
     private val values = linkedMapOf<String, Any>()
 
     internal fun put(name: Property, value: Int) {
-        values[name.name.lowercase()] = value
+        values[name.sent] = value
     }
 
     internal fun put(name: Property, value: Boolean) {
-        values[name.name.lowercase()] = value
+        values[name.sent] = value
     }
 
     internal fun put(name: Property, value: Enum<*>) {
-        values[name.name.lowercase()] = value.name.lowercase()
+        values[name.sent] = value.sent
     }
 
     internal fun toMap(): Map<String, Any> = values.toMap()

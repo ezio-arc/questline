@@ -31,6 +31,10 @@ create function pg_temp.one(id text, title text) returns jsonb language sql as $
         'kind', 'task', 'id', id, 'body', jsonb_build_object('title', title)))
 $$;
 
+create function pg_temp.epoch_of_a() returns uuid language sql as $$
+    select current_setting('test.epoch_of_a')::uuid
+$$;
+
 grant execute on all functions in schema pg_temp to public;
 
 set role authenticated;
@@ -54,20 +58,33 @@ select pg_temp.fails_with('more than 500 changes', '22023', $$select public.sync
     (select jsonb_agg(jsonb_build_object('kind', 'task', 'id', n::text, 'body', '{}'::jsonb)) from generate_series(1, 501) n))$$);
 select pg_temp.fails_with('a row that is too big', '23514',
     $$select public.sync_push(3, pg_temp.one('t3', repeat('x', 200001)))$$);
+select pg_temp.fails_with('a kind that is no name', '23514',
+    $$select public.sync_push(3, '[{"kind": "Task!", "id": "t3", "body": {}}]')$$);
+select pg_temp.fails_with('an empty id', '23514',
+    $$select public.sync_push(3, '[{"kind": "task", "id": "", "body": {}}]')$$);
+select pg_temp.fails_with('a body that is no object', '23514',
+    $$select public.sync_push(3, '[{"kind": "task", "id": "t3", "body": []}]')$$);
 select pg_temp.fails_with('one wrong row among good ones', '23502', $$select public.sync_push(3,
     pg_temp.one('t4', 'Good') || '[{"kind": "task", "id": "t5"}]')$$);
 select pg_temp.check_that('saves none of them, and counts no revision',
     not exists (select from public.sync_row where id = 't4')
     and (select revision from public.sync_head) = 3);
 
+select set_config('test.epoch_of_a', (select epoch::text from public.sync_head), false);
+
 select pg_temp.sign_in('b');
 select pg_temp.check_that('another user sees no rows', not exists (select from public.sync_row));
 select pg_temp.check_that('and no head', not exists (select from public.sync_head));
 select pg_temp.check_that('has an own count, and may use the same id',
     public.sync_push(0, pg_temp.one('t1', 'Mine')) = 1);
-select pg_temp.fails_with('a row in the name of somebody else', '42501', $$insert into public.sync_row
-    values ('00000000-0000-0000-0000-00000000000a', 'task', 'x', 9, '{}')$$);
-update public.sync_row set body = '{"title": "Changed by b"}' where true;
+select pg_temp.check_that('and a count with another name',
+    (select epoch from public.sync_head) is distinct from pg_temp.epoch_of_a());
+select pg_temp.fails_with('a row that is added by hand', '42501', $$insert into public.sync_row
+    values ('00000000-0000-0000-0000-00000000000b', 'task', 'x', 9, '{}')$$);
+select pg_temp.fails_with('a row that is changed by hand', '42501', $$update public.sync_row set body = '{}'$$);
+select pg_temp.fails_with('a head that is made by hand', '42501', $$insert into public.sync_head
+    values ('00000000-0000-0000-0000-00000000000b', 9)$$);
+select pg_temp.fails_with('a head that is changed by hand', '42501', $$update public.sync_head set revision = 9$$);
 select pg_temp.fails_with('a delete by hand', '42501', $$delete from public.sync_row$$);
 select pg_temp.fails_with('a truncate, which row security does not see', '42501', $$truncate public.sync_row$$);
 
@@ -79,10 +96,12 @@ select set_config('request.jwt.claim.sub', '', false);
 select pg_temp.fails_with('a push without a user', '42501', $$select public.sync_push(0, '[]')$$);
 select pg_temp.fails_with('delete_account without a user', '42501', $$select public.delete_account()$$);
 
+select pg_temp.check_that('nobody who is signed out may push or delete',
+    not has_function_privilege('anon', 'public.sync_push(bigint, jsonb)', 'execute')
+    and not has_function_privilege('anon', 'public.delete_account()', 'execute'));
+
 set role anon;
 select pg_temp.fails_with('reading while signed out', '42501', $$select * from public.sync_row$$);
-select pg_temp.fails_with('pushing while signed out', '42501', $$select public.sync_push(0, '[]')$$);
-select pg_temp.fails_with('deleting while signed out', '42501', $$select public.delete_account()$$);
 select pg_temp.check_that('the ping works while signed out', public.ping() is not null);
 
 set role authenticated;
@@ -94,4 +113,4 @@ select pg_temp.check_that('delete_account removes the login, the rows and the he
     and not exists (select from public.sync_row where user_id::text like '%a')
     and not exists (select from public.sync_head where user_id::text like '%a'));
 select pg_temp.check_that('and nothing of anybody else',
-    (select body ->> 'title' from public.sync_row) = 'Changed by b');
+    (select body ->> 'title' from public.sync_row) = 'Mine');

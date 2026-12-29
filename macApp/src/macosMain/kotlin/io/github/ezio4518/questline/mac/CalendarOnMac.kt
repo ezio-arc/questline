@@ -39,6 +39,8 @@ import platform.Foundation.NSNotificationCenter
 
 /** The calendars of the Calendar app. It fills them for the accounts in the System Settings. */
 internal class CalendarOnMac(private val store: EKEventStore) : PhoneCalendar {
+    override val mayRead: Boolean get() = mayReadCalendar()
+
     override fun changes(): Flow<Unit> {
         if (!mayReadCalendar()) return emptyFlow()
         return callbackFlow {

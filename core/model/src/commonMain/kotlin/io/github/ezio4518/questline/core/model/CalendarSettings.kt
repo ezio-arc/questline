@@ -5,7 +5,8 @@ package io.github.ezio4518.questline.core.model
  * @property chosen the calendars to show, or null for the main one of each account.
  * @property isOffered whether Today tells a user who has it off that there is one. It ends with the
  * first answer.
- * @property asked the events that the user was asked to turn into a task. Nobody is asked twice.
+ * @property asked the events that the user was asked to turn into a task. Nobody is asked twice,
+ * except about a day of a repeating event that was changed by itself, which is an event of its own.
  */
 data class CalendarSettings(
     val isOn: Boolean = false,

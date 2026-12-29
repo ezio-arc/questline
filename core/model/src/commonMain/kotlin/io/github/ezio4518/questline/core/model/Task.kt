@@ -5,7 +5,8 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 
 /**
- * One thing the user wants to do. A change is a new copy, and every copy is checked again.
+ * One thing the user wants to do. A change is a new copy, and every copy is checked again. So is
+ * every stored row, so a rule that gets stricter needs a migration of the tasks that break it.
  *
  * Error messages here must never hold the title or notes, because crash reports leave the phone.
  *
@@ -60,7 +61,10 @@ data class Task(
     companion object {
         const val MAX_TITLE_LENGTH = 140
 
-        /** The server takes no more, and one row that it refuses would stop the whole backup. */
+        /**
+         * Our own limit. The server has one for the whole row, and a row that it refuses would stop
+         * the backup, so this leaves room for the other fields.
+         */
         const val MAX_NOTES_LENGTH = 20_000
         const val MAX_PUSH_COUNT = 3
         const val MIN_ESTIMATE_MIN = 5

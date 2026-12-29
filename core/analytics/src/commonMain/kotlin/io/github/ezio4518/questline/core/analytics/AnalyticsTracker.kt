@@ -4,7 +4,9 @@ import io.github.ezio4518.questline.core.data.CalendarState
 import io.github.ezio4518.questline.core.data.CommandResult
 import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.data.SettingsRepository
+import io.github.ezio4518.questline.core.model.CalendarProblem
 import io.github.ezio4518.questline.core.model.CalendarSnapshot
+import io.github.ezio4518.questline.core.model.Intro
 import io.github.ezio4518.questline.core.model.IntroStep
 import io.github.ezio4518.questline.core.model.NoticeKind
 import io.github.ezio4518.questline.core.model.PanelProblem
@@ -18,9 +20,10 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.withIndex
 import kotlinx.coroutines.launch
 
-private enum class Connection { GRANTED, REVOKED }
+private enum class Connection { GRANTED, TURNED_OFF, REVOKED, NO_CALENDAR }
 
 private enum class StepAction { DONE, SKIPPED }
 
@@ -48,15 +51,19 @@ class AnalyticsTracker(
         }
     }
 
-    /** Counts each time that the calendar comes or goes while the app runs. */
+    /**
+     * Counts each time that the calendar comes or goes. Android ends the app when the user takes the
+     * permission away, so that is counted at each start for as long as it lasts.
+     */
     fun watch(calendar: Flow<CalendarState>, scope: CoroutineScope) {
         scope.launch {
             calendar.filter { it.snapshot != CalendarSnapshot.Reading }
-                .distinctUntilChangedBy { it.isConnected }
-                .drop(1)
-                .collect { state ->
+                .distinctUntilChangedBy { it.connection }
+                .withIndex()
+                .filter { (index, state) -> index > 0 || state.connection == Connection.REVOKED }
+                .collect { (_, state) ->
                     val event = AnalyticsEvent(EventName.CALENDAR_CONNECTED) {
-                        put(Property.STATE, state.connection)
+                        state.connection?.let { put(Property.STATE, it) }
                         put(Property.CALENDARS_COUNT, state.chosen.size)
                     }
                     track(listOf(event))
@@ -83,21 +90,23 @@ class AnalyticsTracker(
         )
     )
 
-    internal suspend fun permissionAnswered(permission: Permission, isGranted: Boolean) = track(
-        listOf(
-            AnalyticsEvent(EventName.PERMISSION_RESULT) {
-                put(Property.PERMISSION, permission)
-                put(Property.GRANTED, isGranted)
-            }
-        )
-    )
+    /** The user left a page of the first start, or of a second look at it from Settings. */
+    suspend fun introStepLeft(step: IntroStep, isDone: Boolean) {
+        val isRepeated = settings.settings.first().intro == Intro.OPEN_AGAIN
+        val event = AnalyticsEvent(EventName.ONBOARDING_STEP) {
+            put(Property.STEP, step)
+            put(Property.ACTION, if (isDone) StepAction.DONE else StepAction.SKIPPED)
+            put(Property.REPEATED, isRepeated)
+        }
+        track(listOf(event))
+    }
 
-    /** The user left a page of the first start. */
-    suspend fun introStepLeft(step: IntroStep, isDone: Boolean) = track(
+    /** The user sees Catch-up. The day can also open where there is no room for it. */
+    suspend fun catchUpShown(missedDays: Int, tasks: Int) = track(
         listOf(
-            AnalyticsEvent(EventName.ONBOARDING_STEP) {
-                put(Property.STEP, step)
-                put(Property.ACTION, if (isDone) StepAction.DONE else StepAction.SKIPPED)
+            AnalyticsEvent(EventName.CATCHUP_SHOWN) {
+                put(Property.DAYS_MISSED, missedDays)
+                put(Property.ITEMS_COUNT, tasks)
             }
         )
     )
@@ -113,14 +122,20 @@ class AnalyticsTracker(
     private suspend fun trackNotice(name: EventName, kind: NoticeKind) =
         track(listOf(AnalyticsEvent(name) { put(Property.KIND, kind) }))
 
-    private suspend fun track(events: List<AnalyticsEvent>) {
+    internal suspend fun track(events: List<AnalyticsEvent>) {
         if (events.isNotEmpty() && settings.settings.first().shareUsage) {
             events.forEach(analytics::track)
         }
     }
 }
 
-private val CalendarState.isConnected: Boolean get() = snapshot is CalendarSnapshot.Connected
-
-private val CalendarState.connection: Connection
-    get() = if (isConnected) Connection.GRANTED else Connection.REVOKED
+private val CalendarState.connection: Connection?
+    get() = when (val now = snapshot) {
+        CalendarSnapshot.Reading -> null
+        CalendarSnapshot.Off -> Connection.TURNED_OFF
+        is CalendarSnapshot.Connected -> Connection.GRANTED
+        is CalendarSnapshot.Broken -> when (now.problem) {
+            CalendarProblem.NOT_ALLOWED -> Connection.REVOKED
+            CalendarProblem.NO_CALENDAR -> Connection.NO_CALENDAR
+        }
+    }

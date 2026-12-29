@@ -7,6 +7,7 @@ import io.github.ezio4518.questline.core.model.ThemeMode
 import io.github.ezio4518.questline.core.model.Tier
 import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.rules.NewTask
+import io.github.ezio4518.questline.core.rules.ShowCatchUp
 import io.github.ezio4518.questline.core.rules.TaskDetails
 import io.github.ezio4518.questline.core.sync.Account
 import io.github.ezio4518.questline.core.sync.Backend
@@ -27,9 +28,11 @@ import io.github.ezio4518.questline.core.testing.testQuests
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -62,14 +65,22 @@ class BackupTest {
         val sessions = InMemorySessionStore(session)
         private val database =
             Room.inMemoryDatabaseBuilder<QuestlineDatabase>().open().also { databases += it }
-        val storage = Storage(database, settings)
+        val storage = Storage(database, settings, clock)
         val quests = testQuests(storage.tasks, scope, clock, settings = settings)
         private val account = Account(Supabase(Backend("https://quest.test", "")), sessions, clock)
         private val engine = SyncEngine({ server }, storage.sync, RecordingLogger())
         val source = FakeStopSource()
         private val stops = RemoteStops(settings, source)
         val backup = Backup(account, engine, quests, scope, stops, clock)
-        val changes = OwnChanges(storage.tasks, settings, storage.inbox, storage.sync, backup)
+        val changes = OwnChanges(
+            storage.tasks,
+            settings,
+            storage.inbox,
+            storage.sync,
+            backup,
+            RecordingLogger(),
+            pause = 100.milliseconds
+        )
 
         suspend fun add(title: String, tier: Tier = Tier.SIDE): TaskId {
             quests.send(Command.Add(NewTask(TaskDetails(title), TODAY, tier)))
@@ -208,6 +219,47 @@ class BackupTest {
     }
 
     @Test
+    fun aTaskFromYesterdayIsOnTodayAlsoWhenThePushFails() = runTest {
+        val (old, new) = Phone(backgroundScope) to Phone(backgroundScope)
+        val id = old.add("Visa")
+        old.backup.sync()
+        new.add("Gym")
+        new.clock.instant += 1.days
+        new.quests.send(Command.OpenApp)
+        server.losesNextAnswer = true
+
+        val outcome = assertIs<SyncOutcome.Failed>(new.backup.sync())
+
+        assertTrue(outcome.received > 0)
+        assertEquals(TODAY + DatePeriod(days = 1), new.tasks().single { it.id == id }.plannedDate)
+    }
+
+    @Test
+    fun aNewLoginStartsWithoutTheOldProblem() {
+        val refused = SyncProgress(problem = SyncProblem.SIGNED_OUT, userId = LOGIN.userId)
+        assertNull(refused.problemOf(LOGIN))
+        assertEquals(SyncProblem.SIGNED_OUT, refused.problemOf(LOGIN.copy(isOver = true)))
+
+        val failed = refused.copy(problem = SyncProblem.OTHER)
+        assertEquals(SyncProblem.OTHER, failed.problemOf(LOGIN))
+        assertNull(failed.problemOf(LOGIN.copy(userId = "somebody else")))
+    }
+
+    @Test
+    fun aStopIsAskedForBeforeTheSyncAndShownAtOnce() = runTest {
+        val phone = Phone(backgroundScope)
+        phone.add("Visa")
+        phone.source.onRefresh = { phone.source.stopped.value = setOf(Stoppable.SYNC) }
+
+        phone.backup.sync()
+        assertEquals(emptyMap(), server.rows)
+        assertEquals(SyncProblem.PAUSED, phone.state().problem)
+
+        phone.source.stopped.value = emptySet()
+        assertNull(phone.state().problem)
+    }
+
+    @Test
     fun theDayWaitsForTheServerButNotForLong() = runTest {
         val phone = Phone(backgroundScope)
         phone.add("Visa")
@@ -235,8 +287,9 @@ class BackupTest {
         new.quests.send(Command.OpenApp)
 
         new.backup.sync()
-        new.quests.send(Command.OpenApp)
+        val opened = assertIs<CommandResult.Saved>(new.quests.send(Command.OpenApp))
 
+        assertEquals(1, opened.decision.effects.count { it is ShowCatchUp })
         val state = new.storage.tasks.state.first()
         assertEquals(TODAY + DatePeriod(days = 3), state.day.lastRolloverDate)
         assertEquals(listOf(DayRecord(TODAY, mainTotal = 1, mainDone = 1)), state.records)
@@ -281,21 +334,21 @@ class BackupTest {
         other.add("From the other phone")
         other.backup.sync()
         mine.backup.sync()
-        assertNull(withTimeoutOrNull(WAIT_MS) { asked.await() })
+        assertNull(withTimeoutOrNull(1.seconds) { asked.await() })
 
         mine.add("Visa")
-        withTimeout(WAIT_MS) { asked.await() }
+        withTimeout(LONG_ENOUGH) { asked.await() }
         mine.backup.sync()
 
         asked = CompletableDeferred()
         mine.settings.update { it.copy(theme = ThemeMode.LIGHT) }
-        withTimeout(WAIT_MS) { asked.await() }
+        withTimeout(LONG_ENOUGH) { asked.await() }
         follow.cancel()
         scope.coroutineContext[Job]!!.cancel()
     }
 
     private companion object {
-        /** Longer than the pause after a change. */
-        const val WAIT_MS = 7_000L
+        /** For a busy computer. Nothing waits for its end when all is well. */
+        val LONG_ENOUGH = 30.seconds
     }
 }

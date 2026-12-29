@@ -1,7 +1,7 @@
 package io.github.ezio4518.questline.core.logging
 
 /** Port for diagnostics. Shared code logs through it, and each app supplies the implementation. */
-interface Logger {
+fun interface Logger {
     fun log(entry: LogEntry)
 }
 
@@ -17,7 +17,7 @@ enum class LogLevel { DEBUG, INFO, WARN, ERROR }
 class LogEntry internal constructor(
     val level: LogLevel,
     val event: String,
-    val fields: Map<String, String>,
+    private val fields: Map<String, String>,
     val cause: Throwable?
 ) {
     /** The event and its fields, such as `TASK_PUSHED PUSH_COUNT=2`. */
@@ -32,15 +32,12 @@ class LogEntry internal constructor(
 fun Logger.debug(event: Enum<*>, fields: LogFields.() -> Unit = {}) =
     write(LogLevel.DEBUG, event, null, fields)
 
-/** @see debug */
 fun Logger.info(event: Enum<*>, fields: LogFields.() -> Unit = {}) =
     write(LogLevel.INFO, event, null, fields)
 
-/** @see debug */
 fun Logger.warn(event: Enum<*>, cause: Throwable? = null, fields: LogFields.() -> Unit = {}) =
     write(LogLevel.WARN, event, cause, fields)
 
-/** @see debug */
 fun Logger.error(event: Enum<*>, cause: Throwable? = null, fields: LogFields.() -> Unit = {}) =
     write(LogLevel.ERROR, event, cause, fields)
 

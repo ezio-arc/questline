@@ -6,7 +6,10 @@ import io.github.ezio4518.questline.core.data.Stoppable
 object PostHogProject {
     const val HOST = "https://eu.i.posthog.com"
 
-    /** Lets the app send events, and read nothing. Public, as every copy of the app has it. */
+    /**
+     * Lets the app send events and read its flags, but no events. Public, as every copy of the app
+     * has it.
+     */
     const val TOKEN = "phc_mnnBWUM2ZafL4tf2U8rkotH8qtbAyRH4euwXqCnTknwy"
 }
 

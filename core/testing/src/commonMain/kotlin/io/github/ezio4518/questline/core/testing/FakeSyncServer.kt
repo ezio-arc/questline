@@ -1,5 +1,6 @@
 package io.github.ezio4518.questline.core.testing
 
+import io.github.ezio4518.questline.core.sync.Head
 import io.github.ezio4518.questline.core.sync.Pull
 import io.github.ezio4518.questline.core.sync.RowKey
 import io.github.ezio4518.questline.core.sync.SyncClient
@@ -15,6 +16,11 @@ class FakeSyncServer : SyncClient {
     private val stored = linkedMapOf<RowKey, Stored>()
     var revision = 0L
         private set
+
+    private var counts = 0
+
+    /** A server without the newest migration doesn't say which count it is. */
+    var tellsCount = true
 
     /** Every call fails with it. */
     var problem: SyncProblem? = null
@@ -40,20 +46,23 @@ class FakeSyncServer : SyncClient {
     fun loseEverything() {
         stored.clear()
         revision = 0
+        counts++
     }
 
     override suspend fun pull(after: Long): Pull {
         failIfAsked()
         pulls++
-        val newer = stored.filterValues {
-            it.revision > after
-        }.entries.sortedBy { it.value.revision }
-        return Pull(newer.map { SyncRow(it.key, it.value.body) }, revision)
+        val newer = stored.filterValues { it.revision > after }.entries
+            .sortedBy { it.value.revision }
+        return Pull(
+            rows = newer.map { SyncRow(it.key, it.value.body) },
+            revision = newer.lastOrNull()?.value?.revision ?: after
+        )
     }
 
-    override suspend fun newest(): Long {
+    override suspend fun newest(): Head {
         failIfAsked()
-        return revision
+        return Head(revision, count = "count $counts".takeIf { tellsCount })
     }
 
     override suspend fun push(known: Long, rows: List<SyncRow>): Long? {

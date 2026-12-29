@@ -5,6 +5,9 @@ import io.github.ezio4518.questline.core.model.Task
 import io.github.ezio4518.questline.core.model.Tier
 import kotlinx.datetime.LocalDate
 
+/** Two devices that add a task offline can give both the same rank. The id then decides on each. */
+val BY_RANK: Comparator<Task> = compareBy({ it.rank }, { it.id.value })
+
 /** A rank that sorts after [above] and before [below]. Null means the end of the list. */
 fun rankBetween(above: Rank?, below: Rank?): Rank {
     require(above == null || below == null || above < below) { "No rank fits between these two" }
@@ -75,10 +78,11 @@ internal fun List<Task>.placedInVault(state: State): List<Task> =
 internal fun Task.withoutCount(): Task =
     copy(pushCount = 0, needsDecision = false, overdue = false, untouchedDays = 0)
 
-/** The Vault is one list for all tiers. */
 internal fun State.ranks(date: LocalDate?, tier: Tier, except: List<Task>): List<Rank> {
     val moved = except.map { it.id }.toSet()
-    return tasks.filter { it.plannedDate == date && (date == null || it.tier == tier) }
-        .filter { it.id !in moved }
-        .map { it.rank }
+    return tasks.filter { it.isInList(date, tier) && it.id !in moved }.map { it.rank }
 }
+
+/** The Vault is one list for all tiers. */
+internal fun Task.isInList(date: LocalDate?, tier: Tier): Boolean =
+    plannedDate == date && (date == null || this.tier == tier)

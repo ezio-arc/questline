@@ -61,4 +61,22 @@ class SettingsViewModelTest {
             viewModel.state.value
         )
     }
+
+    @Test
+    fun aReturnFromTheSystemsSettingsAsksThePanelAgain() = runTest(main) {
+        val repository = InMemorySettingsRepository()
+        val panel = FakePanelCare()
+        val viewModel = SettingsViewModel(
+            repository,
+            panel,
+            FakeNoticeCare(),
+            CalendarFeed(FakePhoneCalendar(), repository, backgroundScope),
+            AboutApp("1.0", hasWallpaperColors = false),
+            worker = main
+        )
+
+        repeat(2) { viewModel.checkDevice() }
+
+        assertEquals(2, panel.checks)
+    }
 }

@@ -11,7 +11,9 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ezio4518.questline.core.analytics.AnalyticsTracker
+import io.github.ezio4518.questline.core.analytics.Permission
 import io.github.ezio4518.questline.core.analytics.PermissionAnswers
+import io.github.ezio4518.questline.core.analytics.offerAnswered
 import io.github.ezio4518.questline.core.data.CalendarFeed
 import io.github.ezio4518.questline.core.data.NoticeCare
 import io.github.ezio4518.questline.core.data.Quests
@@ -21,7 +23,6 @@ import io.github.ezio4518.questline.core.data.Surface as Sender
 import io.github.ezio4518.questline.core.data.problems
 import io.github.ezio4518.questline.core.model.AppSettings
 import io.github.ezio4518.questline.core.model.CalendarProblem
-import io.github.ezio4518.questline.core.model.Intro
 import io.github.ezio4518.questline.core.model.NoticeKind
 import io.github.ezio4518.questline.core.model.Ritual
 import io.github.ezio4518.questline.core.model.TaskId
@@ -35,7 +36,7 @@ import io.github.ezio4518.questline.feature.components.QuickAddInput
 import io.github.ezio4518.questline.feature.components.TaskAction
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.isDark
-import io.github.ezio4518.questline.feature.onboarding.openIntroForNewUser
+import io.github.ezio4518.questline.feature.onboarding.openIntroOnNewDevice
 import io.github.ezio4518.questline.feature.panel.NotchPlace
 import io.github.ezio4518.questline.feature.panel.NotchRoute
 import io.github.ezio4518.questline.feature.panel.NotchTheme
@@ -121,7 +122,7 @@ private class QuestlineOnMac(private val koin: Koin) {
         sync.start()
         updates.start()
         scope.launch {
-            repository.openIntroForNewUser(quests)
+            repository.openIntroOnNewDevice()
             if (byUser) open()
         }
         scope.launch {
@@ -159,6 +160,7 @@ private class QuestlineOnMac(private val koin: Koin) {
     }
 
     private fun answer(offer: Offer, isWanted: Boolean) {
+        background.launch { analytics.offerAnswered(Permission.CALENDAR, isWanted) }
         if (offer == Offer.CALENDAR && isWanted) return calendar.connect()
         scope.launch {
             repository.update { it.copy(calendar = it.calendar.answered(isOn = false)) }
@@ -225,7 +227,7 @@ private class QuestlineOnMac(private val koin: Koin) {
                     google = google,
                     onExport = { export.export(it, window.window) },
                     onLinkOpen = ::openOnMac,
-                    showsIntro = settings.intro == Intro.OPEN,
+                    showsIntro = settings.intro.isOpen,
                     offer = Offer.CALENDAR.takeIf { settings.calendar.run { isOffered && !isOn } },
                     onOfferAnswer = ::answer,
                     noticeProblem = problem,

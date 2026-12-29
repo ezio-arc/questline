@@ -41,15 +41,24 @@ internal fun catchUpState(
     return CatchUpState(today, days.filter { it.tasks.isNotEmpty() })
 }
 
+/** @param onShow hears once how many days were missed, and how many tasks they left behind. */
 class CatchUpViewModel(
     private val quests: Quests,
     private val missed: MissedDays,
+    private val onShow: suspend (missedDays: Int, tasks: Int) -> Unit = { _, _ -> },
     worker: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
     val state: StateFlow<CatchUpState?> =
         combine(quests.snapshots, missed.tasksByDay) { snapshot, tasksByDay ->
             catchUpState(snapshot, tasksByDay.orEmpty())
         }.asScreenState(viewModelScope, worker)
+
+    /** To be called when the tasks are on the screen, also again. */
+    fun shown() {
+        val tasks = state.value?.count ?: return
+        val days = missed.firstLook() ?: return
+        viewModelScope.launch { onShow(days, tasks) }
+    }
 
     fun moveAllToToday() = finish(Command::MoveAllToToday)
 

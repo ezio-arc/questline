@@ -12,16 +12,24 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 /** Calendars that a test changes by hand. [changed] tells the app about it, as the phone does. */
 class FakePhoneCalendar : PhoneCalendar {
     var isAllowed = true
+
+    /** The phone gives no answer, although it is allowed to. */
+    var isBroken = false
     var calendars = emptyList<CalendarInfo>()
     var events = emptyList<EventItem>()
 
     private val signals = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
+    override val mayRead: Boolean get() = isAllowed
+
     fun changed() = signals.tryEmit(Unit)
 
     override fun changes(): Flow<Unit> = signals
 
-    override suspend fun calendars(): List<CalendarInfo>? = calendars.takeIf { isAllowed }
+    override suspend fun calendars(): List<CalendarInfo>? = calendars.takeIf {
+        isAllowed &&
+            !isBroken
+    }
 
     override suspend fun events(
         calendars: Set<CalendarId>,
@@ -31,5 +39,5 @@ class FakePhoneCalendar : PhoneCalendar {
         val time = event.time
         val isInside = time !is EventTime.Timed || (time.start < to && time.end > from)
         event.calendarId in calendars && isInside
-    }.takeIf { isAllowed }
+    }.takeIf { isAllowed && !isBroken }
 }

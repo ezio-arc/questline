@@ -47,21 +47,29 @@ internal fun ChecklistItemEntity.toModel() = ChecklistItem(
 )
 
 internal fun DayState.toEntity() = DayStateEntity(
-    lastRolloverDate,
-    lastActiveDate,
-    lastSweepDate,
-    lastLockInDate,
-    lastWrapUpDate
+    lastRolloverDate = lastRolloverDate,
+    lastActiveDate = lastActiveDate,
+    lastSweepDate = lastSweepDate,
+    lastLockInDate = lastLockInDate,
+    lastWrapUpDate = lastWrapUpDate
 )
 
 internal fun DayStateEntity.toModel() = DayState(
-    lastRolloverDate,
-    lastActiveDate,
-    lastSweepDate,
-    lastLockInDate,
-    lastWrapUpDate
+    lastRolloverDate = lastRolloverDate,
+    lastActiveDate = lastActiveDate,
+    lastSweepDate = lastSweepDate,
+    lastLockInDate = lastLockInDate,
+    lastWrapUpDate = lastWrapUpDate
 )
 
-internal fun DayRecord.toEntity() = DayRecordEntity(date, mainTotal, mainDone)
+internal fun DayRecord.toEntity() = DayRecordEntity(
+    date = date,
+    mainTotal = mainTotal,
+    mainDone = mainDone
+)
 
-internal fun DayRecordEntity.toModel() = DayRecord(date, mainTotal, mainDone)
+internal fun DayRecordEntity.toModel() = DayRecord(
+    date = date,
+    mainTotal = mainTotal,
+    mainDone = mainDone
+)

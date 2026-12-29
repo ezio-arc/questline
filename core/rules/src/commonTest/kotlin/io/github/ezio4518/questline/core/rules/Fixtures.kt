@@ -40,5 +40,5 @@ internal fun State.task(id: String): Task = tasks.single { it.id == TaskId(id) }
 
 /** The open tasks of one list from top to bottom, as the user sees them. */
 internal fun State.ids(tier: Tier, date: LocalDate): List<String> =
-    tasks.filter { it.tier == tier && it.plannedDate == date }.sortedBy { it.rank }
+    tasks.filter { it.tier == tier && it.plannedDate == date }.sortedWith(BY_RANK)
         .map { it.id.value }

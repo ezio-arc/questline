@@ -288,6 +288,21 @@ class PromptsViewModelTest {
         assertEquals(TaskStatus.Open, task.status)
     }
 
+    /** A notification has no place to say it. */
+    @Test
+    fun theAppTellsOfAFailureThatNobodyElseCanTell() = runTest(main) {
+        start(gym)
+        repository.beforeSaving = { error("disk full") }
+
+        quests.send(Command.Complete(ID), Surface.PANEL)
+        runCurrent()
+        assertNull(viewModel.message.value)
+
+        quests.send(Command.Complete(ID), Surface.NOTIFICATION)
+        runCurrent()
+        assertEquals(GenZWords.notSaved, text)
+    }
+
     @Test
     fun anOldTimerLeavesANewMessageAlone() = runTest(main) {
         start(gym)

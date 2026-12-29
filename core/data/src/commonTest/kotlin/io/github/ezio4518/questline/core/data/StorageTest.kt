@@ -2,6 +2,7 @@ package io.github.ezio4518.questline.core.data
 
 import androidx.room3.Room
 import io.github.ezio4518.questline.core.model.Settings
+import io.github.ezio4518.questline.core.model.Tier
 import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.rules.Now
 import io.github.ezio4518.questline.core.rules.RuleContext
@@ -17,6 +18,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.TimeZone
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -51,7 +53,10 @@ class StorageTest {
         send(Command.OpenApp)
         add("Gym")
         add("Old plan")
-        send(Command.Push(idOf("Gym")))
+        for (title in listOf("Gym", "Old plan")) {
+            send(Command.Push(idOf(title)))
+            send(Command.AddItem(idOf(title), "Step of $title"))
+        }
         send(Command.Delete(idOf("Old plan")))
 
         val file = Json.parseToJsonElement(storage.asJson(NOON)).jsonObject
@@ -62,8 +67,25 @@ class StorageTest {
             listOf("Gym"),
             file.rows("task").map { it.getValue("title").jsonPrimitive.content }
         )
-        assertEquals(1, file.rows("push_event").size)
+        val id = JsonPrimitive(idOf("Gym").value)
+        assertEquals(listOf(id), file.rows("push_event").map { it["taskId"] })
+        assertEquals(
+            listOf("Step of Gym"),
+            file.rows("checklist_item").map { it.getValue("title").jsonPrimitive.content }
+        )
         assertEquals(1, file.rows("settings").size)
         assertEquals(listOf("Gym"), storage.allTasks().map { it.title })
+    }
+
+    @Test
+    fun theTasksComeInTheOrderOfTheList() = runTest {
+        for (title in listOf("Some day", "Read", "Bank !", "Visa !", "Run tmrw")) add(title)
+        send(Command.SendToVault(idOf("Some day")))
+        send(Command.Move(idOf("Visa"), Tier.MAIN, below = null))
+
+        assertEquals(
+            listOf("Visa", "Bank", "Read", "Run", "Some day"),
+            storage.allTasks().map { it.title }
+        )
     }
 }

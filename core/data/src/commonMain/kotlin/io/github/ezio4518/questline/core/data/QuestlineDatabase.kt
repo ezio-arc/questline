@@ -6,7 +6,10 @@ import androidx.room3.ConstructedBy
 import androidx.room3.Database
 import androidx.room3.RoomDatabase
 import androidx.room3.RoomDatabaseConstructor
+import androidx.room3.migration.AutoMigrationSpec
+import androidx.sqlite.SQLiteConnection
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import androidx.sqlite.execSQL
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
 
@@ -23,13 +26,14 @@ internal const val DATABASE_NAME = "questline.db"
         SyncBaseEntity::class,
         SyncStateEntity::class
     ],
-    version = 6,
+    version = 7,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5),
-        AutoMigration(from = 5, to = 6)
+        AutoMigration(from = 5, to = 6),
+        AutoMigration(from = 6, to = 7, spec = ForgetDeletedTexts::class)
     ]
 )
 @ColumnTypeConverters(Converters::class)
@@ -43,7 +47,21 @@ internal abstract class QuestlineDatabase : RoomDatabase() {
 
     abstract fun syncDao(): SyncDao
 
+    abstract fun repairDao(): RepairDao
+
     abstract fun eraseDao(): EraseDao
+}
+
+/** Until this version, a deleted task kept what the user had written in it. */
+internal class ForgetDeletedTexts : AutoMigrationSpec {
+    override suspend fun onPostMigrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "UPDATE $TASK SET title = '$DELETED_TITLE', notes = NULL WHERE deletedAt IS NOT NULL"
+        )
+        connection.execSQL(
+            "UPDATE $CHECKLIST_ITEM SET title = '$DELETED_TITLE' WHERE deletedAt IS NOT NULL"
+        )
+    }
 }
 
 // Room writes the actual objects, which the compiler can't see yet when it checks this file.

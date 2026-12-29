@@ -2,6 +2,7 @@ package io.github.ezio4518.questline
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -67,6 +68,19 @@ class ShareFlowTest {
 
             app.waitUntil(5_000) { tasks().any { it.title == "Call the bank" } }
             assertEquals(Tier.MAIN, tasks().single { it.title == "Call the bank" }.tier)
+        }
+    }
+
+    @Test
+    fun aFileWithOnlyANameIsNotTaken() {
+        val file = Intent(context, ShareActivity::class.java)
+            .setAction(Intent.ACTION_SEND)
+            .setType("text/plain")
+            .putExtra(Intent.EXTRA_SUBJECT, "notes.txt")
+            .putExtra(Intent.EXTRA_STREAM, Uri.parse("content://example/notes.txt"))
+
+        ActivityScenario.launch<ShareActivity>(file).use {
+            assertEquals(Lifecycle.State.DESTROYED, it.state)
         }
     }
 

@@ -10,3 +10,6 @@
 #-keepclassmembers class fqcn.of.javascript.interface.for.webview {
 #   public *;
 #}
+
+# A crash report names the type as plain text, which Firebase can't translate back with the mapping.
+-keepnames class * extends java.lang.Throwable
