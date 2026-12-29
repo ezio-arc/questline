@@ -16,10 +16,13 @@ GitHub release v7                           ▼
 ## Send a release
 
 1. Merge into `main`, and check out the newest `main`
-2. `tools/release.sh` builds and signs `build/release/questline.apk` and `Questline.zip`, and publishes nothing. Install them on your own phone and Mac and try them. It needs a Mac with Apple silicon
-3. `tools/release.sh --publish` builds it again and sends it to everybody
+2. `tools/release.sh` builds and signs `build/release/questline.apk` and `Questline.zip`, and publishes nothing. It needs a Mac with Apple silicon
+3. **Install both over the last release, open them and try them.** A new installation doesn't show a broken migration of the database
+4. `tools/release.sh --publish` builds it again and sends it to everybody
 
-The script counts the version up by itself. It stops when a key is not the one of the earlier releases.
+The script counts the version up by itself. It stops when a key is not the one of the earlier releases, and `--publish` also when `main` has something newer or the build of this commit on GitHub isn't green.
+
+The build that you tried has the same number as the one that goes out. So your own phone and Mac think that they have it already. When the two differ, because you fixed something in between, install the published files there by hand.
 
 ## The keys
 
@@ -33,14 +36,26 @@ Every phone refuses an app with another key. **If the key is lost, no phone can 
 
 | When | What |
 |---|---|
-| The first update | A line on Today: allow Questline to install apps. Android asks for this once |
+| The first update | A line on Today: allow Questline to install apps. It goes away after one look at that screen of the phone. After a no, Settings → About has the row "Automatic updates" |
 | Later updates | Nothing, when Play Protect knows the file |
 | Play Protect doesn't know the file | Its question "App scan recommended", once for each version. After a no, a line on Today installs the version with a tap |
 | Android 11 and older | A line on Today for each version, and Android's own question |
+| On a Mac with the window open | A line on Today installs the version with a tap. With the window closed it comes by itself |
+| On a Mac where the app may not write to its own folder | A line on Today that leads to the download page |
+
+On the phone, an update waits:
+
+- **For Wi-Fi, up to 3 days.** The check itself runs on any network. After 3 days the app also takes the file over mobile data, but not while roaming (Android 8 can't tell)
+- **Until nobody uses the app.** Not while it is on the screen, while the panel is open, or while a task is half typed in the closed panel
 
 ## A bad release
 
 A phone never goes back to a lower version. Fix the bug and send a higher one. Until it arrives, a flag can stop the panel, the sync or the recordings ([flags.md](flags.md)).
+
+- **An app that crashes at its start may never get the fix.** The updater runs in the same app, so the crash can end it first. Those users have to install the new version by hand. That is why step 3 goes over the last release
+- **Delete a bad release, but never its tag** (no `--cleanup-tag`). The script takes the next number from the tags, and a number that comes back is no update for whoever has it
+- **A broken release sends an error report:** `UPDATE_BROKEN` for a missing file or a `version.txt` without a number, and `UPDATE_REFUSED` for an APK with another version in it or one that Android refuses. A phone doesn't try a refused version again, so only a higher number helps
+- When the network or the disk fails, the app tries 5 more times, and then again with the check after 6 hours
 
 ## Google Play
 
