@@ -35,3 +35,4 @@ A decision that changes gets a new page. The old one stays, and its status names
 | 27 | [Devices catch up every few seconds](0027-live-sync.md) | Asked for by the owner. The way is open for a veto |
 | 28 | [What waits in other services comes into an inbox](0028-inbox.md) | Asked for by the owner. The way is open for a veto |
 | 29 | [Jira is read with the user's own API token](0029-jira.md) | In use, open for a veto |
+| 30 | [GitHub is read with a fine-grained token](0030-github.md) | In use, open for a veto |
