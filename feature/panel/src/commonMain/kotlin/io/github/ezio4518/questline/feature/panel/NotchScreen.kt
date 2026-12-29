@@ -114,6 +114,7 @@ fun NotchScreen(
                             onAppOpen = onAppOpen,
                             onEventOpen = onEventOpen,
                             modifier = Modifier
+                                .givesKeysBackTo(cursor, isFree)
                                 .unreadWhile(isCovered = isAsked)
                         ) {
                             messageBar()
