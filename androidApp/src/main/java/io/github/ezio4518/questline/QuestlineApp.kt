@@ -9,8 +9,10 @@ import io.github.ezio4518.questline.core.notices.NoticeEngine
 import io.github.ezio4518.questline.feature.rituals.MissedDays
 import io.github.ezio4518.questline.logging.CrashReports
 import io.github.ezio4518.questline.logging.CrashesWithoutText
+import io.github.ezio4518.questline.system.AppOnScreen
 import io.github.ezio4518.questline.system.CalendarCheck
 import io.github.ezio4518.questline.system.DayCheck
+import io.github.ezio4518.questline.system.NoticeChannels
 import io.github.ezio4518.questline.system.RegularSync
 import io.github.ezio4518.questline.system.SoonSync
 import io.github.ezio4518.questline.update.UpdateCheck
@@ -29,6 +31,7 @@ class QuestlineApp : Application() {
             androidContext(this@QuestlineApp)
             modules(appModule)
         }.koin
+        registerActivityLifecycleCallbacks(koin.get<AppOnScreen>())
         val scope = koin.get<CoroutineScope>()
         CrashReports.of(this)?.startIn(scope, koin.get())
         koin.get<AnalyticsTracker>().run {
@@ -37,6 +40,7 @@ class QuestlineApp : Application() {
         }
         koin.get<MissedDays>().startIn(scope)
         koin.get<NoticeEngine>().startIn(scope)
+        scope.launch(Dispatchers.IO) { NoticeChannels.follow(this@QuestlineApp, koin.get()) }
         scope.launch(Dispatchers.IO) { DayCheck.schedule(this@QuestlineApp) }
         scope.launch(Dispatchers.IO) {
             // Any release would replace a build without a number.

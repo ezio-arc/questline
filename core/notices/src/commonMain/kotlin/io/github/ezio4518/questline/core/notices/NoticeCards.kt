@@ -21,7 +21,7 @@ internal fun Words.card(notice: Notice): NoticeCard {
         is Notice.Reminder -> NoticeCard(
             notice = notice,
             kindName = name,
-            title = notices.reminder(notice.task.title),
+            title = notices.reminder(notice.task.title, notice.isLate),
             text = listOfNotNull(tier(notice.task.tier), notice.task.reminderTime?.text())
                 .joinToString(" · "),
             buttons = reminderButtons(notice.pushAsks)
@@ -50,9 +50,9 @@ internal fun Words.card(notice: Notice): NoticeCard {
             kindName = name,
             title = notices.eventSoon(
                 title = notice.title.ifBlank { CalendarTexts.NO_TITLE },
-                minutes = notice.minutes
+                start = notice.startTime
             ),
-            text = notice.startTime.text()
+            text = NoticeTexts.STARTS_SOON
         )
 
         Notice.CalendarBroken -> NoticeCard(

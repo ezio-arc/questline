@@ -21,7 +21,9 @@ import platform.UserNotifications.UNNotificationActionOptionForeground
 import platform.UserNotifications.UNNotificationActionOptionNone
 import platform.UserNotifications.UNNotificationCategory
 import platform.UserNotifications.UNNotificationCategoryOptionNone
+import platform.UserNotifications.UNNotificationContent
 import platform.UserNotifications.UNNotificationDefaultActionIdentifier
+import platform.UserNotifications.UNNotificationInterruptionLevel
 import platform.UserNotifications.UNNotificationPresentationOptionBanner
 import platform.UserNotifications.UNNotificationPresentationOptionList
 import platform.UserNotifications.UNNotificationPresentationOptionSound
@@ -49,10 +51,15 @@ internal data class NoticeAnswer(
     val event: EventLink?
 )
 
-/** The notifications of macOS. */
+/**
+ * The notifications of macOS.
+ *
+ * @param isAllowed macOS itself answers this only later.
+ */
 internal class NotifierOnMac(
     private val center: UNUserNotificationCenter,
-    private val logger: Logger
+    private val logger: Logger,
+    private val isAllowed: () -> Boolean
 ) : Notifier {
     /** Called on the main thread. */
     var onAnswer: (NoticeAnswer) -> Unit = {}
@@ -71,17 +78,31 @@ internal class NotifierOnMac(
         center.setNotificationCategories(noticeButtonSets.map { it.toCategory() }.toSet())
     }
 
-    override fun show(card: NoticeCard, isSilent: Boolean) {
-        val notice = card.notice
-        val content = UNMutableNotificationContent().apply {
-            setTitle(card.title)
-            setBody(card.text)
-            setThreadIdentifier(notice.kind.name)
-            setCategoryIdentifier(card.buttons.categoryId)
-            setUserInfo(notice.facts())
-            if (!isSilent) setSound(UNNotificationSound.defaultSound)
+    override fun show(card: NoticeCard, isSilent: Boolean): Boolean {
+        if (!isAllowed()) return false
+        send(
+            card.toContent().apply {
+                if (!isSilent) setSound(UNNotificationSound.defaultSound)
+            },
+            card
+        )
+        return true
+    }
+
+    override fun refresh(card: NoticeCard) =
+        center.getDeliveredNotificationsWithCompletionHandler { shown ->
+            val old = shown.orEmpty().filterIsInstance<UNNotification>().map { it.request }
+                .find { it.identifier == card.notice.key }?.content
+            val isNew = old != null && (old.title != card.title || old.body != card.text)
+            if (isNew && card.notice.key in wanted) {
+                val passive = UNNotificationInterruptionLevel.UNNotificationInterruptionLevelPassive
+                send(card.toContent().apply { setInterruptionLevel(passive) }, card)
+            }
         }
-        val request = UNNotificationRequest.requestWithIdentifier(notice.key, content, null)
+
+    private fun send(content: UNNotificationContent, card: NoticeCard) {
+        val request =
+            UNNotificationRequest.requestWithIdentifier(card.notice.key, content, null)
         center.addNotificationRequest(request) { problem ->
             if (problem != null) logger.warn(NotifierEvent.NOTICE_NOT_SHOWN)
         }
@@ -108,9 +129,15 @@ internal class NotifierOnMac(
             willPresentNotification: UNNotification,
             withCompletionHandler: (UNNotificationPresentationOptions) -> Unit
         ) = withCompletionHandler(
-            UNNotificationPresentationOptionBanner or
-                UNNotificationPresentationOptionList or
-                UNNotificationPresentationOptionSound
+            when (willPresentNotification.request.content.interruptionLevel) {
+                UNNotificationInterruptionLevel.UNNotificationInterruptionLevelPassive ->
+                    UNNotificationPresentationOptionList
+
+                else ->
+                    UNNotificationPresentationOptionBanner or
+                        UNNotificationPresentationOptionList or
+                        UNNotificationPresentationOptionSound
+            }
         )
 
         override fun userNotificationCenter(
@@ -122,6 +149,14 @@ internal class NotifierOnMac(
             withCompletionHandler()
         }
     }
+}
+
+private fun NoticeCard.toContent() = UNMutableNotificationContent().also {
+    it.setTitle(title)
+    it.setBody(text)
+    it.setThreadIdentifier(notice.kind.name)
+    it.setCategoryIdentifier(buttons.categoryId)
+    it.setUserInfo(notice.facts())
 }
 
 private val List<NoticeButton>.categoryId get() = joinToString { "${it.action} ${it.label}" }

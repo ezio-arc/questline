@@ -1,7 +1,6 @@
 package io.github.ezio4518.questline.system
 
 import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -14,33 +13,41 @@ import io.github.ezio4518.questline.core.notices.NoticeCard
 import io.github.ezio4518.questline.core.notices.Notifier
 import io.github.ezio4518.questline.core.rules.Notice
 import io.github.ezio4518.questline.core.words.NoticeTexts
-import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Clock
 
 /** Every notification of a [Notice] has this id, and the key of the notice as its tag. */
 private const val NOTICE_ID = 1
 private const val SUMMARY_ID = 2
 
-private val NoticeKind.channel: String get() = name.lowercase()
-
-private val NoticeKind.importance: Int
+/** It decides which ones come through while the phone is on "Do not disturb". */
+private val NoticeKind.category: String?
     get() = when (this) {
-        NoticeKind.REMINDER -> NotificationManager.IMPORTANCE_HIGH
-        NoticeKind.PANEL_STOPPED -> NotificationManager.IMPORTANCE_LOW
-        else -> NotificationManager.IMPORTANCE_DEFAULT
+        NoticeKind.REMINDER -> NotificationCompat.CATEGORY_REMINDER
+        NoticeKind.EVENT_SOON -> NotificationCompat.CATEGORY_EVENT
+        else -> null
     }
 
 class PhoneNotifier(private val context: Context, private val links: NoticeLinks) : Notifier {
     private val manager = context.getSystemService(NotificationManager::class.java)
 
-    override fun show(card: NoticeCard, isSilent: Boolean) {
+    override fun show(card: NoticeCard, isSilent: Boolean): Boolean {
         val notice = card.notice
-        manager.createNotificationChannel(
-            NotificationChannel(notice.kind.channel, card.kindName, notice.kind.importance)
-        )
+        manager.open(notice.kind, card.kindName)
+        if (!mayShow(notice.kind)) return false
         val otherReminders = shown().filterValues { it.isReminder } - notice.key
         manager.notify(notice.key, NOTICE_ID, notification(card, isSilent))
         if (notice is Notice.Reminder && otherReminders.isNotEmpty()) {
             manager.notify(SUMMARY_ID, summary())
+        }
+        return true
+    }
+
+    override fun refresh(card: NoticeCard) {
+        val old = shown()[card.notice.key]?.extras ?: return
+        val says = listOf(Notification.EXTRA_TITLE, Notification.EXTRA_TEXT)
+            .map { old.getCharSequence(it)?.toString() }
+        if (says != listOf(card.title, card.text)) {
+            manager.notify(card.notice.key, NOTICE_ID, notification(card, isSilent = true))
         }
     }
 
@@ -51,6 +58,10 @@ class PhoneNotifier(private val context: Context, private val links: NoticeLinks
         go.forEach { (key, _) -> manager.cancel(key, NOTICE_ID) }
         if (stay.none { (_, notification) -> notification.isReminder }) manager.cancel(SUMMARY_ID)
     }
+
+    private fun mayShow(kind: NoticeKind): Boolean = manager.areNotificationsEnabled() &&
+        manager.getNotificationChannel(kind.channel)?.importance !=
+        NotificationManager.IMPORTANCE_NONE
 
     /** By their keys. The one of the edge panel has no tag, so it is not in here. */
     private fun shown(): Map<String, Notification> = manager.activeNotifications
@@ -65,15 +76,15 @@ class PhoneNotifier(private val context: Context, private val links: NoticeLinks
             .setSmallIcon(R.drawable.ic_notice)
             .setContentTitle(card.title)
             .setContentText(card.text)
-            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setCategory(notice.kind.category)
             .setGroup(notice.kind.channel)
             .setSilent(isSilent)
             .setAutoCancel(true)
             .setContentIntent(activity(links.to(notice), notice))
             .apply {
-                // From its start on, "in 10" would be wrong.
                 if (notice is Notice.EventSoon) {
-                    setTimeoutAfter(notice.minutes.minutes.inWholeMilliseconds)
+                    val left = notice.event.start - Clock.System.now()
+                    setTimeoutAfter(left.inWholeMilliseconds.coerceAtLeast(1))
                 }
                 for ((action, label) in card.buttons) addAction(0, label, onTap(action, notice))
             }

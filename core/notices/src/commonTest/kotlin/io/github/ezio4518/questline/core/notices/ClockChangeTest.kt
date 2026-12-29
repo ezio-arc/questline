@@ -36,6 +36,12 @@ class ClockChangeTest {
     private suspend fun add(typed: String) =
         quests.send(Command.Add(parseQuickAdd(typed, quests.today()).toNewTask()))
 
+    private suspend fun assertGymMovedOnceTo(date: String) {
+        val gym = quests.snapshots.first().state.tasks.single()
+        assertEquals(1, gym.pushCount)
+        assertEquals(date, gym.plannedDate.toString())
+    }
+
     private suspend fun tickAt(time: String) {
         clock.instant = Instant.parse(time)
         engine.tick()
@@ -44,10 +50,11 @@ class ClockChangeTest {
     /** 04:00 is one hour nearer, because 02:00 to 03:00 is left out. */
     @Test
     fun theDayTurnsAtFourWhenTheClocksGoForward() = startAt("2027-03-27T20:00:00+01:00") {
+        add("Gym")
         engine.tick()
         assertEquals(Instant.parse("2027-03-28T04:00:00+02:00"), phone.alarm)
         tickAt("2027-03-28T04:00:00+02:00")
-        assertEquals("2027-03-28", quests.today().toString())
+        assertGymMovedOnceTo("2027-03-28")
         assertEquals(Instant.parse("2027-03-29T04:00:00+02:00"), phone.alarm)
     }
 
@@ -72,6 +79,26 @@ class ClockChangeTest {
         assertEquals(Instant.parse("2026-12-24T19:00:00+05:30"), phone.alarm)
     }
 
+    @Test
+    fun aReminderThatTheFlightJumpedOverRingsOnLanding() = startAt("2026-12-24T10:00:00+01:00") {
+        add("Gym 7pm")
+        engine.tick()
+        zone = TimeZone.of("Asia/Kolkata")
+        tickAt("2026-12-24T19:30:00+05:30")
+        engine.tick()
+        assertEquals(listOf("Gym | Side Quest · 7:00 pm"), phone.said)
+    }
+
+    @Test
+    fun theDayTurnsOnLandingAfterAFlightEast() = startAt("2026-12-24T23:45:00+01:00") {
+        add("Gym")
+        engine.tick()
+        zone = TimeZone.of("Asia/Kolkata")
+        engine.tick()
+        assertGymMovedOnceTo("2026-12-25")
+        assertEquals(Instant.parse("2026-12-26T04:00:00+05:30"), phone.alarm)
+    }
+
     /** Flying west, the day that began already comes a second time. It must not turn twice. */
     @Test
     fun theDayTurnsOnceWhenTheZoneGoesBack() = startAt("2026-12-24T10:00:00+01:00") {
@@ -81,8 +108,6 @@ class ClockChangeTest {
         zone = TimeZone.of("America/New_York")
         engine.tick()
         tickAt("2026-12-25T04:00:00-05:00")
-        val gym = quests.snapshots.first().state.tasks.single()
-        assertEquals(1, gym.pushCount)
-        assertEquals("2026-12-25", gym.plannedDate.toString())
+        assertGymMovedOnceTo("2026-12-25")
     }
 }

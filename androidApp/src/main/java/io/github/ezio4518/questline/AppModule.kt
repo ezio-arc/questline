@@ -27,6 +27,7 @@ import io.github.ezio4518.questline.core.data.openStorage
 import io.github.ezio4518.questline.core.logging.Logger
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.notices.AlarmClock
+import io.github.ezio4518.questline.core.notices.AppInFront
 import io.github.ezio4518.questline.core.notices.NoticeEngine
 import io.github.ezio4518.questline.core.notices.NoticeLogStore
 import io.github.ezio4518.questline.core.notices.NoticeReports
@@ -69,6 +70,7 @@ import io.github.ezio4518.questline.logging.postHogClient
 import io.github.ezio4518.questline.panel.PanelCareOnPhone
 import io.github.ezio4518.questline.panel.PanelLinks
 import io.github.ezio4518.questline.panel.PanelService
+import io.github.ezio4518.questline.system.AppOnScreen
 import io.github.ezio4518.questline.system.CalendarOnPhone
 import io.github.ezio4518.questline.system.NoticeCareOnPhone
 import io.github.ezio4518.questline.system.NoticeLinks
@@ -153,7 +155,8 @@ val appModule = module {
     single<AlarmClock> { SystemAlarm(androidContext()) }
     single<Notifier> { PhoneNotifier(androidContext(), get()) }
     single { NoticeReports(get(), get()) }
-    single { PhoneOutlets(get(), get()) }
+    single { AppOnScreen() } bind AppInFront::class
+    single { PhoneOutlets(get(), get(), get()) }
     single { NoticeEngine(get(), get(), get<CalendarFeed>().snapshots, get(), get(), get()) }
     single { MissedDays(get()) }
     single { aboutApp(androidContext()) }

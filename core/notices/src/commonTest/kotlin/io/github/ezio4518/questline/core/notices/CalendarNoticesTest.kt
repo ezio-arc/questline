@@ -71,7 +71,7 @@ class CalendarNoticesTest {
         runCurrent()
         assertEquals(at("08:50"), phone.alarm)
         ringAt("08:50")
-        assertEquals(listOf("Standup in 10 | 9:00 am"), phone.said)
+        assertEquals(listOf("Standup at 9:00 am | Starts soon"), phone.said)
     }
 
     @Test
@@ -79,21 +79,57 @@ class CalendarNoticesTest {
         sayEvents()
         runCurrent()
         ringAt("08:50")
-        assertEquals(1, phone.kept.size)
+        assertEquals(1, phone.shown.size)
         assertEquals(at("09:00"), phone.alarm)
         ringAt("09:00")
-        assertEquals(emptySet(), phone.kept)
+        assertEquals(emptySet<String>(), phone.shown.keys)
         assertEquals(at("04:00", day = 25), phone.alarm)
     }
 
     @Test
-    fun aLateAlarmSaysWhatIsLeft() = runEngine(event("Standup", "09:00")) {
+    fun aLateAlarmStillSaysIt() = runEngine(event("Standup", "09:00")) {
         sayEvents()
         runCurrent()
         ringAt("08:57")
-        assertEquals(listOf("Standup in 3 | 9:00 am"), phone.said)
+        assertEquals(listOf("Standup at 9:00 am | Starts soon"), phone.said)
         ringAt("09:00")
-        assertEquals(emptySet(), phone.kept)
+        assertEquals(emptySet<String>(), phone.shown.keys)
+    }
+
+    @Test
+    fun aMeetingAtShortNoticeIsSaidOnce() = runEngine(event("Standup", "09:00")) {
+        sayEvents()
+        runCurrent()
+        clock.instant = at("08:55")
+        engine.tick()
+        calendar.value =
+            CalendarSnapshot.Connected(listOf(event("Standup", "09:00"), event("Call", "09:03")))
+        runCurrent()
+        engine.tick()
+        assertEquals(
+            listOf("Standup at 9:00 am | Starts soon", "Call at 9:03 am | Starts soon"),
+            phone.said
+        )
+    }
+
+    @Test
+    fun aCalendarThatComesLateLosesNoMeeting() = runEngine(event("Standup", "09:00")) {
+        sayEvents()
+        runCurrent()
+        val connected = calendar.value
+        calendar.value = CalendarSnapshot.Reading
+        ringAt("08:50")
+        assertEquals(emptyList(), phone.said)
+
+        repeat(2) {
+            calendar.value = connected
+            runCurrent()
+            assertEquals(1, phone.said.size)
+            assertEquals(1, phone.shown.size)
+            calendar.value = CalendarSnapshot.Reading
+            engine.tick()
+            assertEquals(1, phone.shown.size)
+        }
     }
 
     @Test
@@ -101,10 +137,10 @@ class CalendarNoticesTest {
         sayEvents()
         runCurrent()
         ringAt("08:50")
-        assertEquals(1, phone.kept.size)
+        assertEquals(1, phone.shown.size)
         calendar.value = CalendarSnapshot.Connected(listOf(event("Standup", "11:00")))
         runCurrent()
-        assertEquals(emptySet(), phone.kept)
+        assertEquals(emptySet<String>(), phone.shown.keys)
         assertEquals(at("10:50"), phone.alarm)
     }
 
@@ -144,7 +180,7 @@ class CalendarNoticesTest {
 
         calendar.value = CalendarSnapshot.Connected(emptyList())
         runCurrent()
-        assertEquals(emptySet(), phone.kept)
+        assertEquals(emptySet<String>(), phone.shown.keys)
     }
 
     /** The phone's calendar store can hang, and then the reminders still have to come. */

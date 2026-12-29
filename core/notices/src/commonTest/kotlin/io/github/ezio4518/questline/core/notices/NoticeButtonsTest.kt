@@ -35,8 +35,7 @@ class NoticeButtonsTest {
         Notice.EventSoon(
             EventLink(EventId("standup"), start, start + 1.hours),
             "Standup",
-            LocalTime(10, 0),
-            minutes = 10
+            LocalTime(10, 0)
         ),
         Notice.CalendarBroken,
         Notice.PanelStopped(isOverAgain = false),

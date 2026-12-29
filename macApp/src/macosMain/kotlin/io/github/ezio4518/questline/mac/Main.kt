@@ -83,6 +83,7 @@ private class QuestlineOnMac(private val koin: Koin) {
     private val noticeCare: NoticeCare = koin.get()
     private val answers: PermissionAnswers = koin.get()
     private val analytics: AnalyticsTracker = koin.get()
+    private val inFront: WindowInFront = koin.get()
     private val noticeProblem = noticeCare.problems(quests, repository)
 
     private val notchDay =
@@ -99,8 +100,13 @@ private class QuestlineOnMac(private val koin: Koin) {
         stopAsking = { notchPrompts.answer(PromptAnswer.Close) },
         onLook = ::lookAtList
     ) { notch, place -> WithCopied { InNotch(notch, place) } }
-    private val laterWindow =
-        lazy { AppWindow(::look, answers::appLeft) { WithCopied { InWindow() } } }
+    private val laterWindow = lazy {
+        val onLeave = {
+            inFront.left()
+            answers.appLeft()
+        }
+        AppWindow(::look, onLeave) { WithCopied { InWindow() } }
+    }
     private val window by laterWindow
     private val google = GoogleOnMac(koin.get(), koin.get()) { window.window }
     private val updates = UpdatesOnMac(
@@ -149,6 +155,7 @@ private class QuestlineOnMac(private val koin: Koin) {
 
     /** The user is back, maybe from the System Settings. */
     private fun look() {
+        inFront.came()
         notch.close()
         lookAtList()
         noticeCare.check()

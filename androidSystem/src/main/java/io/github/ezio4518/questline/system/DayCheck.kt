@@ -17,7 +17,7 @@ private const val EVERY_HOURS = 6L
 
 /**
  * A second way to the next day and the next reminder. Android deletes the alarms when the user takes
- * the permission for them back, and tells nobody, but it keeps this.
+ * the permission for them back, and tells nobody, but it keeps this. Each look sets the alarm again.
  */
 class DayCheck(context: Context, parameters: WorkerParameters) :
     CoroutineWorker(context, parameters),
@@ -37,8 +37,9 @@ class DayCheck(context: Context, parameters: WorkerParameters) :
         fun schedule(context: Context) {
             val check =
                 PeriodicWorkRequestBuilder<DayCheck>(EVERY_HOURS, TimeUnit.HOURS).build()
+            // Not KEEP, or a phone would stay with the interval of the app that it had before.
             WorkManager.getInstance(context)
-                .enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.KEEP, check)
+                .enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.UPDATE, check)
         }
     }
 }

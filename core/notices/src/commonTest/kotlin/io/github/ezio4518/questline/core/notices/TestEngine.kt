@@ -20,7 +20,14 @@ internal fun testEngine(
 ): NoticeEngine {
     val analytics = AnalyticsTracker(quests, settings) { onEvent(it.toString()) }
     val reports = NoticeReports(RecordingLogger(), analytics)
-    return NoticeEngine(quests, settings, calendar, phone, PhoneOutlets(phone, phone), reports)
+    return NoticeEngine(
+        quests,
+        settings,
+        calendar,
+        phone,
+        PhoneOutlets(phone, phone, phone),
+        reports
+    )
 }
 
 /** For the tests that are about reminders alone. */

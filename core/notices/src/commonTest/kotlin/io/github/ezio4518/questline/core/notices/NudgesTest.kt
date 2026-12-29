@@ -1,7 +1,9 @@
 package io.github.ezio4518.questline.core.notices
 
 import io.github.ezio4518.questline.core.data.Quests
+import io.github.ezio4518.questline.core.model.AppSettings
 import io.github.ezio4518.questline.core.model.NoticeKind
+import io.github.ezio4518.questline.core.model.PanelSettings
 import io.github.ezio4518.questline.core.model.Ritual
 import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.rules.parseQuickAdd
@@ -12,6 +14,7 @@ import io.github.ezio4518.questline.core.testing.InMemoryTaskRepository
 import io.github.ezio4518.questline.core.testing.testQuests
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -23,7 +26,8 @@ import kotlinx.coroutines.test.runTest
 @OptIn(ExperimentalCoroutinesApi::class)
 class NudgesTest {
     private val clock = FakeClock(at(24, "05:00"))
-    private val settings = InMemorySettingsRepository()
+    private val settings =
+        InMemorySettingsRepository(AppSettings(panel = PanelSettings(isOn = true)))
     private val phone = FakePhone()
     private val tracked = mutableListOf<String>()
     private lateinit var quests: Quests
@@ -57,6 +61,9 @@ class NudgesTest {
         add("File taxes !")
         assertEquals(at(24, "07:30"), phone.alarm)
         ringAt(24, "07:30")
+        assertEquals(at(24, "13:00"), phone.alarm)
+        ringAt(24, "13:00")
+        assertEquals(emptySet<String>(), phone.shown.keys)
         assertEquals(at(24, "22:30"), phone.alarm)
         ringAt(24, "22:30")
         assertEquals(
@@ -66,6 +73,9 @@ class NudgesTest {
             ),
             phone.said
         )
+        assertEquals(at(24, "23:30"), phone.alarm)
+        ringAt(24, "23:30")
+        assertEquals(emptySet<String>(), phone.shown.keys)
         assertEquals(at(25, "04:00"), phone.alarm)
         assertEquals(listOf("notice_sent {kind=lock_in}", "notice_sent {kind=wrap_up}"), tracked)
     }
@@ -80,9 +90,9 @@ class NudgesTest {
     fun aRitualThatIsDoneNeedsNoNudge() = runEngine {
         add("File taxes !")
         ringAt(24, "07:30")
-        assertEquals(setOf("LOCK_IN"), phone.kept)
+        assertEquals(setOf("LOCK_IN"), phone.shown.keys)
         send(Command.FinishRitual(Ritual.LOCK_IN, seconds = 20))
-        assertEquals(emptySet(), phone.kept)
+        assertEquals(emptySet<String>(), phone.shown.keys)
 
         send(Command.FinishRitual(Ritual.WRAP_UP, seconds = 20))
         assertEquals(at(25, "04:00"), phone.alarm)
@@ -93,7 +103,7 @@ class NudgesTest {
     fun aNudgeThatComesTooLateIsLeftOut() = runEngine {
         add("Gym 7:15am")
         ringAt(24, "13:00")
-        assertEquals(listOf("Gym, now. | Side Quest · 7:15 am"), phone.said)
+        assertEquals(listOf("Gym | Side Quest · 7:15 am"), phone.said)
         ringAt(24, "23:30")
         assertEquals(1, phone.said.size)
     }
@@ -171,6 +181,93 @@ class NudgesTest {
         clock.instant = at(26, "10:00")
         engine.panelStopped()
         assertEquals(2, phone.said.size)
+    }
+
+    @Test
+    fun theStoppedPanelIsNoNewsToWhoTurnsItOff() = runEngine {
+        clock.instant = at(24, "09:00")
+        engine.panelStopped()
+        engine.tick()
+        assertEquals(setOf("PANEL_STOPPED"), phone.shown.keys)
+        engine.panelIsBack()
+        assertEquals(emptySet<String>(), phone.shown.keys)
+
+        for (off in listOf<(AppSettings) -> AppSettings>(
+            { it.copy(panel = PanelSettings(isOn = false)) },
+            { it.copy(mutedNotices = setOf(NoticeKind.PANEL_STOPPED)) }
+        )) {
+            clock.instant += 1.days
+            engine.panelStopped()
+            assertEquals(setOf("PANEL_STOPPED"), phone.shown.keys)
+            val before = settings.settings.first()
+            settings.update(off)
+            runCurrent()
+            assertEquals(emptySet<String>(), phone.shown.keys)
+            settings.update { before }
+            runCurrent()
+        }
+    }
+
+    @Test
+    fun aFullDayHoldsTheNewsOfThePanelBackUntilTheNextOne() = runEngine {
+        repeat(6) { add("Task $it 6am") }
+        ringAt(24, "06:00")
+        for (time in listOf("20:00", "20:15", "20:30")) {
+            clock.instant = at(24, time)
+            engine.panelStopped()
+        }
+        assertEquals(1, tracked.count { it == "notice_capped {kind=panel_stopped}" })
+
+        clock.instant = at(25, "07:15")
+        engine.panelStopped()
+        assertEquals(1, tracked.count { it == "notice_sent {kind=panel_stopped}" })
+    }
+
+    @Test
+    fun whatNobodyCanSeeDoesNotCount() = runEngine {
+        add("Gym 7:15am")
+        phone.showsNotices = false
+        ringAt(24, "07:15")
+        ringAt(24, "07:30")
+        engine.panelStopped()
+        assertEquals(emptyList(), tracked)
+        assertEquals(0, phone.log.sent)
+
+        phone.showsNotices = true
+        engine.panelStopped()
+        assertEquals(listOf("notice_sent {kind=panel_stopped}"), tracked)
+    }
+
+    @Test
+    fun aNudgeTakesNoSoundFromAReminder() = runEngine {
+        add("Pills 7:33am")
+        add("Water 7:35am")
+        ringAt(24, "07:30")
+        ringAt(24, "07:33")
+        ringAt(24, "07:35")
+        assertEquals(listOf(false, false, true), phone.silent)
+    }
+
+    @Test
+    fun aNudgeOnTheScreenKeepsItsNumbersRight() = runEngine {
+        add("Gym")
+        ringAt(24, "22:30")
+        assertEquals("Wrap-up | 1 left, wrap up?", phone.said.last())
+        send(Command.Complete(quests.snapshots.first().state.tasks.single().id))
+        assertEquals("Wrap-up | 1 W today. wrap up?", phone.shown.values.single().line)
+        assertEquals(1, phone.log.sent)
+    }
+
+    @Test
+    fun whoLooksAtTheAppNeedsNoNudge() = runEngine {
+        add("Gym 7:30am")
+        phone.showsApp = true
+        ringAt(24, "07:30")
+        assertEquals(listOf("Gym, now. | Side Quest · 7:30 am"), phone.said)
+        engine.panelStopped()
+        phone.showsApp = false
+        ringAt(24, "07:40")
+        assertEquals(1, phone.said.size)
     }
 
     @Test

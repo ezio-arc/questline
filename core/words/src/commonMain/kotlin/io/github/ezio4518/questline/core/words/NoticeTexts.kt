@@ -14,6 +14,7 @@ object NoticeTexts {
     const val PANEL_WORKS = "The panel works again. Open the app to get it back."
     const val FIX = "Fix"
     const val EVENTS = "Before a meeting"
+    const val STARTS_SOON = "Starts soon"
     const val CALENDAR = "Calendar stopped"
     const val CALENDAR_STOPPED = "Questline can't see your meetings any more."
     const val RECONNECT = "Reconnect"

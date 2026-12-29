@@ -37,8 +37,9 @@ class PanelCheck(private val context: Context, parameters: WorkerParameters) :
                 PeriodicWorkRequest.MIN_PERIODIC_INTERVAL_MILLIS,
                 TimeUnit.MILLISECONDS
             ).build()
+            // Not KEEP, or a phone would stay with the interval of the app that it had before.
             WorkManager.getInstance(context)
-                .enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.KEEP, check)
+                .enqueueUniquePeriodicWork(NAME, ExistingPeriodicWorkPolicy.UPDATE, check)
         }
     }
 }

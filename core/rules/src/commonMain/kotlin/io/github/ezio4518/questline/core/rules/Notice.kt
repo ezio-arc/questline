@@ -13,8 +13,12 @@ sealed interface Notice {
     /** Two with the same key are about the same thing, so the newer one replaces the older one. */
     val key: String get() = kind.name
 
-    /** @property pushAsks whether a push needs an answer first, which only the app can ask for. */
-    data class Reminder(val task: Task, val pushAsks: Boolean) : Notice {
+    /**
+     * @property pushAsks whether a push needs an answer first, which only the app can ask for.
+     * @property isLate the time of the task is no longer now, as after a snooze.
+     */
+    data class Reminder(val task: Task, val pushAsks: Boolean, val isLate: Boolean = false) :
+        Notice {
         override val kind get() = NoticeKind.REMINDER
         override val key get() = task.id.value
     }
@@ -33,13 +37,8 @@ sealed interface Notice {
         override val kind get() = NoticeKind.FINAL_BOSS
     }
 
-    /** @property minutes how long until it starts. */
-    data class EventSoon(
-        val event: EventLink,
-        val title: String,
-        val startTime: LocalTime,
-        val minutes: Int
-    ) : Notice {
+    data class EventSoon(val event: EventLink, val title: String, val startTime: LocalTime) :
+        Notice {
         override val kind get() = NoticeKind.EVENT_SOON
 
         // All the days of a repeating event have the same id.
@@ -63,9 +62,22 @@ sealed interface Notice {
 /**
  * A [notice] and when it is due.
  *
- * @property until when it is too late to say it, for example because the phone was off.
+ * @property until when it is too late to say it, for example because the phone was off. What was said
+ * before is no longer true then.
+ * @property id stays the same when only [at] moves, as after a flight.
  */
-data class Planned(val at: Instant, val notice: Notice, val until: Instant = Instant.DISTANT_FUTURE)
+data class Planned(
+    val at: Instant,
+    val notice: Notice,
+    val until: Instant = Instant.DISTANT_FUTURE,
+    val id: String = notice.key
+)
+
+/** What the app says without being asked. Its own screens show the same. */
+val Notice.isNudge: Boolean get() = when (this) {
+    is Notice.LockIn, is Notice.WrapUp, is Notice.FinalBoss, Notice.CalendarBroken -> true
+    is Notice.Reminder, is Notice.EventSoon, is Notice.PanelStopped -> false
+}
 
 /** A day full of meetings still has room for the evening. */
 val Notice.takesRoom: Boolean get() = this !is Notice.EventSoon

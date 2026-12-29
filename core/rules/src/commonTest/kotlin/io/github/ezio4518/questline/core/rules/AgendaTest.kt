@@ -69,6 +69,18 @@ class AgendaTest {
     }
 
     @Test
+    fun aRepeatingTaskOfAnOlderDayRemindsOnItsNextDays() {
+        fun rings(vararg days: DayOfWeek) = times(
+            task("a", LocalDate(2026, 12, 22), "19:00").copy(repeatRule = RepeatRule(days.toSet()))
+        )
+        assertEquals(
+            listOf("2026-12-24T19:00:00Z"),
+            rings(DayOfWeek.TUESDAY, DayOfWeek.THURSDAY)
+        )
+        assertEquals(emptyList(), rings(DayOfWeek.TUESDAY))
+    }
+
+    @Test
     fun aPushThatNeedsAnAnswerIsMarked() {
         val side = task("a", thursday, "19:00")
         fun asks(task: Task) = agenda(State(tasks = listOf(task)), now)

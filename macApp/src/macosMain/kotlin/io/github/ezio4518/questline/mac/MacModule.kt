@@ -30,6 +30,7 @@ import io.github.ezio4518.questline.core.logging.Logger
 import io.github.ezio4518.questline.core.model.IntroStep
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.notices.AlarmClock
+import io.github.ezio4518.questline.core.notices.AppInFront
 import io.github.ezio4518.questline.core.notices.NoticeEngine
 import io.github.ezio4518.questline.core.notices.NoticeLogStore
 import io.github.ezio4518.questline.core.notices.NoticeReports
@@ -119,9 +120,12 @@ internal val macModule = module {
     single<NoticeCare> { NoticeCareOnMac(get(), get()) }
     single<NoticeLogStore> { NoticeLogOnMac() }
     single<AlarmClock> { AlarmOnMac(get()) { get<NoticesOnMac>().look() } }
-    single { NotifierOnMac(get(), get()) } bind Notifier::class
+    single {
+        NotifierOnMac(get(), get()) { get<NoticeCare>().health.value.isAllowed }
+    } bind Notifier::class
     single { NoticeReports(get(), get()) }
-    single { PhoneOutlets(get(), get()) }
+    single { WindowInFront() } bind AppInFront::class
+    single { PhoneOutlets(get(), get(), get()) }
     single { NoticeEngine(get(), get(), get<CalendarFeed>().snapshots, get(), get(), get()) }
     single { NoticesOnMac(get(), get(), get(), get(), get()) }
     single<LoginItem> { LoginItemOnMac(get()) }

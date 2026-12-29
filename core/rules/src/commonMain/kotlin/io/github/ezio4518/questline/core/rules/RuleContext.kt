@@ -27,6 +27,7 @@ data class State(
  * @property wrapUpBefore how long before going to sleep the evening ritual is offered.
  * @property lockInNudgeAfter when a notification asks for the first one, after waking up.
  * @property wrapUpNudgeBefore when a notification asks for the other one, before going to sleep.
+ * @property reminderIsNowFor how long after its time a reminder may still say "now".
  */
 data class Thresholds(
     val promoteAtPush: Int = 2,
@@ -41,7 +42,8 @@ data class Thresholds(
     val lockInNudgeAfter: Duration = 30.minutes,
     val wrapUpNudgeBefore: Duration = 1.hours,
     val headsUpBefore: Duration = 10.minutes,
-    val snooze: Duration = 1.hours
+    val snooze: Duration = 1.hours,
+    val reminderIsNowFor: Duration = 5.minutes
 ) {
     init {
         require(promoteAtPush in 1 until finalBossAtPush) { "Promotion comes before Final Boss" }

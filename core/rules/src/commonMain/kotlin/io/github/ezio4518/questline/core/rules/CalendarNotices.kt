@@ -10,8 +10,6 @@ import kotlin.time.Duration
 import kotlin.time.Instant
 import kotlinx.datetime.toLocalDateTime
 
-private const val SECONDS_PER_MINUTE = 60
-
 /** One for each event that is still to come, but none for an event in the night. */
 internal fun CalendarSnapshot.headsUps(
     settings: Settings,
@@ -23,13 +21,10 @@ internal fun CalendarSnapshot.headsUps(
 private fun EventItem.headsUp(settings: Settings, now: Now, before: Duration): Planned? {
     val time = (time as? EventTime.Timed)?.takeIf { it.start > now.instant } ?: return null
     val at = now.copy(instant = time.start - before).firstAwake(settings)
-    // The alarm can be late, or the user just awake, and then less time is left.
-    val left = minOf(before, time.start - now.instant).inWholeSeconds
     val notice = Notice.EventSoon(
         event = EventLink(id, time.start, time.end),
         title = title,
-        startTime = time.start.toLocalDateTime(now.zone).time,
-        minutes = ((left + SECONDS_PER_MINUTE - 1) / SECONDS_PER_MINUTE).toInt()
+        startTime = time.start.toLocalDateTime(now.zone).time
     )
     return Planned(at, notice, until = time.start).takeIf { at < time.start }
 }

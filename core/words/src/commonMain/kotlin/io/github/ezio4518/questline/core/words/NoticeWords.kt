@@ -1,10 +1,13 @@
 package io.github.ezio4518.questline.core.words
 
+import kotlinx.datetime.LocalTime
+
 /** The headlines of notifications that follow the wording mode, like [Words]. */
 interface NoticeWords {
-    fun reminder(title: String): String
+    fun reminder(title: String, isLate: Boolean): String
 
-    fun eventSoon(title: String, minutes: Int): String
+    /** It stays on the screen until [start], so it can't count the minutes. */
+    fun eventSoon(title: String, start: LocalTime): String = "$title at ${start.text()}"
 
     /** What a notification about a task that needs a decision is called. */
     val finalBoss: String
@@ -14,9 +17,8 @@ interface NoticeWords {
 }
 
 internal object GenZNoticeWords : NoticeWords {
-    override fun reminder(title: String): String = "$title, now."
-
-    override fun eventSoon(title: String, minutes: Int): String = "$title in $minutes"
+    override fun reminder(title: String, isLate: Boolean): String =
+        if (isLate) title else "$title, now."
 
     override val finalBoss = "Final Boss"
 
@@ -28,9 +30,7 @@ internal object GenZNoticeWords : NoticeWords {
 }
 
 internal object ClassicNoticeWords : NoticeWords {
-    override fun reminder(title: String): String = title
-
-    override fun eventSoon(title: String, minutes: Int): String = "$title in $minutes min"
+    override fun reminder(title: String, isLate: Boolean): String = title
 
     override val finalBoss = "Needs a decision"
 

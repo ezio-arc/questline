@@ -4,6 +4,7 @@ import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.rules.Notice
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 
 /**
  * A [notice] in the words of the user.
@@ -34,8 +35,18 @@ enum class NoticeAction(val opensApp: Boolean) {
 
 /** Port for the notifications of the phone. */
 interface Notifier {
-    /** Shows [card], or puts it in the place of the older one about the same thing. */
-    fun show(card: NoticeCard, isSilent: Boolean)
+    /**
+     * Shows [card], or puts it in the place of the older one about the same thing.
+     *
+     * @return whether the user lets the app show it.
+     */
+    fun show(card: NoticeCard, isSilent: Boolean): Boolean
+
+    /**
+     * Puts [card] in the place of the older one without a sound. Nothing happens when that says the
+     * same, or when the user has put it away.
+     */
+    fun refresh(card: NoticeCard)
 
     fun hide(notice: Notice)
 
@@ -49,19 +60,35 @@ fun interface AlarmClock {
     fun wakeAt(instant: Instant)
 }
 
+/** Port for the screens of the app. */
+fun interface AppInFront {
+    /** Whether the user looks at them. */
+    fun isSeen(): Boolean
+}
+
+/** @property time the reminder that the user put off. It ends together with that one. */
+data class Snooze(val until: Instant, val time: LocalTime? = null)
+
 /**
  * What has to outlive the app.
  *
  * @property next the moment that the alarm is set for. Once it is over, what was due since then
  * hasn't been said yet.
+ * @property waiting the ids of what was still to come then. A flight can make it due before [next].
+ * @property said the ids of the meetings that were said, because one can be added at short notice,
+ * and of what had no room.
  * @property lastSound when a notification last made a sound.
+ * @property soundOf the key of that one.
  * @property sentOn the day that [sent] counts for.
  * @property panelSaid when the app last said that the panel stopped.
  */
 data class NoticeLog(
     val next: Instant? = null,
-    val snoozed: Map<TaskId, Instant> = emptyMap(),
+    val waiting: Set<String> = emptySet(),
+    val said: Set<String> = emptySet(),
+    val snoozed: Map<TaskId, Snooze> = emptyMap(),
     val lastSound: Instant? = null,
+    val soundOf: String? = null,
     val sentOn: LocalDate? = null,
     val sent: Int = 0,
     val panelSaid: Instant? = null

@@ -3,13 +3,20 @@ package io.github.ezio4518.questline.core.notices
 import io.github.ezio4518.questline.core.rules.Notice
 import kotlin.time.Instant
 
+internal val NoticeCard.line get() = "$title | $text"
+
 internal class FakePhone :
     NoticeLogStore,
     AlarmClock,
-    Notifier {
+    Notifier,
+    AppInFront {
     var log = NoticeLog()
     var alarm: Instant? = null
-    var kept = emptySet<String>()
+    var showsNotices = true
+    var showsApp = false
+
+    /** By their keys. Nobody puts one away here. */
+    val shown = mutableMapOf<String, NoticeCard>()
     val said = mutableListOf<String>()
     val silent = mutableListOf<Boolean>()
 
@@ -23,16 +30,25 @@ internal class FakePhone :
         alarm = instant
     }
 
-    override fun show(card: NoticeCard, isSilent: Boolean) {
-        said += "${card.title} | ${card.text}"
+    override fun show(card: NoticeCard, isSilent: Boolean): Boolean {
+        if (!showsNotices) return false
+        said += card.line
         silent += isSilent
+        shown[card.notice.key] = card
+        return true
+    }
+
+    override fun refresh(card: NoticeCard) {
+        if (card.notice.key in shown) shown[card.notice.key] = card
     }
 
     override fun hide(notice: Notice) {
-        kept -= notice.key
+        shown -= notice.key
     }
 
     override fun keep(keys: Set<String>) {
-        kept = keys - Notice.PanelStopped().key
+        shown.keys.retainAll(keys)
     }
+
+    override fun isSeen() = showsApp
 }

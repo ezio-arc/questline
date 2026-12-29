@@ -31,7 +31,7 @@ class NoticeAnswerTest {
             Instant.parse("2026-12-28T09:30:00Z"),
             Instant.parse("2026-12-28T10:00:00Z")
         )
-        val notice = Notice.EventSoon(event, "Standup", LocalTime(15, 0), minutes = 10)
+        val notice = Notice.EventSoon(event, "Standup", LocalTime(15, 0))
 
         assertEquals(
             NoticeAnswer(NoticeKind.EVENT_SOON, NoticeAction.OPEN, task = null, event),
