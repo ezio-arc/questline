@@ -1,6 +1,7 @@
 package io.github.ezio4518.questline.core.sync
 
 import kotlin.time.Clock
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -25,6 +26,9 @@ import kotlinx.serialization.json.put
 /** A token that ends during a request would cost a second one. */
 private val EARLY = 1.minutes
 
+/** Each try can show the user a question about a password. */
+private val TRY_AGAIN = 15.minutes
+
 /** Who is signed in on this phone. Its functions throw a [SyncException]. */
 class Account(
     private val supabase: Supabase,
@@ -40,6 +44,7 @@ class Account(
     private val reading = Mutex()
     private val current = MutableStateFlow<Session?>(null)
     private var isRead = false
+    private var lockedAt: Instant? = null
 
     val session: Flow<Session?> = flow {
         read()
@@ -128,16 +133,24 @@ class Account(
     }
 
     private suspend fun read(): Session? = reading.withLock {
-        if (!isRead) {
-            current.value = store.read()
-            isRead = true
+        val waits = lockedAt?.let { clock.now() - it in Duration.ZERO..<TRY_AGAIN } ?: false
+        if (!isRead && !waits) {
+            try {
+                current.value = store.read()
+                isRead = true
+            } catch (_: SessionLockedException) {
+                lockedAt = clock.now()
+            }
         }
         current.value
     }
 
     private suspend fun write(session: Session?) {
         store.write(session)
-        current.value = session
+        reading.withLock {
+            isRead = true
+            current.value = session
+        }
     }
 
     private companion object {
