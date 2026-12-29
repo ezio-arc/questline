@@ -3,7 +3,6 @@ package io.github.ezio4518.questline.mac
 import io.github.ezio4518.questline.core.data.Backup
 import io.github.ezio4518.questline.core.data.Connections
 import io.github.ezio4518.questline.core.data.OwnChanges
-import io.github.ezio4518.questline.core.data.Quests
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
@@ -22,14 +21,9 @@ internal class SyncOnMac(
     private val backup: Backup,
     private val connections: Connections,
     private val changes: OwnChanges,
-    private val quests: Quests,
     private val scope: CoroutineScope
 ) {
     fun start() {
-        scope.launch {
-            backup.syncBeforeTheDay()
-            quests.keepDayOpen()
-        }
         scope.launch { changes.follow { backup.sync() } }
         scope.launch { backup.follow(CATCHES_UP_EVERY) }
         scope.launch { connections.follow() }

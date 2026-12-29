@@ -25,6 +25,7 @@ internal class NoticesOnMac(
     private val engine: NoticeEngine,
     private val notifier: NotifierOnMac,
     private val quests: Quests,
+    private val day: DayOnMac,
     private val analytics: AnalyticsTracker,
     private val scope: CoroutineScope
 ) {
@@ -39,9 +40,12 @@ internal class NoticesOnMac(
             "Reminders"
         )
         notifier.onAnswer = { answer -> if (!follow(answer)) onOpen(answer) }
-        engine.startIn(scope)
+        scope.launch {
+            day.prepare()
+            engine.startIn(scope)
+        }
         val look = { _: Any? ->
-            scope.launch { engine.tick() }
+            scope.launch { look() }
             Unit
         }
         NSWorkspace.sharedWorkspace.notificationCenter
@@ -50,6 +54,12 @@ internal class NoticesOnMac(
             addObserverForName(NSSystemClockDidChangeNotification, null, null, look)
             addObserverForName(NSSystemTimeZoneDidChangeNotification, null, null, look)
         }
+    }
+
+    /** To be called when the alarm rings, and after everything that can make it wrong. */
+    suspend fun look() {
+        day.prepare()
+        engine.tick()
     }
 
     /** @return whether [answer] needs no screen. */

@@ -60,6 +60,10 @@ import org.koin.core.Koin
 import org.koin.core.context.startKoin
 import platform.AppKit.NSApplication
 import platform.AppKit.NSApplicationActivationPolicy
+import platform.AppKit.NSEvent
+import platform.AppKit.NSEventMaskKeyDown
+import platform.AppKit.NSEventMaskLeftMouseDown
+import platform.AppKit.NSEventMaskRightMouseDown
 
 private val STOPS_EVERY = 1.hours
 
@@ -72,6 +76,7 @@ private class QuestlineOnMac(private val koin: Koin) {
     private val missed: MissedDays = koin.get()
     private val look = SystemLook()
     private val sync: SyncOnMac = koin.get()
+    private val day: DayOnMac = koin.get()
     private val stops: RemoteStops = koin.get()
     private val calendar: CalendarAccessOnMac = koin.get()
     private val notices: NoticesOnMac = koin.get()
@@ -91,7 +96,7 @@ private class QuestlineOnMac(private val koin: Koin) {
         scope = scope,
         isAsking = { notchPrompts.prompt.value.let { it != null && it !is Prompt.FinalBoss } },
         stopAsking = { notchPrompts.answer(PromptAnswer.Close) },
-        onLook = sync::refresh
+        onLook = ::lookAtList
     ) { notch, place -> WithCopied { InNotch(notch, place) } }
     private val laterWindow =
         lazy { AppWindow(::look, answers::appLeft) { WithCopied { InWindow() } } }
@@ -120,6 +125,8 @@ private class QuestlineOnMac(private val koin: Koin) {
         notices.start(::follow)
         noticeCare.check()
         sync.start()
+        // A window that stays in front over night never comes to the front in the morning.
+        watchPresses { background.launch { day.look() } }
         updates.start()
         scope.launch {
             repository.openIntroOnNewDevice()
@@ -138,9 +145,15 @@ private class QuestlineOnMac(private val koin: Koin) {
 
     /** The user is back, maybe from the System Settings. */
     private fun look() {
-        sync.refresh()
+        notch.close()
+        lookAtList()
         noticeCare.check()
         calendar.check()
+    }
+
+    private fun lookAtList() {
+        background.launch { day.look() }
+        sync.refresh()
     }
 
     private fun follow(answer: NoticeAnswer) {
@@ -248,6 +261,15 @@ private fun WithCopied(content: @Composable () -> Unit) = CompositionLocalProvid
     LocalTitleWriter provides TitlesOnMac,
     content = content
 )
+
+/** Hears of every key and click in the windows of this app. */
+private fun watchPresses(onPress: () -> Unit) {
+    val presses = NSEventMaskKeyDown or NSEventMaskLeftMouseDown or NSEventMaskRightMouseDown
+    NSEvent.addLocalMonitorForEventsMatchingMask(presses) { event ->
+        onPress()
+        event
+    }
+}
 
 /** AppKit keeps its delegate only weakly. */
 private lateinit var delegate: AppDelegate
