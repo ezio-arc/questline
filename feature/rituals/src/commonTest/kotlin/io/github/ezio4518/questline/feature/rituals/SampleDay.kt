@@ -3,6 +3,7 @@ package io.github.ezio4518.questline.feature.rituals
 import io.github.ezio4518.questline.core.data.Snapshot
 import io.github.ezio4518.questline.core.model.Outcome
 import io.github.ezio4518.questline.core.model.Rank
+import io.github.ezio4518.questline.core.model.Settings
 import io.github.ezio4518.questline.core.model.Task
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.TaskStatus
@@ -45,4 +46,15 @@ internal fun sampleDay(): Snapshot {
         ),
         now
     )
+}
+
+/** [sampleDay] with more tasks in Main Quest than the user wants there. */
+internal fun stackedDay(): Snapshot {
+    val day = sampleDay()
+    val main = day.state.tasks.first { it.title == "Finish Q4 planning doc" }
+    val more = listOf("Call the bank", "Renew the passport").map {
+        main.copy(id = TaskId(it), title = it, rank = Rank("h"))
+    }
+    val settings = Settings(mainQuestCap = 3)
+    return day.copy(state = day.state.copy(tasks = day.state.tasks + more, settings = settings))
 }

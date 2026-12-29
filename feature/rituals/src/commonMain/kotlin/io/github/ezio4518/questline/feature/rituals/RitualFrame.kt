@@ -36,6 +36,7 @@ import io.github.ezio4518.questline.feature.components.theme.Spacing
  * A page above the tabs, with a way out at the top and the way on at the bottom.
  *
  * @param otherFinish a second way on, below the first one.
+ * @param aboveFinish spans the whole width, and brings its own space.
  */
 @Composable
 internal fun RitualFrame(
@@ -48,6 +49,7 @@ internal fun RitualFrame(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     otherFinish: TriageChoice? = null,
+    aboveFinish: @Composable () -> Unit = {},
     content: LazyListScope.() -> Unit
 ) {
     Scaffold(
@@ -62,14 +64,13 @@ internal fun RitualFrame(
             }
         },
         bottomBar = {
-            Column(
-                Modifier
-                    .windowInsetsPadding(insets(WindowInsetsSides.Bottom))
-                    .padding(horizontal = Spacing.xl, vertical = Spacing.m)
-            ) {
-                val size = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                Button(onClick = onFinish, modifier = size) { Text(finish) }
-                otherFinish?.let { TextButton(it.onClick, size) { Text(it.label) } }
+            Column(Modifier.windowInsetsPadding(insets(WindowInsetsSides.Bottom))) {
+                aboveFinish()
+                Column(Modifier.padding(horizontal = Spacing.xl, vertical = Spacing.m)) {
+                    val size = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                    Button(onClick = onFinish, modifier = size) { Text(finish) }
+                    otherFinish?.let { TextButton(it.onClick, size) { Text(it.label) } }
+                }
             }
         },
         snackbarHost = messageBar
@@ -89,9 +90,13 @@ internal fun RitualFrame(
 private fun insets(side: WindowInsetsSides): WindowInsets =
     ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + side)
 
-/** A heading, and below it [ifEmpty] in place of the rows when there are none. */
-internal fun LazyListScope.heading(text: String, ifEmpty: String? = null) {
-    item(key = text, contentType = "heading") {
+/**
+ * A heading, and below it [ifEmpty] in place of the rows when there are none.
+ *
+ * @param key stays the same when the text changes, so the heading stays where it is.
+ */
+internal fun LazyListScope.heading(key: String, text: String, ifEmpty: String? = null) {
+    item(key = "$key heading", contentType = "heading") {
         Text(
             text = text,
             modifier = Modifier
@@ -103,7 +108,7 @@ internal fun LazyListScope.heading(text: String, ifEmpty: String? = null) {
         )
     }
     if (ifEmpty != null) {
-        item(key = "$text empty", contentType = "empty") {
+        item(key = "$key empty", contentType = "empty") {
             Text(
                 text = ifEmpty,
                 modifier = Modifier.animateItem(),

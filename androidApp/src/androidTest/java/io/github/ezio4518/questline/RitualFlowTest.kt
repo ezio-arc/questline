@@ -51,7 +51,7 @@ class RitualFlowTest {
 
         pressBack()
 
-        app.waitForText("Add a quest…")
+        app.waitForText("Upcoming")
         assertNull(day().lastLockInDate)
     }
 

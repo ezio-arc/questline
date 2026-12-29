@@ -3,6 +3,7 @@ package io.github.ezio4518.questline.feature.rituals
 import androidx.compose.runtime.Composable
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
+import io.github.ezio4518.questline.core.data.Snapshot
 import io.github.ezio4518.questline.core.model.CalendarId
 import io.github.ezio4518.questline.core.model.CalendarProblem
 import io.github.ezio4518.questline.core.model.CalendarSnapshot
@@ -11,6 +12,7 @@ import io.github.ezio4518.questline.core.model.EventItem
 import io.github.ezio4518.questline.core.model.EventResponse
 import io.github.ezio4518.questline.core.model.EventTime
 import io.github.ezio4518.questline.core.model.EventType
+import io.github.ezio4518.questline.core.model.TaskStatus
 import io.github.ezio4518.questline.core.words.ClassicWords
 import io.github.ezio4518.questline.core.words.GenZWords
 import io.github.ezio4518.questline.core.words.Words
@@ -18,6 +20,7 @@ import io.github.ezio4518.questline.feature.components.MeetingActions
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
@@ -37,9 +40,13 @@ class RitualScreenshotTest {
     ) = paparazzi.snapshot { QuestlineTheme(dark = dark, words = words, content = screen) }
 
     @Composable
-    private fun LockIn(calendar: CalendarSnapshot = CalendarSnapshot.Off) = LockInScreen(
+    private fun LockIn(
+        calendar: CalendarSnapshot = CalendarSnapshot.Off,
+        day: Snapshot = this.day
+    ) = LockInScreen(
         state = lockInState(day, kept = emptySet(), calendar),
         onAction = {},
+        onAdd = {},
         onKeep = {},
         onFinish = {},
         onClose = {},
@@ -51,7 +58,7 @@ class RitualScreenshotTest {
         id = EventId(title),
         calendarId = CalendarId("me"),
         title = title,
-        time = EventTime.Timed(day.now.instant + startsIn, day.now.instant + startsIn + 1.hours),
+        time = EventTime.Timed(MORNING + startsIn, MORNING + startsIn + 1.hours),
         type = EventType.DEFAULT,
         response = EventResponse.ACCEPTED,
         optional = optional
@@ -60,7 +67,7 @@ class RitualScreenshotTest {
     @Test
     fun lockInWithMeetings() = shoot {
         val events = listOf(event("Standup", 1.hours), event("All hands", 3.hours, optional = true))
-        LockIn(CalendarSnapshot.Connected(events))
+        LockIn(CalendarSnapshot.Connected(events), day.copy(now = day.now.copy(instant = MORNING)))
     }
 
     @Test
@@ -80,6 +87,9 @@ class RitualScreenshotTest {
 
     @Test
     fun lockInLightClassic() = shoot(ClassicWords, dark = false) { LockIn() }
+
+    @Test
+    fun lockInWithTooManyMainQuests() = shoot { LockIn(day = stackedDay()) }
 
     @Test
     fun lockInLargestFont() {
@@ -124,7 +134,20 @@ class RitualScreenshotTest {
         shoot { CatchUp() }
     }
 
+    @Test
+    fun catchUpWithNothingLeftToDecide() = shoot {
+        val done = day.state.tasks.filter { it.status is TaskStatus.Done }.map { it.id }
+        CatchUpScreen(
+            state = catchUpState(day, mapOf(day.now.today.minus(3, DateTimeUnit.DAY) to done)),
+            onAction = {},
+            onMoveAll = {},
+            onVaultAll = {},
+            onClose = {}
+        )
+    }
+
     private companion object {
+        val MORNING = Instant.parse("2026-12-24T08:00:00Z")
         val PHONE = DeviceConfig.PIXEL_6A
         val LARGEST_FONT = PHONE.copy(screenHeight = 4600, fontScale = 2f)
     }

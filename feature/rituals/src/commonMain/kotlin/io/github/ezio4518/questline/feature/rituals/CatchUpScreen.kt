@@ -20,24 +20,20 @@ fun CatchUpScreen(
     messageBar: @Composable () -> Unit = {}
 ) {
     val words = QuestlineTheme.words
+    val detail =
+        if (state.count > 0) words.rituals.waited(state.count) else words.rituals.nothingLeft
     RitualFrame(
         title = words.rituals.catchUp,
-        detail = if (state.count >
-            0
-        ) {
-            words.rituals.waited(state.count)
-        } else {
-            words.rituals.nothingLeft
-        },
-        finish = words.rituals.moveAllToToday,
-        onFinish = onMoveAll,
+        detail = detail,
+        finish = if (state.isDecided) words.done else words.rituals.moveAllToToday,
+        onFinish = if (state.isDecided) onClose else onMoveAll,
         onClose = onClose,
         messageBar = messageBar,
         modifier = modifier,
-        otherFinish = TriageChoice(words.sendAllToVault, onVaultAll)
+        otherFinish = TriageChoice(words.sendAllToVault, onVaultAll).takeUnless { state.isDecided }
     ) {
         for (day in state.days) {
-            heading(day.key.textSeenFrom(state.today))
+            heading(day.key.toString(), day.key.textSeenFrom(state.today))
             taskRows(day.tasks, onAction)
         }
     }

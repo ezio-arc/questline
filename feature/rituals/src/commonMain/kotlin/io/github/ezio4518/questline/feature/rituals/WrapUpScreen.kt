@@ -38,17 +38,17 @@ fun WrapUpScreen(
         modifier = modifier
     ) {
         if (state.done.isNotEmpty()) {
-            heading("${words.doneToday} · ${state.done.size}")
+            heading("done", "${words.doneToday} · ${state.done.size}")
             taskRows(state.done, onAction)
         }
         heading(
-            words.rituals.stillOpen,
-            ifEmpty = words.rituals.nothingLeft.takeIf {
-                state.open.isEmpty()
-            }
+            key = "open",
+            text = words.rituals.stillOpen,
+            ifEmpty = words.rituals.nothingLeft.takeIf { state.open.isEmpty() }
         )
-        openTasks(state.open, words, onAction)
+        openTasks(state, words, onAction)
         heading(
+            key = "tomorrow",
             text = words.rituals.tomorrow,
             ifEmpty = words.rituals.nothingTomorrow.takeIf { state.tomorrow.isEmpty() }
         )
@@ -57,18 +57,18 @@ fun WrapUpScreen(
 }
 
 private fun LazyListScope.openTasks(
-    tasks: List<TaskRowState>,
+    state: WrapUpState,
     words: Words,
     onAction: (TaskAction) -> Unit
-) = items(tasks, key = { it.id.value }, contentType = { "triage" }) { task ->
+) = items(state.open, key = { it.id.value }, contentType = { "triage" }) { task ->
     TriageRow(
         task = task,
         choices = listOfNotNull(
+            TriageChoice(words.done) { onAction(TaskAction.ChangeDone(task.id, done = true)) },
             TriageChoice(words.push) { onAction(TaskAction.Push(task.id)) },
-            // A push of a Main Quest goes there anyway.
             TriageChoice(words.mainTomorrow) {
                 onAction(TaskAction.Push(task.id, toMain = true))
-            }.takeIf { task.tier != Tier.MAIN },
+            }.takeIf { task.id !in state.onTheWayToMain },
             TriageChoice(words.vault) { onAction(TaskAction.SendToVault(task.id)) }
         ),
         onOpen = { onAction(TaskAction.Open(task.id)) },

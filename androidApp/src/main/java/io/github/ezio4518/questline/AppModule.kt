@@ -167,7 +167,7 @@ val appModule = module {
     viewModel { LockInViewModel(get(), get<CalendarFeed>().snapshots) }
     viewModel { WrapUpViewModel(get()) }
     viewModel { CatchUpViewModel(get(), get(), get<AnalyticsTracker>()::catchUpShown) }
-    viewModel { OpenRitual(get()) }
+    viewModel { OpenRitual(get(), get()) }
     viewModel { PromptsViewModel(get(), get(), Surface.APP) }
     viewModel { AccountViewModel(get(), get(), eraser(get(), get()), get()) }
     viewModel { ConnectionsViewModel(get()) }

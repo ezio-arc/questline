@@ -90,7 +90,7 @@ private class QuestlineOnMac(private val koin: Koin) {
         TodayViewModel(quests, koin.get<CalendarFeed>().snapshots, Sender.PANEL)
     private val notchPrompts = PromptsViewModel(quests, SavedStateHandle(), Sender.PANEL)
     private val prompts = PromptsViewModel(quests, SavedStateHandle(), Sender.APP)
-    private val rituals = OpenRitual(SavedStateHandle())
+    private val rituals = OpenRitual(SavedStateHandle(), quests)
     private val shell = ShellState()
 
     private val notch = NotchController(

@@ -36,6 +36,10 @@ internal fun Task.climbed(state: State, thresholds: Thresholds): Task = when {
 internal val Task.canClimb: Boolean
     get() = tier != Tier.BONUS && repeatRule == null
 
+/** Whether a push makes [task] a Main Quest, or leaves it one, without being told to. */
+fun pushLeadsToMain(task: Task, state: State, thresholds: Thresholds = Thresholds()): Boolean =
+    task.climbed(state, thresholds).tier == Tier.MAIN
+
 /** Only what climbs gets the Overdue tag that the question tells of. */
 private val Task.needsConfirming: Boolean
     get() = tier == Tier.MAIN && canClimb

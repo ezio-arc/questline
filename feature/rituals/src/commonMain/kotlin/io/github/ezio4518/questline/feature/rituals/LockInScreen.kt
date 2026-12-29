@@ -10,6 +10,7 @@ import io.github.ezio4518.questline.core.model.CalendarProblem
 import io.github.ezio4518.questline.core.model.Ritual
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.Tier
+import io.github.ezio4518.questline.core.rules.QuickAdd
 import io.github.ezio4518.questline.core.words.CalendarTexts
 import io.github.ezio4518.questline.core.words.freeTimeText
 import io.github.ezio4518.questline.core.words.longText
@@ -17,6 +18,9 @@ import io.github.ezio4518.questline.core.words.plannedTimeText
 import io.github.ezio4518.questline.feature.components.CalendarNotice
 import io.github.ezio4518.questline.feature.components.MeetingActions
 import io.github.ezio4518.questline.feature.components.MeetingRow
+import io.github.ezio4518.questline.feature.components.Notice
+import io.github.ezio4518.questline.feature.components.QuestlineIcons
+import io.github.ezio4518.questline.feature.components.QuickAdder
 import io.github.ezio4518.questline.feature.components.TaskAction
 import io.github.ezio4518.questline.feature.components.TriageChoice
 import io.github.ezio4518.questline.feature.components.TriageRow
@@ -30,6 +34,7 @@ import io.github.ezio4518.questline.feature.components.tierList
 fun LockInScreen(
     state: LockInState,
     onAction: (TaskAction) -> Unit,
+    onAdd: (QuickAdd) -> Unit,
     onKeep: (TaskId) -> Unit,
     onFinish: () -> Unit,
     onClose: () -> Unit,
@@ -54,17 +59,29 @@ fun LockInScreen(
         onClose = onClose,
         messageBar = messageBar,
         modifier = modifier,
-        listState = listState
+        listState = listState,
+        aboveFinish = {
+            // As wide as the button below it.
+            QuickAdder(state.date, onAdd, Modifier.padding(horizontal = Spacing.xl - Spacing.l))
+        }
     ) {
+        state.stackedCap?.let {
+            item(key = "stacked", contentType = "stacked") {
+                Notice(
+                    text = words.stacked(it),
+                    icon = QuestlineIcons.Warning,
+                    modifier = Modifier.animateItem().padding(top = Spacing.m)
+                )
+            }
+        }
         if (state.carried.isNotEmpty()) {
-            heading(words.rituals.carriedOver)
+            heading("carried", words.rituals.carriedOver)
             items(state.carried, { "carried ${it.id.value}" }, { "triage" }) { task ->
                 TriageRow(
                     task = task,
                     choices = listOfNotNull(
                         TriageChoice(words.keep) { onKeep(task.id) },
                         TriageChoice(words.tier(Tier.SIDE)) {
-                            onKeep(task.id)
                             onAction(TaskAction.Move(task.id, Tier.SIDE))
                         }.takeIf { task.tier == Tier.MAIN },
                         TriageChoice(words.vault) { onAction(TaskAction.SendToVault(task.id)) }
@@ -92,10 +109,9 @@ private fun LazyListScope.meetings(
     }
     val meetings = state.meetings ?: return
     heading(
-        CalendarTexts.MEETINGS,
-        ifEmpty = CalendarTexts.NO_MEETINGS.takeIf {
-            meetings.isEmpty()
-        }
+        key = "meetings",
+        text = CalendarTexts.MEETINGS,
+        ifEmpty = CalendarTexts.NO_MEETINGS.takeIf { meetings.isEmpty() }
     )
     items(meetings, { "meeting ${it.link}" }, { "meeting" }) { MeetingRow(it, actions) }
 }
