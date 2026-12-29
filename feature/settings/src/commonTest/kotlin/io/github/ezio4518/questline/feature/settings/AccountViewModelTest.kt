@@ -59,6 +59,8 @@ class AccountViewModelTest {
     private object NoRows : SyncStore {
         override suspend fun begin(userId: String) = Head(0)
 
+        override suspend fun head(userId: String) = Head(0)
+
         override suspend fun counts(count: String) = Unit
 
         override suspend fun apply(pull: Pull) = Unit

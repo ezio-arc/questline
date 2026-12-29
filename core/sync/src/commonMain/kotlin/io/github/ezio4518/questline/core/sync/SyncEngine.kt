@@ -16,6 +16,16 @@ sealed interface SyncOutcome {
     data class Failed(val problem: SyncProblem, override val received: Int = 0) : SyncOutcome
 }
 
+/** What a short question to the server found out. */
+sealed interface ServerLook {
+    /** The server has something that this device doesn't. */
+    data object HasNews : ServerLook
+
+    data object HasNoNews : ServerLook
+
+    data class Failed(val problem: SyncProblem) : ServerLook
+}
+
 /**
  * Pull, merge, push, and again from the start when another phone was faster.
  *
@@ -59,20 +69,21 @@ class SyncEngine(
     }
 
     /**
-     * Whether the server has something that this device doesn't. Null when nobody could tell. It is
-     * asked every few seconds, so it leaves the report of a problem to the next real sync.
+     * Asks for news every few seconds, so it leaves the report of a problem to the next real sync,
+     * and never makes one wait for its answer.
      */
     @Suppress("TooGenericExceptionCaught")
-    suspend fun isBehind(userId: String): Boolean? = oneAtATime.withLock {
-        try {
-            val server = clientOf(userId).newest()
-            val known = store.begin(userId)
-            server.revision != known.revision || server.startedAgainSince(known)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
-        }
+    suspend fun look(userId: String): ServerLook = try {
+        val server = clientOf(userId).newest()
+        val known = store.head(userId)
+        val isBehind = server.revision != known.revision || server.startedAgainSince(known)
+        if (isBehind) ServerLook.HasNews else ServerLook.HasNoNews
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: SyncException) {
+        ServerLook.Failed(e.problem)
+    } catch (_: Exception) {
+        ServerLook.Failed(SyncProblem.OTHER)
     }
 
     private companion object {

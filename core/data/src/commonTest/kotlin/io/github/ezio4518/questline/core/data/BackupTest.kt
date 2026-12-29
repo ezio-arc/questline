@@ -32,15 +32,18 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlin.time.TestTimeSource
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -63,6 +66,7 @@ class BackupTest {
 
     private inner class Phone(scope: CoroutineScope, session: Session? = LOGIN) {
         val clock = FakeClock(MORNING)
+        val time = TestTimeSource()
         val settings = InMemorySettingsRepository()
         val sessions = InMemorySessionStore(session)
         private val database =
@@ -73,7 +77,7 @@ class BackupTest {
         private val engine = SyncEngine({ server }, storage.sync, RecordingLogger())
         val source = FakeStopSource()
         private val stops = RemoteStops(settings, source)
-        val backup = Backup(account, engine, quests, scope, stops, clock)
+        val backup = Backup(account, engine, quests, scope, stops, clock, time)
         val changes = OwnChanges(
             storage.tasks,
             settings,
@@ -171,15 +175,111 @@ class BackupTest {
         signedOut.backup.catchUp()
         stopped.backup.catchUp()
 
+        assertEquals(0, server.looks)
         assertEquals(0, server.pulls)
     }
 
+    /** As when the user opens and closes the app again and again. */
+    private suspend fun Phone.looksIn(time: Duration): Int {
+        val before = server.looks
+        this.time += time
+        repeat(3) { backup.catchUp() }
+        return server.looks - before
+    }
+
     @Test
-    fun onlyAProblemThatCanPassSoonIsTriedAgainSoon() {
-        assertEquals(10.seconds, pauseAfter(null, 10.seconds))
-        assertEquals(10.seconds, pauseAfter(SyncProblem.OFFLINE, 10.seconds))
-        assertEquals(5.minutes, pauseAfter(SyncProblem.APP_TOO_OLD, 10.seconds))
-        assertEquals(5.minutes, pauseAfter(SyncProblem.OTHER, 10.seconds))
+    fun aBusyServerIsAskedLessAndLess() = runTest {
+        val phone = Phone(backgroundScope)
+        phone.backup.sync()
+        server.problem = SyncProblem.OTHER
+
+        assertEquals(1, phone.looksIn(0.seconds))
+        assertEquals(0, phone.looksIn(29.seconds))
+        assertEquals(1, phone.looksIn(1.seconds))
+        assertEquals(0, phone.looksIn(59.seconds))
+        assertEquals(1, phone.looksIn(1.seconds))
+        assertNull(phone.state().problem)
+
+        server.problem = null
+        assertEquals(0, phone.looksIn(1.minutes))
+        assertEquals(3, phone.looksIn(1.minutes))
+    }
+
+    @Test
+    fun theNetworkCanComeBackAtAnyMoment() = runTest {
+        val phone = Phone(backgroundScope)
+        server.problem = SyncProblem.OFFLINE
+        phone.backup.sync()
+        assertEquals(3, phone.looksIn(0.seconds))
+    }
+
+    @Test
+    fun anAppThatIsTooOldFailsOnceInFiveMinutes() = runTest {
+        val phone = Phone(backgroundScope)
+        server.put(RowKey(TASK, "unknown"), JsonObject(emptyMap()))
+        phone.backup.catchUp()
+        assertEquals(SyncProblem.APP_TOO_OLD, phone.state().problem)
+
+        val before = server.pulls
+        phone.looksIn(4.minutes)
+        assertEquals(before, server.pulls)
+        phone.looksIn(1.minutes)
+        assertEquals(before + 1, server.pulls)
+    }
+
+    @Test
+    fun aSolvedProblemEndsTheRestAndWhatWaitedGoesOut() = runTest {
+        val (mac, phone) = Phone(backgroundScope) to Phone(backgroundScope)
+        phone.backup.sync()
+        server.problem = SyncProblem.OTHER
+        phone.add("Visa")
+        phone.backup.sync()
+        assertEquals(0, phone.looksIn(1.seconds))
+
+        server.problem = null
+        phone.time += 30.seconds
+        phone.backup.catchUp()
+        assertNull(phone.state().problem)
+        assertEquals(1, server.rows.keys.count { it.kind == TASK })
+
+        server.problem = SyncProblem.OTHER
+        phone.backup.sync()
+        server.problem = null
+        phone.backup.sync()
+        mac.add("Gym")
+        mac.backup.sync()
+        phone.backup.catchUp()
+        assertEquals(setOf("Visa", "Gym"), phone.tasks().map { it.title }.toSet())
+    }
+
+    @Test
+    fun aLookWithoutAnAnswerHoldsUpNoSync() = runTest {
+        val phone = Phone(backgroundScope)
+        phone.add("Visa")
+        val isAsked = CompletableDeferred<Unit>()
+        server.beforeLook = {
+            server.beforeLook = {}
+            isAsked.complete(Unit)
+            awaitCancellation()
+        }
+        backgroundScope.launch { phone.backup.catchUp() }
+        isAsked.await()
+
+        assertTrue(phone.backup.sync() is SyncOutcome.Done)
+    }
+
+    @Test
+    fun followingLooksAgainAndAgain() = runBlocking {
+        val scope = CoroutineScope(coroutineContext + SupervisorJob())
+        val phone = Phone(scope)
+        val looks = Channel<Unit>(Channel.UNLIMITED)
+        server.beforeLook = { looks.send(Unit) }
+
+        val follow = scope.launch { phone.backup.follow(10.milliseconds) }
+        withTimeout(LONG_ENOUGH) { repeat(3) { looks.receive() } }
+
+        follow.cancel()
+        scope.coroutineContext[Job]!!.cancel()
     }
 
     @Test

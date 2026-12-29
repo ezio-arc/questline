@@ -25,6 +25,13 @@ class FakeSyncServer : SyncClient {
     /** Every call fails with it. */
     var problem: SyncProblem? = null
 
+    /** How often a device asked whether there is something new. */
+    var looks = 0
+        private set
+
+    /** Runs before each answer to such a question. */
+    var beforeLook: suspend () -> Unit = {}
+
     /** How often a device asked for the rows. */
     var pulls = 0
         private set
@@ -61,6 +68,8 @@ class FakeSyncServer : SyncClient {
     }
 
     override suspend fun newest(): Head {
+        looks++
+        beforeLook()
         failIfAsked()
         return Head(revision, count = "count $counts".takeIf { tellsCount })
     }

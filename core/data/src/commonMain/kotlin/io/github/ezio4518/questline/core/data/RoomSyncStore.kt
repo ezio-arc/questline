@@ -31,14 +31,12 @@ internal class RoomSyncStore(
     override suspend fun begin(userId: String): Head = database.withWriteTransaction {
         if (!hasAdopted) adopt()
         hasAdopted = true
-        val state = dao.state()
-        if (state?.userId == userId) {
-            Head(state.revision, state.count)
-        } else {
-            start(userId)
-            Head(0)
-        }
+        if (dao.state()?.userId != userId) start(userId)
+        head(userId)
     }
+
+    override suspend fun head(userId: String): Head =
+        dao.state()?.takeIf { it.userId == userId }?.let { Head(it.revision, it.count) } ?: Head(0)
 
     /** Every row that was synced has one here, unless its kind was unknown to the app at that time. */
     private suspend fun adopt() {

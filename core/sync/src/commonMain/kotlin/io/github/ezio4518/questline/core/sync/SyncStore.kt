@@ -9,6 +9,9 @@ interface SyncStore {
      */
     suspend fun begin(userId: String): Head
 
+    /** How far this phone is with the account [userId], without a change to anything. */
+    suspend fun head(userId: String): Head
+
     /**
      * Merges what other phones changed into the own rows.
      *

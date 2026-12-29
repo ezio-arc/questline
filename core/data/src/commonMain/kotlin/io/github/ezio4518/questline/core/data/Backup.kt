@@ -2,6 +2,7 @@ package io.github.ezio4518.questline.core.data
 
 import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.sync.Account
+import io.github.ezio4518.questline.core.sync.ServerLook
 import io.github.ezio4518.questline.core.sync.Session
 import io.github.ezio4518.questline.core.sync.SyncEngine
 import io.github.ezio4518.questline.core.sync.SyncOutcome
@@ -9,9 +10,9 @@ import io.github.ezio4518.questline.core.sync.SyncProblem
 import io.github.ezio4518.questline.core.sync.User
 import kotlin.time.Clock
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
+import kotlin.time.TimeSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -33,14 +34,6 @@ private val LONGEST_WAIT = 3.seconds
 
 /** The answer comes from another service, which can be slow or blocked while our server is not. */
 private val LONGEST_WAIT_FOR_STOPS = 1.seconds
-
-/** A problem that the next look won't solve, such as an app that is too old. */
-private val AFTER_A_PROBLEM = 5.minutes
-
-internal fun pauseAfter(problem: SyncProblem?, every: Duration): Duration = when (problem) {
-    null, SyncProblem.OFFLINE -> every
-    else -> maxOf(every, AFTER_A_PROBLEM)
-}
 
 /** @property syncedAt the last time that everything on this phone was also on the server. */
 data class BackupState(
@@ -75,9 +68,11 @@ class Backup(
     private val quests: Quests,
     private val scope: CoroutineScope,
     private val stops: RemoteStops,
-    private val clock: Clock = Clock.System
+    private val clock: Clock = Clock.System,
+    time: TimeSource = TimeSource.Monotonic
 ) {
     private val progress = MutableStateFlow(SyncProgress())
+    private val rest = Rest(time)
 
     val isOn: Flow<Boolean> =
         account.session.map { it != null && !it.isOver }.distinctUntilChanged()
@@ -113,13 +108,13 @@ class Backup(
 
     /** Brings what another device changed. Costs one small request when there is nothing new. */
     suspend fun catchUp() {
-        val session = account.session.first()?.takeUnless { it.isOver }
-        if (session == null || stops.isStopped(Stoppable.SYNC)) return
-        when (scope.async { engine.isBehind(session.userId) }.await()) {
-            true -> sync()
-            // The server answers again, so what waited for the network can go out now.
-            false -> if (progress.value.problem == SyncProblem.OFFLINE) sync()
-            null -> Unit
+        val userId = account.session.first()?.takeUnless { it.isOver }?.userId ?: return
+        if (rest.isOn(userId) || stops.isStopped(Stoppable.SYNC)) return
+        when (val look = scope.async { engine.look(userId) }.await()) {
+            ServerLook.HasNews -> sync()
+            // The server answers again, so what waited can go out now.
+            ServerLook.HasNoNews -> if (progress.value.problem != null) sync() else rest.end()
+            is ServerLook.Failed -> rest.after(look.problem, userId)
         }
     }
 
@@ -127,7 +122,7 @@ class Backup(
     suspend fun follow(every: Duration) {
         while (true) {
             catchUp()
-            delay(pauseAfter(progress.value.problem, every))
+            delay(every)
         }
     }
 
@@ -152,7 +147,14 @@ class Backup(
             val problem = (outcome as? SyncOutcome.Failed)?.problem
             progress.update { SyncProgress(it.running - 1, problem, userId) }
         }
-        if (outcome is SyncOutcome.Done) account.synced(userId, clock.now())
+        when (outcome) {
+            is SyncOutcome.Done -> {
+                rest.end()
+                account.synced(userId, clock.now())
+            }
+
+            is SyncOutcome.Failed -> rest.after(outcome.problem, userId)
+        }
         // What came in can be from before today, also when the rest of the sync failed.
         if (outcome.received > 0) quests.send(Command.StartDay, Surface.SYNC)
         return outcome

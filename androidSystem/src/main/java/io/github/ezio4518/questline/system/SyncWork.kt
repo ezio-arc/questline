@@ -7,6 +7,7 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequest
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
@@ -23,8 +24,6 @@ import org.koin.core.component.inject
 private const val SOON = "sync-soon"
 private const val REGULAR = "sync-regular"
 
-/** The shortest time that Android allows. */
-private const val EVERY_MINUTES = 15L
 private const val MAX_TRIES = 5
 
 private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
@@ -84,9 +83,10 @@ class RegularSync(context: Context, parameters: WorkerParameters) :
         }.distinctUntilChanged().collect { isOn ->
             val work = WorkManager.getInstance(context)
             if (isOn) {
-                val sync =
-                    PeriodicWorkRequestBuilder<RegularSync>(EVERY_MINUTES, TimeUnit.MINUTES)
-                        .setConstraints(online).build()
+                val sync = PeriodicWorkRequestBuilder<RegularSync>(
+                    PeriodicWorkRequest.MIN_PERIODIC_INTERVAL_MILLIS,
+                    TimeUnit.MILLISECONDS
+                ).setConstraints(online).build()
                 // Not KEEP, or a phone would stay with the interval of the app that it had before.
                 work.enqueueUniquePeriodicWork(REGULAR, ExistingPeriodicWorkPolicy.UPDATE, sync)
             } else {
