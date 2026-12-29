@@ -62,9 +62,9 @@ import io.github.ezio4518.questline.logging.LocalStops
 import io.github.ezio4518.questline.logging.LogcatAnalytics
 import io.github.ezio4518.questline.logging.LogcatLogger
 import io.github.ezio4518.questline.logging.PostHogAnalytics
-import io.github.ezio4518.questline.logging.PostHogClient
 import io.github.ezio4518.questline.logging.PostHogStops
 import io.github.ezio4518.questline.logging.ScreenRecording
+import io.github.ezio4518.questline.logging.postHogClient
 import io.github.ezio4518.questline.panel.PanelCareOnPhone
 import io.github.ezio4518.questline.panel.PanelLinks
 import io.github.ezio4518.questline.panel.PanelService
@@ -121,13 +121,17 @@ val appModule = module {
     single { OwnChanges(get(), get(), get(), get(), get()) }
     single<PhoneCalendar> { CalendarOnPhone(androidContext()) }
     single { CalendarFeed(get(), get(), get()) }
-    single { PostHogClient(androidContext()) }
+    single { postHogClient(androidContext()) }
     single<Analytics> {
-        if (androidContext().isDebuggable) LogcatAnalytics() else PostHogAnalytics(get(), get())
+        if (androidContext().isPublished) PostHogAnalytics(get(), get()) else LogcatAnalytics()
     }
     single<StopSource> {
         val context = androidContext()
-        if (context.isDebuggable) LocalStops() else PostHogStops(get(), context.versionCode())
+        if (context.isPublished) {
+            PostHogStops(get(), context.versionCode(), get())
+        } else {
+            LocalStops()
+        }
     }
     single { RemoteStops(get(), get()) }
     single {

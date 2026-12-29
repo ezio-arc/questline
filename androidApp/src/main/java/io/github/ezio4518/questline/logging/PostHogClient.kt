@@ -6,31 +6,69 @@ import com.posthog.PostHogEvent
 import com.posthog.PostHogInterface
 import com.posthog.android.PostHogAndroid
 import com.posthog.android.PostHogAndroidConfig
+import curtains.Curtains
+import io.github.ezio4518.questline.core.analytics.OwnNames
 import io.github.ezio4518.questline.core.analytics.PostHogProject
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 
-/** PostHog adds these by itself. No number of ours needs them. */
-private val surplus = setOf(
-    "\$network_carrier",
-    "\$timezone",
-    "\$user_agent",
-    "\$raw_user_agent"
+/**
+ * What PostHog may add to an event of ours. `docs/observability.md` tells the users the same, and
+ * the last two keep PostHog from making a profile or looking up a place.
+ */
+private val fromPostHog = setOf(
+    "\$app_version",
+    "\$app_build",
+    "\$app_language",
+    "\$locale",
+    "\$os_name",
+    "\$os_version",
+    "\$device_manufacturer",
+    "\$device_model",
+    "\$screen_width",
+    "\$screen_height",
+    "\$screen_density",
+    "\$is_emulator",
+    "\$session_id",
+    "\$lib",
+    "\$lib_version",
+    "\$process_person_profile",
+    "\$geoip_disable"
 )
 
-/** The one connection to PostHog, under a random id that this installation gets from PostHog. */
-class PostHogClient(context: Context) {
-    /** The start of PostHog is slow enough to hold up a screen. One at a time keeps the order. */
-    val oneByOne: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
+/**
+ * The one connection to PostHog.
+ *
+ * @param start runs when the connection is first needed, so PostHog hears nothing from a user who
+ * doesn't share the usage.
+ */
+class PostHogClient(private val start: suspend () -> PostHogInterface) {
+    private val oneAtATime = Mutex()
+    private var postHog: PostHogInterface? = null
 
     /**
-     * Only for [oneByOne]. Made when it is first needed, so PostHog hears nothing from a user who
-     * doesn't share the usage.
+     * Never on the thread of the caller, because PostHog is slow enough to hold up a screen. The
+     * calls are carried out in the order in which they came.
      */
-    val postHog: PostHogInterface by lazy { PostHogAndroid.with(context, config()) }
+    suspend fun <T> use(work: PostHogInterface.() -> T): T = oneAtATime.withLock {
+        withContext(Dispatchers.IO) {
+            val connected = postHog ?: start().also { postHog = it }
+            connected.work()
+        }
+    }
 }
 
-private fun config() = PostHogAndroidConfig(
+/** Under a random id that this installation gets from PostHog. */
+fun postHogClient(context: Context) = PostHogClient {
+    // PostHog listens to the list of open windows as it starts. Curtains makes that list on the
+    // first look at it, which is safe only on the main thread.
+    withContext(Dispatchers.Main) { Curtains.rootViews }
+    PostHogAndroid.with(context, postHogConfig())
+}
+
+internal fun postHogConfig() = PostHogAndroidConfig(
     projectToken = PostHogProject.TOKEN,
     host = PostHogProject.HOST,
     captureApplicationLifecycleEvents = false,
@@ -45,12 +83,17 @@ private fun config() = PostHogAndroidConfig(
     sendFeatureFlagEvent = false
     surveys = false
     disableGeoIp = true
+    // On by default, also without the replay that it belongs to.
+    sessionReplayConfig.captureLogcat = false
     addBeforeSend { it.onlyOurs() }
 }
 
 /**
- * PostHog's own events start with a dollar sign. A setting on its website can turn some of them on,
- * such as crashes, and the message of a crash can repeat a task title.
+ * A setting on PostHog's website can turn on events of its own, such as crashes, and the message of
+ * a crash can repeat a task title.
  */
-internal fun PostHogEvent.onlyOurs(): PostHogEvent? =
-    if (event.startsWith("$")) null else apply { properties?.keys?.removeAll(surplus) }
+internal fun PostHogEvent.onlyOurs(): PostHogEvent? {
+    if (event !in OwnNames.events) return null
+    properties?.keys?.retainAll(OwnNames.properties + fromPostHog)
+    return this
+}

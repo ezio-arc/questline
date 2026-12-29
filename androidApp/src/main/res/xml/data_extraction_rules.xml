@@ -3,7 +3,11 @@
     <cloud-backup>
         <!-- What the app did on this phone. On another one it would be wrong. -->
         <exclude domain="sharedpref" path="notices.xml" />
+        <exclude domain="sharedpref" path="questions.xml" />
         <exclude domain="sharedpref" path="panel_life.xml" />
+        <!-- The random ids of this phone at PostHog and Clarity. With them, two phones count as one. -->
+        <exclude domain="sharedpref" path="posthog-android-phc_mnnBWUM2ZafL4tf2U8rkotH8qtbAyRH4euwXqCnTknwy.xml" />
+        <exclude domain="sharedpref" path="CLARITY_SHARED_PREFERENCES.xml" />
         <!-- The login of this phone. Two phones that share one end it for both. -->
         <exclude domain="sharedpref" path="account.xml" />
         <!-- The tokens for other services. The key for them stays on this phone. -->
@@ -12,7 +16,11 @@
     <device-transfer>
         <!-- What the app did on this phone. On another one it would be wrong. -->
         <exclude domain="sharedpref" path="notices.xml" />
+        <exclude domain="sharedpref" path="questions.xml" />
         <exclude domain="sharedpref" path="panel_life.xml" />
+        <!-- The random ids of this phone at PostHog and Clarity. With them, two phones count as one. -->
+        <exclude domain="sharedpref" path="posthog-android-phc_mnnBWUM2ZafL4tf2U8rkotH8qtbAyRH4euwXqCnTknwy.xml" />
+        <exclude domain="sharedpref" path="CLARITY_SHARED_PREFERENCES.xml" />
         <!-- The login of this phone. Two phones that share one end it for both. -->
         <exclude domain="sharedpref" path="account.xml" />
         <!-- The tokens for other services. The key for them stays on this phone. -->
