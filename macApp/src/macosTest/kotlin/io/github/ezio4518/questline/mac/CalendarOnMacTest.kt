@@ -3,6 +3,8 @@ package io.github.ezio4518.questline.mac
 import io.github.ezio4518.questline.core.model.EventTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -27,6 +29,14 @@ class CalendarOnMacTest {
         EventTime.AllDay(LocalDate(2026, 12, 28), LocalDate(2026, 12, 31)),
         allDay("2026-12-27T18:30:00Z", "2026-12-30T18:29:59Z")
     )
+
+    @Test
+    fun theCalendarWithTheAddressIsTheMainOneOfGoogle() {
+        assertTrue(isMain("me@example.com", "Google", isEditable = true))
+        assertTrue(isMain("me@example.com", "me@example.com", isEditable = true))
+        assertFalse(isMain("colleague@example.com", "Google", isEditable = false))
+        assertFalse(isMain("Family", "Google", isEditable = true))
+    }
 
     @Test
     fun aRepeatingEventIsOpenedOnItsDay() {
