@@ -31,6 +31,8 @@ class SampleTasks(private val isNewUser: Boolean = false) : ExternalResource() {
         }
         for (task in quests.snapshots.first().state.tasks) quests.send(Command.Delete(task.id))
         quests.send(Command.OpenApp)
+        // The rule draws nothing new until the activity is open, which waits for its first content.
+        GlobalContext.get().get<FirstLook>().settings.first { it != null }
         if (isNewUser) return@runBlocking
         for (title in listOf(
             "Submit visa form 9am",
