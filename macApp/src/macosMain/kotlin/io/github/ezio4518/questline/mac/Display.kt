@@ -30,6 +30,9 @@ data class Area(val x: Double, val y: Double, val width: Double, val height: Dou
     fun atTop(width: Double, height: Double, gap: Double = 0.0) =
         Area(middle - width / 2, top - gap - height, width, height)
 
+    /** The same place, for an [Area] that counts down from the top of the main display. */
+    fun turnedOver(mainHeight: Double) = copy(y = mainHeight - top)
+
     fun toRect(): CValue<NSRect> = NSMakeRect(x, y, width, height)
 }
 
