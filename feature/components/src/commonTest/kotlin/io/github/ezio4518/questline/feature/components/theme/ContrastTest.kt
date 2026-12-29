@@ -1,6 +1,8 @@
 package io.github.ezio4518.questline.feature.components.theme
 
 import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
@@ -23,36 +25,40 @@ class ContrastTest {
     private fun ColorScheme.surfaces() =
         listOf(background, surfaceContainer, mainRow, surfaceContainerHigh)
 
-    @Test
-    fun textIsReadable() {
+    /** The second one has the tones that Material makes of a wallpaper. Only its hues differ. */
+    private fun schemes(dark: Boolean) =
+        listOf(brandColorScheme(dark), if (dark) darkColorScheme() else lightColorScheme())
+
+    private fun checkAll(check: (Boolean, ColorScheme, SignalColors) -> Unit) {
         for (dark in listOf(true, false)) {
-            val scheme = brandColorScheme(dark)
-            val signals = signalColors(dark)
-            for (surface in scheme.surfaces()) {
-                check("text, dark=$dark", scheme.onSurface, surface, TEXT)
-                check("quiet text, dark=$dark", scheme.onSurfaceVariant, surface, TEXT)
-                check("accent, dark=$dark", scheme.primary, surface, TEXT)
-                val pushChip = signals.pushContainer.compositeOver(surface)
-                check("push chip, dark=$dark", signals.push, pushChip, TEXT)
-                val doneChip = signals.doneContainer.compositeOver(surface)
-                check("done chip, dark=$dark", signals.done, doneChip, TEXT)
-            }
-            check("button, dark=$dark", scheme.onPrimary, scheme.primary, TEXT)
-            val quietButton = scheme.secondaryContainer
-            check("quiet button, dark=$dark", scheme.onSecondaryContainer, quietButton, TEXT)
+            for (scheme in schemes(dark)) check(dark, scheme, signalColors(dark))
         }
     }
 
     @Test
-    fun shapesStandOut() {
-        for (dark in listOf(true, false)) {
-            val scheme = brandColorScheme(dark)
-            val signals = signalColors(dark)
-            check("checkbox, dark=$dark", scheme.outline, scheme.surfaceContainer, SHAPE)
-            check("main checkbox, dark=$dark", scheme.primary, scheme.mainRow, SHAPE)
-            check("tick, dark=$dark", signals.onDone, signals.done, SHAPE)
-            check("overdue tag, dark=$dark", signals.overdue, scheme.mainRow, SHAPE)
+    fun textIsReadable() = checkAll { dark, scheme, signals ->
+        for (surface in scheme.surfaces()) {
+            check("text, dark=$dark", scheme.onSurface, surface, TEXT)
+            check("quiet text, dark=$dark", scheme.onSurfaceVariant, surface, TEXT)
+            check("accent, dark=$dark", scheme.primary, surface, TEXT)
+            val pushChip = signals.pushContainer.compositeOver(surface)
+            check("push chip, dark=$dark", signals.push, pushChip, TEXT)
+            val doneChip = signals.doneContainer.compositeOver(surface)
+            check("done chip, dark=$dark", signals.done, doneChip, TEXT)
         }
+        val badge = scheme.surfaceContainerHighest
+        check("quiet badge, dark=$dark", scheme.onSurfaceVariant, badge, TEXT)
+        check("button, dark=$dark", scheme.onPrimary, scheme.primary, TEXT)
+        val quietButton = scheme.secondaryContainer
+        check("quiet button, dark=$dark", scheme.onSecondaryContainer, quietButton, TEXT)
+    }
+
+    @Test
+    fun shapesStandOut() = checkAll { dark, scheme, signals ->
+        check("checkbox, dark=$dark", scheme.outline, scheme.surfaceContainer, SHAPE)
+        check("main checkbox, dark=$dark", scheme.primary, scheme.mainRow, SHAPE)
+        check("tick, dark=$dark", signals.onDone, signals.done, SHAPE)
+        check("overdue tag, dark=$dark", signals.overdue, scheme.mainRow, SHAPE)
     }
 
     private companion object {

@@ -7,7 +7,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 
-/** Space Grotesk where the platform has it. */
+/** Every weight that a text style uses. A weight that is missing here is drawn as another one. */
+internal val FONT_WEIGHTS = listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold)
+
+/** Space Grotesk in all of [FONT_WEIGHTS], where the platform has it. */
 internal expect val questlineFont: FontFamily
 
 // The five sizes of the product spec, section 8.

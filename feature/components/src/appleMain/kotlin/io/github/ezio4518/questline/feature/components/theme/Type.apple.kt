@@ -2,7 +2,6 @@ package io.github.ezio4518.questline.feature.components.theme
 
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.platform.Font
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.addressOf
@@ -20,7 +19,7 @@ internal actual val questlineFont: FontFamily = fontFile()?.let(::familyOf) ?: F
 
 /** One variable file holds every weight. */
 private fun familyOf(file: ByteArray) = FontFamily(
-    listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold).map { weight ->
+    FONT_WEIGHTS.map { weight ->
         Font(
             identity = "$FONT_NAME-${weight.weight}",
             data = file,
