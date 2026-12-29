@@ -1,6 +1,6 @@
 # Data model, version 1
 
-The entities in `core/model`, as tables in Room (`core/data`). In Supabase each row is one JSON body in `sync_row` ([decision 17](../adr/0017-sync.md)). Where this differs from the draft schema in `docs/ENGINEERING.md` section 2, this file is newer. The differences are listed at the end.
+The entities in `core/model`, as tables in Room (`core/data`). In Supabase each row is one JSON body in `sync_row` ([decision 17](../adr/0017-sync.md)).
 
 ```mermaid
 erDiagram
@@ -36,6 +36,7 @@ erDiagram
         instant updatedAt
         instant deletedAt "a deleted row stays, for the sync"
         text area "WORK, PERSONAL or none"
+        instant placedAt "when the user last chose the day and the place"
     }
     PUSH_EVENT {
         text id PK
@@ -66,6 +67,7 @@ erDiagram
         bool optional
     }
     DAY_STATE {
+        int id PK "always 0"
         date lastRolloverDate
         date lastActiveDate
         date lastSweepDate
@@ -98,6 +100,8 @@ erDiagram
     SYNC_STATE {
         text userId "the account that SYNC_BASE belongs to"
         int revision "the newest push that this phone has seen"
+        text count "names the count that revision belongs to"
+        int id PK "always 0"
     }
 ```
 
@@ -130,24 +134,21 @@ Two phones that add items before they sync can still end up with more than 20. T
 
 ## How it is stored
 
-- `EVENT_ITEM` has no table, because Android keeps the events ([decision 16](../adr/0016-phone-calendar.md)). The other tables of the app are in version 1. Version 2 adds `idx_task_closed`. Version 4 adds the two tables of the sync, and drops `idx_task_updated`, because the sync compares rows and not times. Version 6 adds `inbox_item` ([decision 28](../adr/0028-inbox.md)). Its `taskId` is no foreign key, because the sync can bring the item before the task.
+- `EVENT_ITEM` has no table, because Android keeps the events ([decision 16](../adr/0016-phone-calendar.md)). The other tables of the app are in version 1. Version 2 adds `idx_task_closed`. Version 4 adds the two tables of the sync, and drops `idx_task_updated`, because the sync compares rows and not times. Version 6 adds `inbox_item` ([decision 28](../adr/0028-inbox.md)). Its `taskId` is no foreign key, because the sync can bring the item before the task. Version 7 adds `placedAt` and `count`, drops `idx_task_day_tier_rank`, because no query uses it any more, and clears the texts of deleted tasks.
 - A date is text (`2026-12-25`), so it sorts by day. An instant is a number of milliseconds.
 - Each version of the tables is saved as JSON in `core/data/schemas`. A released version never changes. A change to the tables is a new version with a migration.
 
 | Index | Name | For |
 |---|---|---|
-| Task (`plannedDate`, `tier`, `rank`) | `idx_task_day_tier_rank` | `tasksInUse`: what is planned since the last rollover |
 | Task (`closedAt`) | `idx_task_closed` | `tasksInUse`: the open tasks, and those closed since the last rollover |
 | Task (`repeatOf`) | `idx_task_repeat_of` | The foreign key: SQLite looks for repeats when a task's row is replaced |
 | PushEvent (`taskId`, `at`) | `idx_pushevent_task_at` | The push history of a task, and its foreign key |
 | ChecklistItem (`taskId`, `rank`) | `idx_checklist_task_rank` | The checklist of a task, and its foreign key |
-| InboxItem (`status`, `createdAt`) | `idx_inbox_status_created` | `waiting`: the open items, the newest first. `followed`: those that aren't gone |
+| InboxItem (`status`, `createdAt`) | `idx_inbox_status_created` | `waiting`: the open items, the newest first. `followed`: the open and the dismissed ones |
 
-Postgres must sort `rank` with `COLLATE "C"`, as SQLite does by default.
+## Why some fields look like this
 
-## Differences from the draft schema
-
-| Draft | Now | Why |
+| First idea | Now | Why |
 |---|---|---|
 | `plannedDate` always set | can be null | A Vault task has no date |
 | `reminderAt` | `reminderTime`, a clock time | The reminder moves with the task's day |
@@ -156,4 +157,4 @@ Postgres must sort `rank` with `COLLATE "C"`, as SQLite does by default.
 | none | `needsDecision`, `overdue`, `untouchedDays`, `repeatOf` | Final Boss, the red tag, Bonus to Vault, and Undo of a repeat need them |
 | none | `SyncState`, `SyncBase` | A sync that knows its place asks only for what changed, and the last synced row shows who changed what. They have no class in `core/model`, because no rule reads them |
 | none | `DayState`, `DayRecord` | Rollover once a day, Catch-up and the streak need them |
-| `updatedAt`, `deletedAt` | not in the model | They belong to storage and sync, so only the Room entities have them |
+| `updatedAt`, `deletedAt`, `placedAt` | not in the model | They belong to storage and sync, so only the Room entities have them |
