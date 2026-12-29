@@ -5,10 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.content.res.Configuration
-import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.IBinder
-import android.view.Display
 import android.view.WindowManager
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.toArgb
@@ -37,9 +35,7 @@ import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.colorScheme
 import io.github.ezio4518.questline.feature.components.theme.isDark
 import io.github.ezio4518.questline.feature.panel.PanelRoute
-import io.github.ezio4518.questline.feature.panel.PanelState
-import io.github.ezio4518.questline.feature.prompts.Prompt
-import io.github.ezio4518.questline.feature.prompts.PromptAnswer
+import io.github.ezio4518.questline.feature.panel.goBack
 import io.github.ezio4518.questline.feature.prompts.PromptsViewModel
 import io.github.ezio4518.questline.feature.today.TodayViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -73,6 +69,13 @@ class PanelService : Service() {
         PanelGuard(this, appScope, care, analytics, onPermissionGone = ::stopSelf)
     }
     private val visit by lazy { PanelVisit(appScope, quests, analytics) }
+    private val leaving by lazy {
+        LeaveWatch(
+            this,
+            onLeave = { windows?.state?.run { if (openness > 0f) close() } },
+            onScreenOff = { windows?.state?.hide() }
+        )
+    }
     private var windows: PanelWindows? = null
     private var shown: AppSettings? = null
     private var isGuarded = false
@@ -83,7 +86,7 @@ class PanelService : Service() {
     override fun onCreate() {
         super.onCreate()
         // Android stops the app when this doesn't come within seconds, so it comes first.
-        val notification = panelNotification(onTap = links.intentFor(null))
+        val notification = panelNotification(onTap = intentFor(null))
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             val type = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
             startForeground(NOTIFICATION, notification, type)
@@ -91,7 +94,7 @@ class PanelService : Service() {
             startForeground(NOTIFICATION, notification)
         }
         isRunning = canShowPanel() && tryToShowWindows()
-        if (!isRunning) stopSelf()
+        if (isRunning) leaving.start() else stopSelf()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -111,6 +114,7 @@ class PanelService : Service() {
 
     override fun onDestroy() {
         scope.cancel()
+        if (isRunning) leaving.stop()
         windows?.remove()
         isRunning = false
         isOpen = false
@@ -153,7 +157,9 @@ class PanelService : Service() {
             }
         )
         val prompts = models[PromptsViewModel::class]
-        windows.show(onBack = { back(windows.state, prompts) }) {
+        windows.show(
+            onBack = { windows.state.goBack(prompts.prompt.value, prompts::answer) }
+        ) {
             val current by settings.settings.collectAsStateWithLifecycle(null)
             current?.let {
                 QuestlineTheme(it, titles) {
@@ -189,24 +195,16 @@ class PanelService : Service() {
         showHandle(settings.panel, accent = colorScheme(settings, dark).primary.toArgb())
     }
 
-    private fun openApp(task: TaskId?) = leave {
-        startActivity(links.intentFor(task).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }
+    private fun openApp(task: TaskId?) = leave { startActivity(intentFor(task)) }
+
+    /** Outside of a screen, Android needs the flag to open one. */
+    private fun intentFor(task: TaskId?) =
+        links.intentFor(task).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
     private fun leave(open: () -> Unit) {
         visit.act()
         windows?.state?.close()
         open()
-    }
-
-    /** The size of the screen is only right in a context that belongs to this kind of window. */
-    private fun overlayContext(): Context = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        val display = getSystemService(DisplayManager::class.java)
-            .getDisplay(Display.DEFAULT_DISPLAY)
-        createDisplayContext(display)
-            .createWindowContext(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, null)
-    } else {
-        this
     }
 
     companion object {
@@ -219,22 +217,8 @@ class PanelService : Service() {
         var isOpen = false
             private set
 
-        /**
-         * Android throws in the background, except after a restart of the phone, after an update
-         * and for an app that the battery saver spares.
-         */
+        /** Android can throw while the app isn't open. [PanelReturn] is for then. */
         fun start(context: Context) =
             ContextCompat.startForegroundService(context, Intent(context, PanelService::class.java))
-    }
-}
-
-/** Closes what lies on the panel first. Final Boss wants an answer, but must not hold the other app. */
-private fun back(panel: PanelState, prompts: PromptsViewModel) {
-    val prompt = prompts.prompt.value
-    when {
-        prompt is Prompt.FinalBoss -> panel.close()
-        prompt != null -> prompts.answer(PromptAnswer.Close)
-        panel.draft != null -> panel.draft = null
-        else -> panel.close()
     }
 }

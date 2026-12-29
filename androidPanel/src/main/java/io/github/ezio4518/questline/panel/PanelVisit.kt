@@ -11,7 +11,7 @@ import kotlinx.coroutines.launch
 
 /** What the user does from the moment the panel opens until it is out of sight. */
 internal class PanelVisit(
-    private val scope: CoroutineScope,
+    private val appScope: CoroutineScope,
     private val quests: Quests,
     private val analytics: AnalyticsTracker,
     private val now: () -> Long = SystemClock::elapsedRealtime
@@ -29,7 +29,7 @@ internal class PanelVisit(
     /** The first look at the panel in the morning opens the day, like the app does. */
     fun open() {
         if (openedAt == null) openedAt = now()
-        scope.launch { quests.send(Command.OpenApp, Surface.PANEL) }
+        appScope.launch { quests.send(Command.OpenApp, Surface.PANEL) }
     }
 
     fun act() {
@@ -43,6 +43,6 @@ internal class PanelVisit(
         val action = firstActionMs
         openedAt = null
         firstActionMs = null
-        scope.launch { analytics.panelVisited(action) }
+        appScope.launch { analytics.panelVisited(action) }
     }
 }

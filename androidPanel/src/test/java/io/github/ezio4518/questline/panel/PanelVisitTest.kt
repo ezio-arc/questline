@@ -11,8 +11,10 @@ import io.github.ezio4518.questline.core.testing.FakeClock
 import io.github.ezio4518.questline.core.testing.InMemorySettingsRepository
 import io.github.ezio4518.questline.core.testing.InMemoryTaskRepository
 import io.github.ezio4518.questline.core.testing.testQuests
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Instant
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -60,6 +62,16 @@ class PanelVisitTest {
             listOf("panel_opened {time_to_first_action_ms=900, closed_without_action=false}"),
             events
         )
+    }
+
+    @Test
+    fun theFirstLookOfADayMovesYesterdaysTasks() = runVisit {
+        addOn(Surface.APP)
+        clock.instant += 24.hours
+        visit.open()
+        runCurrent()
+        val task = quests.snapshots.first().state.tasks.single()
+        assertEquals(LocalDate(2026, 12, 26), task.plannedDate)
     }
 
     @Test
