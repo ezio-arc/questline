@@ -174,6 +174,16 @@ class NudgesTest {
     }
 
     @Test
+    fun aPanelThatWeStoppedIsNotThePhonesFault() = runEngine {
+        clock.instant = at(24, "09:00")
+        engine.panelStopped(isOverAgain = true)
+        assertEquals(
+            listOf("Edge panel | The panel works again. Open the app to get it back."),
+            phone.said
+        )
+    }
+
+    @Test
     fun everyTickRemembersTheDay() = runEngine {
         add("Gym 6am")
         ringAt(24, "06:00")

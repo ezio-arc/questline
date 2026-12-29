@@ -176,7 +176,7 @@ class PanelService : Service() {
                 if (settings.panel.isOn && Stoppable.PANEL !in stopped) {
                     windows.show(settings)
                 } else {
-                    guard.end()
+                    guard.end(isPaused = settings.panel.isOn)
                     stopSelf()
                 }
             }
