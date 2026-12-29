@@ -1,67 +1,127 @@
 package io.github.ezio4518.questline.core.rules
 
-internal fun String.words() = split(SPACES)
-    .map { word -> word.lowercase().trim { !it.isLetterOrDigit() } }
-    .filter(String::isNotEmpty)
+/**
+ * A day or a time that a sentence names.
+ *
+ * @property ask the same in the words of the quick add.
+ * @property range its place, with the words around it that make no sense alone, as in `by friday`.
+ * @property isDue the sentence calls it a deadline, as with `by`.
+ */
+internal data class Asked(val ask: String, val range: IntRange, val isDue: Boolean)
 
-/** @property said the words in the message that mean [ask]. */
-internal class Asked(val ask: String, val said: List<String>)
+/** What a sentence says about when. A deadline counts more than another day in it. */
+internal class Deadline(text: String) {
+    private val words = text.placedWords()
+    val day: Asked? = words.daysAsked().mostUrgent()
+    val time: Asked? = words.timesAsked().mostUrgent()
 
-internal fun List<String>.dayAsked(): Asked? = firstAsked { before, word, after ->
+    val asked: List<Asked> = listOfNotNull(day, time)
+
+    private fun List<Asked>.mostUrgent() = firstOrNull { it.isDue } ?: firstOrNull()
+}
+
+internal fun List<PlacedWord>.daysAsked(): List<Asked> = asked(::dayAt).ifEmpty {
+    asked { at -> Phrase("today", 1, LEADS_TO_DAY).takeIf { this[at].text == END_OF_DAY } }
+}
+
+/**
+ * @property ask what the words mean, as in [Asked].
+ * @property count of the words.
+ * @property leads the words that belong to it when they stand before it.
+ */
+internal class Phrase(val ask: String, val count: Int, val leads: Set<String>)
+
+/** Each phrase that [read] finds, unless the words before it say that it is over. */
+internal fun List<PlacedWord>.asked(read: (at: Int) -> Phrase?): List<Asked> {
+    val found = mutableListOf<Asked>()
+    var at = 0
+    while (at < size) {
+        val phrase = read(at)
+        if (phrase == null) {
+            at++
+            continue
+        }
+        val from = startOf(phrase, at)
+        val until = endAfter(at + phrase.count)
+        val isDue = subList(from, at).any { it.text in DUE } || this[until - 1].text == UNTIL
+        if (!isOver(from, phrase, isDue)) {
+            found += Asked(phrase.ask, this[from].range.first..this[until - 1].range.last, isDue)
+        }
+        at = until
+    }
+    return found
+}
+
+private fun List<PlacedWord>.startOf(phrase: Phrase, at: Int): Int {
+    var from = at
+    while (from > 0 && this[from - 1].text in phrase.leads && !isNeededBefore(from - 1)) from--
+    return from
+}
+
+/** `look at this` and `the rent is due` lose their sense without the last word. */
+private fun List<PlacedWord>.isNeededBefore(at: Int): Boolean {
+    val before = getOrNull(at - 1)?.text
+    return when (this[at].text) {
+        "this" -> before in WANTS_A_THING
+        "due" -> before in IS
+        else -> false
+    }
+}
+
+/** With `EOD` behind a day, and with the Hinglish words for `until` and `on`. */
+private fun List<PlacedWord>.endAfter(end: Int): Int = when {
+    getOrNull(end)?.text in AFTER_IT -> end + 1
+    getOrNull(end)?.text == "by" && getOrNull(end + 1)?.text == END_OF_DAY -> end + 2
+    else -> end
+}
+
+private fun List<PlacedWord>.isOver(from: Int, phrase: Phrase, isDue: Boolean): Boolean {
+    val before = take(from).map { it.text }
+    val verb = before.dropLastWhile { it in BETWEEN || it in DAY_NAMES || timeOf(it) != null }
+        .lastOrNull()
+    val canBeOver = !isDue && phrase.ask !in STILL_TO_COME
+    return before.lastOrNull() in NO_DEADLINE || canBeOver && verb in HAPPENED
+}
+
+private fun List<PlacedWord>.dayAt(at: Int): Phrase? {
+    val word = this[at].text
+    val next = getOrNull(at + 1)?.text
     val day = DAY_NAMES[word]?.name?.lowercase()
-    when {
+    return when {
+        word == "day" && next == "after" && getOrNull(at + 2)?.text in FOR_TOMORROW ->
+            Phrase(DAY_AFTER_TOMORROW, DAY_AFTER_TOMORROW.split(' ').size, LEADS_TO_DAY + "the")
+
         // Alone, `kal` can be yesterday too.
-        word == "kal" && after == "tak" -> Asked("tomorrow", listOf(word, after))
-        word in FOR_TODAY -> Asked("today", listOf(word))
-        word in FOR_TOMORROW -> Asked("tomorrow", listOf(word))
+        word == "kal" && next == UNTIL -> Phrase(TOMORROW, 1, LEADS_TO_DAY)
+        word in FOR_TODAY -> Phrase("today", 1, LEADS_TO_DAY)
+        word in FOR_TOMORROW -> Phrase(TOMORROW, 1, LEADS_TO_DAY)
         // A short name is often a word of its own, such as `sat` and `sun`.
-        day != null && (word == day || before in DEADLINE) -> Asked(day, listOf(word))
+        day != null && (word == day || getOrNull(at - 1)?.text in LEADS_TO_WEEKDAY) ->
+            Phrase(day, 1, LEADS_TO_WEEKDAY)
+
         else -> null
     }
 }
 
-internal fun List<String>.timeAsked(): Asked? = firstAsked { _, word, after ->
-    when {
-        after != null && after in HALVES && timeOf(word + after) != null ->
-            Asked(word + after, listOf(word, after))
-        after == "baje" -> word.toIntOrNull()?.hourInDay()?.let { Asked(it, listOf(word, after)) }
-        timeOf(word) != null -> Asked(word, listOf(word))
-        else -> null
-    }
-}
+private const val TOMORROW = "tomorrow"
+private const val END_OF_DAY = "eod"
+internal const val UNTIL = "tak"
 
-private fun List<String>.firstAsked(
-    read: (before: String?, word: String, after: String?) -> Asked?
-): Asked? = indices.firstNotNullOfOrNull { at ->
-    val before = getOrNull(at - 1)
-    if (before in NO_DEADLINE) null else read(before, this[at], getOrNull(at + 1))
-}
+private val FOR_TODAY = setOf("today", "tonight", "aaj")
+private val FOR_TOMORROW = setOf(TOMORROW, "tmrw", "tmr")
+private val STILL_TO_COME = setOf(TOMORROW, DAY_AFTER_TOMORROW)
 
-/** `5 baje` doesn't say which half of the day it means, so it is the one when people are awake. */
-private fun Int.hourInDay(): String? = when (this) {
-    in 1..LAST_AFTERNOON_HOUR, NOON -> "${this}pm"
-    in LAST_AFTERNOON_HOUR..NOON -> "${this}am"
-    else -> null
-}
+internal val DUE = setOf("by", "before", "until", "till", "due")
+private val LEADS_TO_DAY = DUE + setOf("for", END_OF_DAY)
+private val LEADS_TO_WEEKDAY = LEADS_TO_DAY + setOf("on", "this", "next")
+private val AFTER_IT = setOf(UNTIL, "ko", END_OF_DAY)
 
-internal fun String.without(asked: List<Asked>): String =
-    asked.fold(this) { title, part -> title.replaceFirst(part.inTitle(), "") }
-        .squeezed()
-        .trim { it in ".,;:!?-" || it == ' ' }
-        .replaceFirstChar(Char::uppercaseChar)
+private val WANTS_A_THING = setOf("at", "on", "with", "to", "into", "about", "of", "in")
+private val IS = setOf("is", "are", "was", "were")
 
-private const val NOON = 12
-private const val LAST_AFTERNOON_HOUR = 7
-
-private val FOR_TODAY = setOf("today", "tonight", "eod", "aaj")
-private val FOR_TOMORROW = setOf("tomorrow", "tmrw", "tmr")
-private val DEADLINE = setOf("by", "before", "on", "at", "until", "till", "this", "next")
 private val NO_DEADLINE = setOf("last", "since", "past", "previous", "earlier", "every")
-private val BEFORE_A_DAY = DEADLINE.joinToString("|")
-
-/** With the words before it that make no sense alone, as in `by tomorrow`. */
-private fun Asked.inTitle() = Regex(
-    """(?:(?:^|\s+)(?:$BEFORE_A_DAY))*(?:^|\s+)""" +
-        said.joinToString("""\s*""") { Regex.escape(it) } + """(?![\p{L}\d])""",
-    RegexOption.IGNORE_CASE
+private val HAPPENED = setOf(
+    "was", "were", "went", "got", "broke", "failed", "crashed", "happened", "started", "stopped",
+    "ended", "moved", "shifted", "postponed", "rescheduled", "shipped"
 )
+private val BETWEEN = setOf("again", "down", "to", "back", "already", "twice", "on", "at")

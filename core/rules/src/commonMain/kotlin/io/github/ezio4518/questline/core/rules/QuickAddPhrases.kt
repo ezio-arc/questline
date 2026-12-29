@@ -18,6 +18,7 @@ internal fun List<LineWord>.from(index: Int, text: String): List<LineWord> {
 
 /** What these words start with. More words come first, so `every fri` isn't a date. */
 internal fun List<LineWord>.match(today: LocalDate): LineMatch? = repeat()
+    ?: dayAfterTomorrow(today)
     ?: twoWords()
     ?: afterPreposition(today)
     ?: matchOf(first().plain, first().range, today)
@@ -52,6 +53,12 @@ private val JOINERS = setOf("and", "&")
 /** Also `mon,wed`, which is one word. */
 private fun LineWord.days(): List<DayOfWeek>? = plain.split(',').map {
     DAY_NAMES[it] ?: return null
+}
+
+private fun List<LineWord>.dayAfterTomorrow(today: LocalDate): LineMatch? {
+    val words = take(DAY_AFTER_TOMORROW.split(' ').size)
+    val phrase = words.joinToString(" ") { it.plain }.takeIf { it.startsWith("day after ") }
+    return phrase?.let { dateOf(it, today) }?.let { matching(words.size, QuickAdd.Kind.DATE, it) }
 }
 
 /** `9 am` and `1h 30m`. */
