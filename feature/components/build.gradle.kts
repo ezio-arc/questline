@@ -10,6 +10,9 @@ kotlin {
             implementation(project(":core:words"))
             implementation(libs.reorderable)
         }
+        commonTest.dependencies {
+            implementation(libs.kotlinx.coroutines.test)
+        }
         macosTest.dependencies {
             implementation(libs.compose.ui.test)
         }

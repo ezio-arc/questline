@@ -16,7 +16,8 @@ value class InboxItemId(val value: String)
  * @property account who it waits for in that service.
  * @property key how the service calls it, such as `PLAT-12` or `octo/api#12`.
  * @property tags at most [MAX_TAGS], in the order in which they are shown.
- * @property createdAt when it was made over there.
+ * @property createdAt when it was made over there, or when it began to wait for the user, as far as
+ * somebody knows.
  */
 data class InboxItem(
     val id: InboxItemId,

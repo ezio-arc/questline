@@ -123,6 +123,14 @@ class PanelStateTest {
     }
 
     @Test
+    fun closingKeepsADraftWithNotesAlone() {
+        val notes = QuickAddInput(notes = "two photos")
+        panel.draft = notes
+        panel.close()
+        assertEquals(notes, panel.draft)
+    }
+
+    @Test
     fun backAnswersAQuestionBeforeItTouchesTheDraft() {
         panel.open()
         panel.draft = TYPED

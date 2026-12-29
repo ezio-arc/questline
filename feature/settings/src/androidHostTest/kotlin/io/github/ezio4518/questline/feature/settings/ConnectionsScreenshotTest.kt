@@ -46,7 +46,7 @@ class ConnectionsScreenshotTest {
             ConnectionsState(
                 listOf(
                     ConnectionState(InboxSource.JIRA, "Asha Rao", ConnectProblem.WRONG_TOKEN),
-                    ConnectionState(InboxSource.GITHUB, "asha-codes", ConnectProblem.OFFLINE)
+                    ConnectionState(InboxSource.GITHUB, "asha-codes", ConnectProblem.SOME_ITEMS)
                 )
             ),
             ConnectionActions()
@@ -54,12 +54,28 @@ class ConnectionsScreenshotTest {
     }
 
     @Test
-    fun jiraForm() = shoot {
-        ConnectForm(InboxSource.JIRA, ConnectProblem.WRONG_TOKEN, onLinkOpen = {}) {}
+    fun jiraForm() = shoot { Form(InboxSource.JIRA, ConnectProblem.WRONG_TOKEN) }
+
+    @Test
+    fun jiraFormWithTheLargestFont() {
+        val large = DeviceConfig.PIXEL_6A.copy(screenHeight = 4200, fontScale = 2f)
+        paparazzi.unsafeUpdateConfig(large)
+        shoot { Form(InboxSource.JIRA, ConnectProblem.WRONG_SITE) }
     }
 
     @Test
     fun githubForm() = shoot(dark = false) {
-        ConnectForm(InboxSource.GITHUB, ConnectProblem.NOT_ALLOWED, onLinkOpen = {}) {}
+        Form(InboxSource.GITHUB, ConnectProblem.NOT_ALLOWED)
     }
+
+    @Composable
+    private fun Form(source: InboxSource, problem: ConnectProblem) =
+        ConnectForm(source, problem, onLinkOpen = {}) {
+            LoginFields(
+                login = TypedLogin("made-up", "acme.atlassian.net", "asha@example.com"),
+                asksForSite = source == InboxSource.JIRA,
+                onChange = {},
+                onDone = {}
+            )
+        }
 }

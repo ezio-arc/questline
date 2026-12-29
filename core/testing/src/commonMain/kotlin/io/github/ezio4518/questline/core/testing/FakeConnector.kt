@@ -6,16 +6,19 @@ import io.github.ezio4518.questline.core.connect.Connection
 import io.github.ezio4518.questline.core.connect.ConnectionStore
 import io.github.ezio4518.questline.core.connect.Connector
 import io.github.ezio4518.questline.core.connect.Login
+import io.github.ezio4518.questline.core.connect.OldNames
 import io.github.ezio4518.questline.core.connect.Outcome
 import io.github.ezio4518.questline.core.model.InboxItem
 import io.github.ezio4518.questline.core.model.InboxItemId
 import io.github.ezio4518.questline.core.model.InboxSource
 import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
 
 class InMemoryConnectionStore(var saved: List<Connection> = emptyList()) : ConnectionStore {
     var isBroken = false
+    var isLocked = false
 
-    override suspend fun read(): List<Connection> = saved
+    override suspend fun read(): List<Connection>? = saved.takeUnless { isLocked }
 
     override suspend fun write(connections: List<Connection>): Boolean {
         if (!isBroken) saved = connections
@@ -29,13 +32,22 @@ class FakeConnector(override val source: InboxSource = InboxSource.JIRA) : Conne
     var open: List<InboxItem> = emptyList()
 
     /** For items that aren't in [open]. */
-    var outcome = Outcome.UNKNOWN
+    var outcome: Outcome = Outcome.Unknown
+
+    /** For questions about single items, by their id. */
+    var problemOf: Map<InboxItemId, ConnectProblem> = emptyMap()
+
+    /** What [connect] waits for. */
+    var answer: CompletableDeferred<Unit>? = null
+    var oldNames: OldNames? = null
+    var renewedAccount: String? = null
 
     /** How often somebody asked for the list. */
     var looks = 0
         private set
 
     override suspend fun connect(login: Login): Connection {
+        answer?.await()
         failIfAsked()
         return Connection(source, login, account = login.token.value, name = "Asha")
     }
@@ -48,8 +60,14 @@ class FakeConnector(override val source: InboxSource = InboxSource.JIRA) : Conne
 
     override suspend fun outcomeOf(item: InboxItem, connection: Connection): Outcome {
         failIfAsked()
+        problemOf[item.id]?.let { throw ConnectException(it) }
         return outcome
     }
+
+    override suspend fun renewed(connection: Connection): Connection =
+        renewedAccount?.let { connection.copy(account = it) } ?: connection
+
+    override fun oldNames(connection: Connection): OldNames? = oldNames
 
     private fun failIfAsked() {
         problem?.let { throw ConnectException(it) }

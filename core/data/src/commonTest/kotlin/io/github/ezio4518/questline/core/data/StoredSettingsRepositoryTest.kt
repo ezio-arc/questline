@@ -70,6 +70,7 @@ private val CHANGED = AppSettings(
     shareUsage = false,
     intro = Intro.OPEN,
     openingCountedOn = LocalDate(2026, 12, 24),
+    titleModelRefusedOn = LocalDate(2026, 12, 25),
     notch = NotchSettings(showsDay = false, opensInFullScreen = true),
     panel = PanelSettings(
         isOn = true,
@@ -189,7 +190,10 @@ class StoredSettingsRepositoryTest {
         start { it.update { CHANGED } }
 
         val keys = edit(device).asMap().keys.map { it.name }.toSet()
-        assertEquals(setOf("intro", "opening_counted_on", "calendar_asked_events"), keys)
+        assertEquals(
+            setOf("intro", "opening_counted_on", "title_model_refused_on", "calendar_asked_events"),
+            keys
+        )
         assertEquals(emptySet(), edit(shared).asMap().keys.map { it.name }.intersect(keys))
     }
 

@@ -14,7 +14,9 @@ fun decide(state: State, command: Command, context: RuleContext): List<Effect> =
     Command.StartDay -> openDay(userIsHere = false, state, context)
     Command.OpenApp -> openDay(userIsHere = true, state, context)
     is Command.FinishedOutside ->
-        state.openTask(command.id)?.let { finish(it, state, context) }.orEmpty()
+        state.openTask(command.id)?.let { task ->
+            finish(task, state, context, doneOn = context.now.dayOf(command.at))
+        }.orEmpty()
 
     is Command.ByUser -> {
         val seen = userIsHere(state, context.now.today)

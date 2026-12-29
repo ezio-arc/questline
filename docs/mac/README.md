@@ -119,6 +119,8 @@ The phone's design system stays: colours, the five text sizes, the 4-point grid,
 | Tap on Push in a question | Enter. Esc keeps the task |
 | Pull the handle | Hover, or the shortcut (⌃⌥Q. macOS uses ⌃⌥Space itself, to change the keyboard language) |
 | Select a text, then "Add to Questline" | Copy it, then ⌃⌥V |
+| Add notes button | The same button, or Tab in the title |
+| Add button in the notes | The same button, or ⌘Enter |
 | Add button | Just type: the first letter opens the quick-add |
 
 A key that is held down acts once, so nobody ticks a whole list. Together with ⇧, ⌘ or ⌃, the keys of the rows do nothing. In the search of the Vault, Enter goes back to the rows. Lock in, Wrap-up and Catch-up have the same keys.

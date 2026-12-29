@@ -19,6 +19,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.time.Instant
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.collect
@@ -36,6 +37,7 @@ class ConnectionsViewModelTest {
     private val jira = FakeConnector()
     private val clock = FakeClock(Instant.parse("2026-12-24T10:00:00Z"))
     private val login = Login(Secret("me"))
+    private val store = InMemoryConnectionStore()
 
     @BeforeTest
     fun setMain() = Dispatchers.setMain(main)
@@ -46,7 +48,7 @@ class ConnectionsViewModelTest {
     private fun TestScope.viewModel(): ConnectionsViewModel {
         val connections = Connections(
             listOf(jira),
-            InMemoryConnectionStore(),
+            store,
             InMemoryInboxRepository(),
             testQuests(InMemoryTaskRepository(), backgroundScope, clock),
             backgroundScope,
@@ -85,8 +87,31 @@ class ConnectionsViewModelTest {
         val asha = ConnectionState(InboxSource.JIRA, "Asha")
         assertEquals(ConnectionsState(listOf(asha)), model.now)
 
+        store.isBroken = true
+        model.disconnect(InboxSource.JIRA)
+        runCurrent()
+        val stays = asha.copy(problem = ConnectProblem.NOT_SAVED)
+        assertEquals(ConnectionsState(listOf(stays)), model.now)
+
+        store.isBroken = false
         model.disconnect(InboxSource.JIRA)
         runCurrent()
         assertEquals(ConnectionsState(listOf(none)), model.now)
+    }
+
+    @Test
+    fun closingTheFormWhileItChecksConnectsNobody() = runTest(main) {
+        val model = viewModel()
+        jira.answer = CompletableDeferred()
+        model.open(InboxSource.JIRA)
+        model.connect(InboxSource.JIRA, login)
+        runCurrent()
+
+        model.close()
+        jira.answer?.complete(Unit)
+        runCurrent()
+
+        assertEquals(emptyList(), store.saved)
+        assertEquals(ConnectionsState(listOf(ConnectionState(InboxSource.JIRA))), model.now)
     }
 }

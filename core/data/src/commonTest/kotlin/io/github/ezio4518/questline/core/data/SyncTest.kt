@@ -355,6 +355,40 @@ internal class SyncTest : SyncedPhones() {
         assertFalse("Secret" in server.rows.toString())
     }
 
+    @Test
+    fun aNewTitleDoesNotComeBackForAnItemThatIsOver() = runTest {
+        val a = Phone()
+        val b = Phone()
+        a.inbox.found(listOf(exampleItem(1)), MORNING)
+        listOf(a, b).forEach { it.synced() }
+        b.inbox.left(listOf(exampleItem(1).id), MORNING + 1.hours)
+        a.inbox.found(listOf(exampleItem(1, "Secret plan")), MORNING + 2.hours)
+        listOf(b, a, b).forEach { it.synced() }
+
+        assertFalse("Secret" in server.rows.toString())
+        assertEquals("", b.database.syncDao().inbox().single().title)
+    }
+
+    @Test
+    fun aStatusOfANewerAppIsLeftAlone() = runTest {
+        val a = Phone()
+        a.inbox.found(listOf(exampleItem(1), exampleItem(2)), MORNING)
+        a.synced()
+        val key = server.rows.keys.single { it.id == exampleItem(1).id.value }
+        val snoozed = JsonPrimitive("SNOOZED")
+        server.put(key, JsonObject(server.rows.getValue(key) + ("status" to snoozed)))
+
+        val b = Phone()
+        listOf(a, b).forEach { it.synced() }
+        a.inbox.found(listOf(exampleItem(1, "New")), MORNING + 1.hours)
+        a.synced()
+
+        for (phone in listOf(a, b)) {
+            assertEquals(listOf(exampleItem(2)), phone.inbox.waiting.first())
+        }
+        assertEquals(snoozed, server.rows.getValue(key)["status"])
+    }
+
     /** As an app that knows no areas made it, also in what [phones] keep of the last sync. */
     private suspend fun forgetThatThereAreAreas(id: TaskId, vararg phones: Phone) {
         val key = RowKey(TASK, id.value)

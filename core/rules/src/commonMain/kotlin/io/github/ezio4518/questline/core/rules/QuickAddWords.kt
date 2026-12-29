@@ -25,10 +25,13 @@ internal val DAY_NAMES: Map<String, DayOfWeek> = DayOfWeek.entries.flatMap { day
     (short + name).map { it to day }
 }.toMap()
 
+internal const val DAY_AFTER_TOMORROW = "day after tomorrow"
+
 /** A weekday means the next one, so `fri` on a Friday is a week away. Today has its own word. */
 internal fun dateOf(word: String, today: LocalDate): LocalDate? = when (word) {
     "today", "tod" -> today
     "tomorrow", "tmrw" -> today.plus(1, DateTimeUnit.DAY)
+    DAY_AFTER_TOMORROW, "day after tmrw" -> today.plus(2, DateTimeUnit.DAY)
     else -> DAY_NAMES[word]?.let { RepeatRule(setOf(it)).after(today) }
 }
 

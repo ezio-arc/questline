@@ -72,7 +72,7 @@ private fun ConnectionRow(
                 icon = QuestlineIcons.SyncProblem,
                 modifier = Modifier.padding(Spacing.l)
             )
-            if (problem.needsNewToken) {
+            if (problem.needsUser) {
                 TextButton(
                     onClick = { onOpen(source) },
                     modifier = Modifier.padding(horizontal = Spacing.s)
@@ -84,14 +84,14 @@ private fun ConnectionRow(
     }
 }
 
-private val ConnectProblem.needsNewToken: Boolean
-    get() = this == ConnectProblem.WRONG_TOKEN || this == ConnectProblem.NOT_ALLOWED
-
 /** For a login that has worked before. */
 private fun ConnectProblem.textInRow(source: InboxSource): String = when (this) {
     ConnectProblem.WRONG_TOKEN -> ConnectionTexts.ENDED
     ConnectProblem.NOT_ALLOWED -> ConnectionTexts.notAllowed(source)
     ConnectProblem.OFFLINE -> ConnectionTexts.OFFLINE_NOW
+    ConnectProblem.MOVED -> ConnectionTexts.MOVED
+    ConnectProblem.SOME_ITEMS -> ConnectionTexts.SOME_ITEMS
+    ConnectProblem.NOT_SAVED -> ConnectionTexts.NOT_DISCONNECTED
     else -> ConnectionTexts.FAILED_NOW
 }
 

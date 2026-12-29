@@ -98,16 +98,33 @@ class InboxViewModelTest {
         val model = viewModel()
         val item = model.now.items.first()
 
-        model.dismiss(item)
+        model.dismiss(item.id)
         runCurrent()
         assertFalse(item in model.now.items)
-        assertEquals(item, model.now.dismissed)
 
-        model.undoDismiss()
+        model.restore(item.id)
         runCurrent()
         assertTrue(item in model.now.items)
-        assertNull(model.now.dismissed)
         assertEquals(emptyList(), saved())
+    }
+
+    @Test
+    fun aLongTitleIsNotCutInsideAnEmoji() {
+        val before = "x".repeat(Task.MAX_TITLE_LENGTH - "PLAT-1 ".length - 1)
+        val title = exampleItem(1, "$before\uD83D\uDE80").toNewTask(date = null).details.title
+        assertEquals(Task.MAX_TITLE_LENGTH - 1, title.length)
+        assertFalse(title.last().isSurrogate())
+    }
+
+    @Test
+    fun theItemKnowsItsTaskBeforeThereIsOne() = runTest(main) {
+        jira.open = listOf(exampleItem(1))
+        val model = viewModel()
+        tasks.beforeSaving = { error("the app is closed") }
+        model.planToday(model.now.items.single().id)
+        runCurrent()
+        assertEquals(emptyList(), saved())
+        assertNotNull(inbox.followed(InboxSource.JIRA, "me").single().taskId)
     }
 
     @Test

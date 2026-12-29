@@ -50,7 +50,7 @@ fun UpcomingScreen(
     val listState = rememberLazyListState()
     // Inside a day the order comes from the tiers, so only another day counts.
     val days = remember(upcoming) { upcoming.sections() }
-    val drag = rememberSectionDrag(days, listState) { task, date, _ ->
+    val drag = rememberSectionDrag(days, listState, keepsOrder = false) { task, date, _ ->
         val isOther = days.none { it.key == date && task in it.tasks }
         if (isOther) onAction(TaskAction.PlanFor(task.id, date))
         isOther

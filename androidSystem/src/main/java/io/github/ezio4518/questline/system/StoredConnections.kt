@@ -1,15 +1,17 @@
 package io.github.ezio4518.questline.system
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
-import androidx.core.content.edit
 import io.github.ezio4518.questline.core.connect.Connection
 import io.github.ezio4518.questline.core.connect.ConnectionStore
 import java.security.GeneralSecurityException
 import java.security.KeyStore
 import java.security.ProviderException
 import java.util.Base64
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -33,12 +35,12 @@ class StoredConnections(private val context: Context) : ConnectionStore {
     private val prefs get() = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true }
 
-    // Without the key, for example after a restore, the user has to connect again.
-    override suspend fun read(): List<Connection> = withContext(Dispatchers.IO) {
+    override suspend fun read(): List<Connection>? = withContext(Dispatchers.IO) {
         safely {
-            prefs.getString(CONNECTIONS, null)
-                ?.let { json.decodeFromString<List<Connection>>(decrypt(it)) }
-        }.orEmpty()
+            prefs.getString(CONNECTIONS, null)?.let { stored ->
+                unlessLost { json.decodeFromString<List<Connection>>(decrypt(stored)) }
+            }.orEmpty()
+        }
     }
 
     override suspend fun write(connections: List<Connection>): Boolean =
@@ -46,10 +48,13 @@ class StoredConnections(private val context: Context) : ConnectionStore {
             safely {
                 val text = connections.takeIf { it.isNotEmpty() }
                     ?.let { encrypt(json.encodeToString(it)) }
-                prefs.edit(commit = true) { putString(CONNECTIONS, text) }
-                true
+                save(text)
             } ?: false
         }
+
+    // The edit of KTX doesn't tell whether the disk took it.
+    @SuppressLint("UseKtx")
+    private fun save(text: String?): Boolean = prefs.edit().putString(CONNECTIONS, text).commit()
 
     private fun encrypt(text: String): String {
         val cipher = Cipher.getInstance(CIPHER)
@@ -80,12 +85,24 @@ class StoredConnections(private val context: Context) : ConnectionStore {
     }
 }
 
-/** Null when the Keystore of this phone refuses, or when what is stored can't be read any more. */
+/** Null when the Keystore of this phone refuses, which can be over at the next try. */
 private fun <T> safely(block: () -> T): T? = try {
     block()
 } catch (_: GeneralSecurityException) {
     null
 } catch (_: ProviderException) {
+    null
+}
+
+/**
+ * Null when nobody can ever read it again, because the key is another one or the text is damaged. The
+ * user then has to connect anew.
+ */
+private fun <T> unlessLost(block: () -> T): T? = try {
+    block()
+} catch (_: AEADBadTagException) {
+    null
+} catch (_: KeyPermanentlyInvalidatedException) {
     null
 } catch (_: IllegalArgumentException) {
     null

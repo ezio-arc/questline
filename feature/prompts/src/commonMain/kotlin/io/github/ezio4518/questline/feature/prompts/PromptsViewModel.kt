@@ -86,7 +86,7 @@ class PromptsViewModel(
         snapshot.pickDate(picking) ?: snapshot.confirmPush(confirming) ?: snapshot.finalBoss()
     }
         .distinctUntilChanged()
-        .flatMapLatest { if (it is Prompt.FinalBoss) it.withHistory() else flowOf(it) }
+        .flatMapLatest { if (it is Prompt.FinalBoss) it.withHistory(quests) else flowOf(it) }
         .asScreenState(viewModelScope, worker)
 
     init {
@@ -170,13 +170,19 @@ class PromptsViewModel(
 
     /** @param onAskAgain gets the event that has no task any more, though the user wanted one. */
     fun undo(message: Message, onAskAgain: (EventId) -> Unit = {}) {
-        val decision = message.undo ?: return
         forget(message)
+        message.onUndo?.invoke()
+        val decision = message.undo ?: return
         val event = decision.answeredEvent
         answered.removeAll { it.id == event }
         viewModelScope.launch {
             if (quests.undo(decision, surface) && event != null) onAskAgain(event)
         }
+    }
+
+    /** For what a screen did without a command. */
+    fun say(message: Message) {
+        mutableMessage.value = message
     }
 
     /** A newer message stays. */
@@ -222,9 +228,6 @@ class PromptsViewModel(
         }
     }
 
-    private fun Prompt.FinalBoss.withHistory(): Flow<Prompt> =
-        quests.pushHistory(id).map { copy(since = it.startOfLast(pushCount)) }
-
     private companion object {
         const val CHEERS = 8
         const val OPEN = "open"
@@ -232,6 +235,9 @@ class PromptsViewModel(
         const val CONFIRMING = "confirming"
     }
 }
+
+private fun Prompt.FinalBoss.withHistory(quests: Quests): Flow<Prompt> =
+    quests.pushHistory(id).map { copy(since = it.startOfLast(pushCount)) }
 
 /** A task in place of the event. One to get ready for it doesn't answer its question. */
 private val Decision.answeredEvent: EventId?

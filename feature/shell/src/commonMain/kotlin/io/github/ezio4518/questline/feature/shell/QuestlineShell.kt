@@ -133,7 +133,6 @@ fun QuestlineShell(
     rituals: OpenRitual = koinViewModel(),
     missed: MissedDays = koinInject()
 ) {
-    val tab = state.tab
     val openTask by prompts.openTask.collectAsStateWithLifecycle()
     val openRitual by rituals.ritual.collectAsStateWithLifecycle()
     val missedTasks by missed.tasksByDay.collectAsStateWithLifecycle()
@@ -164,6 +163,7 @@ fun QuestlineShell(
                 onRitualOpen = rituals::show,
                 onRitualClose = rituals::close,
                 onCatchUpClose = missed::close,
+                onSay = prompts::say,
                 atContent = atContent
             ) {
                 MessageBar(message, undo, prompts::forget, isCovered = prompt != null)
@@ -180,11 +180,11 @@ fun QuestlineShell(
     val above = ritual + catchUp + entriesOf(openTask?.let(Screen::Details), screen)
     LinkOpener(onLinkOpen) {
         CheerHost(prompts.cheers, modifier) {
-            TabFrame(tab, { state.tab = it }, showsTabs = !showsIntro && above.isEmpty()) {
+            TabFrame(state.tab, { state.tab = it }, showsTabs = !showsIntro && above.isEmpty()) {
                 NavDisplay(
                     // Today is below every other tab, so that Back leads there first and then out.
                     entries = intro.ifEmpty {
-                        setOf(Tab.TODAY, tab).flatMap(tabs::getValue) + above
+                        setOf(Tab.TODAY, state.tab).flatMap(tabs::getValue) + above
                     },
                     transitionSpec = { fade() },
                     popTransitionSpec = { fade() },
@@ -193,8 +193,8 @@ fun QuestlineShell(
                 )
             }
         }
-        if (!showsIntro) Prompts(prompt, prompts::answer)
     }
+    if (!showsIntro) Prompts(prompt, prompts::answer)
 }
 
 /** Closes what is on top. */
@@ -227,6 +227,7 @@ private fun ScreenContent(
     onRitualOpen: (Ritual) -> Unit,
     onRitualClose: () -> Unit,
     onCatchUpClose: () -> Unit,
+    onSay: (Message) -> Unit,
     atContent: @Composable () -> Unit,
     messageBar: @Composable () -> Unit
 ) = when (screen) {
@@ -274,6 +275,7 @@ private fun ScreenContent(
             viewModel = koinViewModel(),
             onLinkOpen = onLinkOpen,
             onSettingsOpen = { state.tab = Tab.SETTINGS },
+            onDismiss = { text, undo -> onSay(Message(undo = null, onUndo = undo) { text }) },
             messageBar = messageBar
         )
 

@@ -39,6 +39,9 @@ object AccountTexts {
     const val NOT_REMOVED =
         "Nothing was removed, and you are still signed in, because the last changes couldn't be " +
             "backed up."
+    const val TOKENS_STAY =
+        "You are signed out and the tasks are gone from this device, but a token for another " +
+            "service couldn't be removed. Disconnect it under ${ConnectionTexts.TITLE}."
     const val DELETE_OFFLINE =
         "The account couldn't be deleted. Please try again when you are online."
     const val NOT_DELETED = "The account couldn't be deleted. Please try again later."

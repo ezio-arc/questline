@@ -65,6 +65,22 @@ class SharedTextTest {
     }
 
     @Test
+    fun everyLinkThatOpensStaysOutOfTheTitle() {
+        for (link in listOf("Https://example.com/a", "www.example.com/a", "WWW.Example.com")) {
+            assertEquals("Look at this", readShared(null, "Look at this $link")?.title, link)
+            assertEquals("example.com", readShared(null, link)?.title, link)
+        }
+    }
+
+    @Test
+    fun nothingIsLeftOfWhatStoodAroundALink() {
+        for (around in listOf("(%)", "[%].", "<%>", "*%*", "**(%)**", "%.")) {
+            val text = "Look at this " + around.replace("%", LINK)
+            assertEquals("Look at this", readShared(null, text)?.title, text)
+        }
+    }
+
+    @Test
     fun theSameTextIsInTheNotesOnce() {
         val long = "word ".repeat(40).trim()
         assertEquals(long, readShared(long, long)?.notes)

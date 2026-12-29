@@ -3,7 +3,10 @@ package io.github.ezio4518.questline.core.connect
 import io.github.ezio4518.questline.core.model.InboxItem
 import io.github.ezio4518.questline.core.model.InboxItemId
 import io.github.ezio4518.questline.core.model.InboxSource
+import io.github.ezio4518.questline.core.words.InboxTexts
 import io.ktor.http.HttpHeaders
+import kotlin.time.Clock
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -19,9 +22,14 @@ private const val CLOSED = "closed"
 /** A review that the user has begun and not sent. */
 private const val PENDING = "PENDING"
 
-private val PULL = Regex("([A-Za-z0-9-]+)/([A-Za-z0-9._-]+)#([0-9]+)")
+/** This device noted when it saw the request, and GitHub when the review came. */
+private val CLOCKS_DIFFER_BY = 5.minutes
 
-class GitHubConnector(private val web: Web) : Connector {
+/** The accounts that a company manages have an underscore. */
+private val PULL = Regex("([A-Za-z0-9_-]+)/([A-Za-z0-9._-]+)#([0-9]+)")
+
+/** Only github.com. A server that a company runs itself has another address. */
+class GitHubConnector(private val web: Web, private val clock: Clock = Clock.System) : Connector {
     override val source = InboxSource.GITHUB
 
     override suspend fun connect(login: Login): Connection {
@@ -33,38 +41,71 @@ class GitHubConnector(private val web: Web) : Connector {
         return connection
     }
 
-    override suspend fun openItems(connection: Connection): List<InboxItem> =
-        search(connection, ASKED_FOR_REVIEW, REVIEW) + search(connection, WRITTEN_BY_USER, OWN)
+    override suspend fun openItems(connection: Connection): List<InboxItem> {
+        // GitHub doesn't say when it asked for a review, and an old one can be asked for today.
+        val now = clock.now()
+        return search(connection, ASKED_FOR_REVIEW)
+            .map { it.toItem(connection, InboxTexts.REVIEW, createdAt = now) } +
+            search(connection, WRITTEN_BY_USER)
+                .map { it.toItem(connection, InboxTexts.OWN_PULL_REQUEST, it.createdAt) }
+    }
 
-    private suspend fun search(
-        connection: Connection,
-        query: String,
-        tag: String
-    ): List<InboxItem> {
-        val items = mutableListOf<InboxItem>()
+    private suspend fun search(connection: Connection, query: String): List<Found> {
+        val all = mutableListOf<Found>()
         for (number in 1..MAX_PAGES) {
             val found = page(connection, query, number, PAGE_SIZE).items
-            items += found.map { it.toItem(connection, tag) }
+            all += found
             if (found.size < PAGE_SIZE) break
         }
-        return items
+        return all
     }
 
     override suspend fun outcomeOf(item: InboxItem, connection: Connection): Outcome {
-        val address = addressOf(item) ?: return Outcome.UNKNOWN
-        val headers = connection.login.headers
-        val pull = web.find(Pull.serializer(), address, headers)
-        fun User?.isMe() = this?.id?.toString() == connection.account
+        val address = addressOf(item) ?: return Outcome.Unknown
+        val pull = web.find(Pull.serializer(), address, connection.login.headers)
         return when {
-            pull == null -> Outcome.UNKNOWN
-            pull.state == CLOSED -> Outcome.DONE
-            pull.user.isMe() || pull.reviewers.any { it.isMe() } -> Outcome.STILL_OPEN
-            web.get(Review.list, "$address/reviews", headers, allOnOnePage)
-                .any { it.user.isMe() && it.state != PENDING } -> Outcome.DONE
+            pull == null -> Outcome.Unknown
+            pull.state == CLOSED -> Outcome.Done(pull.closedAt)
+            pull.base?.repo?.archived == true -> Outcome.NotMine
+            pull.user.isMe(connection) || pull.reviewers.any { it.isMe(connection) } ->
+                Outcome.StillOpen
 
-            else -> Outcome.NOT_MINE
+            else -> outcomeOfReview(item, address, connection)
         }
     }
+
+    /** A review from before the user was asked, for this [item], is about an earlier request. */
+    private suspend fun outcomeOfReview(
+        item: InboxItem,
+        address: String,
+        connection: Connection
+    ): Outcome {
+        val askedAt = item.createdAt - CLOCKS_DIFFER_BY
+        var number = 0
+        var isLast: Boolean
+        var mine: Review?
+        do {
+            number++
+            val reviews = web.get(
+                Review.list,
+                "$address/reviews",
+                connection.login.headers,
+                pageOf(PAGE_SIZE, number)
+            )
+            isLast = reviews.size < PAGE_SIZE
+            mine = reviews.find { it.isSentBy(connection, askedAt) }
+        } while (mine == null && !isLast && number < MAX_PAGES)
+        return when {
+            mine != null -> Outcome.Done(mine.submittedAt)
+            isLast -> Outcome.NotMine
+            else -> Outcome.Unknown
+        }
+    }
+
+    private fun User?.isMe(connection: Connection) = this?.id?.toString() == connection.account
+
+    private fun Review.isSentBy(connection: Connection, after: Instant) =
+        user.isMe(connection) && state != PENDING && submittedAt != null && submittedAt > after
 
     private fun addressOf(item: InboxItem): String? = PULL.matchEntire(item.key)?.destructured
         ?.let { (owner, repo, number) ->
@@ -77,15 +118,10 @@ class GitHubConnector(private val web: Web) : Connector {
             Page.serializer(),
             "$API/search/issues",
             connection.login.headers,
-            mapOf(
-                "q" to query,
-                "sort" to "updated",
-                "per_page" to size.toString(),
-                "page" to number.toString()
-            )
+            pageOf(size, number) + mapOf("q" to query, "sort" to "updated")
         )
 
-    private fun Found.toItem(connection: Connection, tag: String): InboxItem {
+    private fun Found.toItem(connection: Connection, tag: String, createdAt: Instant): InboxItem {
         val repository = repositoryUrl.substringAfter("/repos/")
         return InboxItem(
             // Two people can be asked to review the same one, and each has to do it.
@@ -119,22 +155,31 @@ class GitHubConnector(private val web: Web) : Connector {
     private class Pull(
         val state: String,
         val user: User? = null,
-        @SerialName("requested_reviewers") val reviewers: List<User> = emptyList()
+        @SerialName("requested_reviewers") val reviewers: List<User> = emptyList(),
+        @SerialName("closed_at") val closedAt: Instant? = null,
+        val base: Base? = null
     )
 
     @Serializable
-    private class Review(val state: String, val user: User? = null) {
+    private class Base(val repo: Repository? = null)
+
+    @Serializable
+    private class Repository(val archived: Boolean = false)
+
+    @Serializable
+    private class Review(
+        val state: String,
+        val user: User? = null,
+        @SerialName("submitted_at") val submittedAt: Instant? = null
+    ) {
         companion object {
             val list = ListSerializer(serializer())
         }
     }
-
-    companion object {
-        const val REVIEW = "Review"
-        const val OWN = "My PR"
-        private val allOnOnePage = mapOf("per_page" to PAGE_SIZE.toString())
-    }
 }
+
+private fun pageOf(size: Int, number: Int) =
+    mapOf("per_page" to size.toString(), "page" to number.toString())
 
 private val Login.headers: Map<String, String>
     get() = mapOf(

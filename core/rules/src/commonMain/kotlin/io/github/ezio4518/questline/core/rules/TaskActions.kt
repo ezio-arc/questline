@@ -114,7 +114,7 @@ internal fun add(new: NewTask, state: State, context: RuleContext): List<Effect>
 
     val rank = rankBetween(state.ranks(date, new.tier, except = emptyList()).maxOrNull(), null)
     val task = Task(
-        id = TaskId(context.newId()),
+        id = new.id ?: TaskId(context.newId()),
         title = details.title,
         tier = new.tier,
         rank = rank,

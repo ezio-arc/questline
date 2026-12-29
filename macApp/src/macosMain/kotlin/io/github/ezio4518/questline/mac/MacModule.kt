@@ -9,9 +9,8 @@ import io.github.ezio4518.questline.core.analytics.PostHogOverHttp
 import io.github.ezio4518.questline.core.analytics.UsageNotesStore
 import io.github.ezio4518.questline.core.analytics.UsageSender
 import io.github.ezio4518.questline.core.connect.ConnectionStore
-import io.github.ezio4518.questline.core.connect.GitHubConnector
-import io.github.ezio4518.questline.core.connect.JiraConnector
 import io.github.ezio4518.questline.core.connect.Web
+import io.github.ezio4518.questline.core.connect.connectors
 import io.github.ezio4518.questline.core.data.Backup
 import io.github.ezio4518.questline.core.data.CalendarFeed
 import io.github.ezio4518.questline.core.data.Connections
@@ -37,6 +36,7 @@ import io.github.ezio4518.questline.core.notices.NoticeLogStore
 import io.github.ezio4518.questline.core.notices.NoticeReports
 import io.github.ezio4518.questline.core.notices.Notifier
 import io.github.ezio4518.questline.core.notices.PhoneOutlets
+import io.github.ezio4518.questline.core.rules.TitleWriter
 import io.github.ezio4518.questline.core.sync.Account
 import io.github.ezio4518.questline.core.sync.SessionStore
 import io.github.ezio4518.questline.core.sync.Supabase
@@ -102,7 +102,7 @@ internal val macModule = module {
     single<ConnectionStore> { ConnectionsInKeychain(get()) }
     single {
         Connections(
-            listOf(JiraConnector(get()), GitHubConnector(get())),
+            connectors(get()),
             get(),
             get(),
             get(),
@@ -130,6 +130,7 @@ internal val macModule = module {
     single { NoticeEngine(get(), get(), get<CalendarFeed>().snapshots, get(), get(), get()) }
     single { NoticesOnMac(get(), get(), get(), get(), get()) }
     single<LoginItem> { LoginItemOnMac(get()) }
+    single<TitleWriter> { TitlesOnMac(get()) }
     single { MissedDays(get()) }
     single { Displays() }
     viewModel { TodayViewModel(get(), get<CalendarFeed>().snapshots, Surface.APP) }

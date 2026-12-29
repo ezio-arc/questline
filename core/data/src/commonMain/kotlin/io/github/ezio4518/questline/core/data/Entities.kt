@@ -157,6 +157,8 @@ internal data class DayRecordEntity(
  * @property source text and not the enum, so that an older app can keep one of a service that it
  * doesn't know.
  * @property tags one in each line.
+ * @property status the name of an [InboxStatus]. Text too, so that a new one doesn't stop the sync of
+ * an older app, which then leaves the item alone.
  * @property taskId the task that the user made of it.
  */
 @Serializable
@@ -173,7 +175,7 @@ internal data class InboxItemEntity(
     val url: String,
     val tags: String,
     val createdAt: Instant,
-    val status: InboxStatus,
+    val status: String,
     val taskId: String?,
     val updatedAt: Instant
 )

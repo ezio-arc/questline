@@ -8,6 +8,7 @@ import io.github.ezio4518.questline.core.model.Ritual
 import io.github.ezio4518.questline.core.model.Task
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.Tier
+import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 
@@ -22,8 +23,10 @@ sealed interface Command {
     /**
      * What the open task [id] stands for is done in another service. It isn't by the user, who may
      * not be here, so nothing is celebrated.
+     *
+     * @property at when it was done there, or null when nobody knows. It can be days ago.
      */
-    data class FinishedOutside(val id: TaskId) : Command
+    data class FinishedOutside(val id: TaskId, val at: Instant? = null) : Command
 
     /** Everything the user does to tasks. */
     sealed interface ByUser : Command
@@ -139,13 +142,15 @@ val Task.details: TaskDetails
  * @property plannedDate null adds it to the Vault.
  * @property tokenCount how many parts of a quick-add line were understood, or null when nobody
  * typed one. No rule looks at it.
+ * @property id for somebody who has to know it before the task is there. Null makes a new one.
  */
 data class NewTask(
     val details: TaskDetails,
     val plannedDate: LocalDate?,
     val tier: Tier = Tier.SIDE,
     val linkedEventId: EventId? = null,
-    val tokenCount: Int? = null
+    val tokenCount: Int? = null,
+    val id: TaskId? = null
 )
 
 /** The user looks at [area] alone, so a line that names none belongs there and stays in sight. */

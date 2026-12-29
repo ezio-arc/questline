@@ -13,9 +13,13 @@ object InboxTexts {
     const val TO_TODAY = "Today"
     const val TO_VAULT = "Vault"
     const val DISMISS = "Dismiss"
-    const val UNDO = "Undo"
 
-    fun dismissed(title: String): String = "Dismissed: $title"
+    /** The tags of a pull request. They are stored with the item. */
+    const val REVIEW = "Review"
+    const val OWN_PULL_REQUEST = "My PR"
+
+    /** @param key how the service calls the item, because a title can be long. */
+    fun dismissed(key: String): String = "Dismissed $key"
 
     /** For TalkBack, because every row has the same buttons. */
     fun actionFor(action: String, title: String): String = "$action: $title"

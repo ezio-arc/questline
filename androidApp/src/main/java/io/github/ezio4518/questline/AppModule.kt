@@ -6,9 +6,8 @@ import io.github.ezio4518.questline.core.analytics.Analytics
 import io.github.ezio4518.questline.core.analytics.AnalyticsTracker
 import io.github.ezio4518.questline.core.analytics.PermissionAnswers
 import io.github.ezio4518.questline.core.connect.ConnectionStore
-import io.github.ezio4518.questline.core.connect.GitHubConnector
-import io.github.ezio4518.questline.core.connect.JiraConnector
 import io.github.ezio4518.questline.core.connect.Web
+import io.github.ezio4518.questline.core.connect.connectors
 import io.github.ezio4518.questline.core.data.Backup
 import io.github.ezio4518.questline.core.data.CalendarFeed
 import io.github.ezio4518.questline.core.data.Connections
@@ -22,6 +21,7 @@ import io.github.ezio4518.questline.core.data.RemoteStops
 import io.github.ezio4518.questline.core.data.StopSource
 import io.github.ezio4518.questline.core.data.Storage
 import io.github.ezio4518.questline.core.data.Surface
+import io.github.ezio4518.questline.core.data.TitlesIfAllowed
 import io.github.ezio4518.questline.core.data.openSettingsRepository
 import io.github.ezio4518.questline.core.data.openStorage
 import io.github.ezio4518.questline.core.logging.Logger
@@ -115,12 +115,13 @@ val appModule = module {
     single<ConnectionStore> { StoredConnections(androidContext()) }
     single {
         Connections(
-            listOf(JiraConnector(get()), GitHubConnector(get())),
-            get(),
-            get(),
-            get(),
-            get(),
-            get()
+            connectors = connectors(get()),
+            store = get(),
+            inbox = get(),
+            quests = get(),
+            scope = get(),
+            logger = get(),
+            time = TimeInSleep
         )
     }
     single { OwnChanges(get(), get(), get(), get(), get(), get()) }
@@ -156,7 +157,7 @@ val appModule = module {
     single<PanelLinks> { LinksFromPanel(androidContext()) }
     single { PanelCareOnPhone(androidContext(), get(), get(), get()) } bind PanelCare::class
     single<NoticeCare> { NoticeCareOnPhone(androidContext(), get(), get()) }
-    single<TitleWriter> { TitlesOnPhone(get(), get()) }
+    single<TitleWriter> { TitlesIfAllowed(TitlesOnPhone(get(), get()), get()) }
     single<NoticeLinks> { LinksToApp(androidContext()) }
     single<NoticeLogStore> { StoredNoticeLog(androidContext()) }
     single<AlarmClock> { SystemAlarm(androidContext()) }

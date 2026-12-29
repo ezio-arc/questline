@@ -52,7 +52,7 @@ To do: Play Store + trademark search, domain/handle check, logo and icon (must r
 |---|---|---|
 | 1 | Start: Samsung-Edge-Panel-like panel with a todo/priority list, drag-drop, per-day priority, Google + GitHub connected | Explored |
 | 2 | Broadened to an "everything hub" (Calendar, Reminders, Keep, GitHub, Fit…) with our own data model; integrations as plugins | Kept the architecture idea (own core, plugins), narrowed scope |
-| 3 | **GitHub deprioritised**: PRs/reviews have no priority or due date → no planning signal. Jira is better later (has priority + due date) | GitHub → V3; Jira → V2.2 |
+| 3 | **GitHub deprioritised**: PRs/reviews have no priority or due date → no planning signal. Jira is better later (has priority + due date) | GitHub → V3; Jira → V2.2. Changed later: both came with the inbox of V2.2 ([28](docs/adr/0028-inbox.md), [30](docs/adr/0030-github.md)) |
 | 4 | **V1 = app's own priority list + Google Calendar only** | Locked |
 | 5 | Priority system: Must/Flex tiers + drag rank + push escalation | Locked, renamed Main Quest / Side Quest |
 | 6 | Engineering detail paused; focus on product: competitors, V1/V2 cut, design, login, breakage, extensibility, events vs tasks, Gen Z terms | Done |
@@ -70,7 +70,7 @@ To do: Play Store + trademark search, domain/handle check, logo and icon (must r
 - Google Keep integration — **Keep API is Workspace-only, not available for personal Google accounts.** → build own notes later + share-to-app + Takeout import.
 - Google Fit API — **deprecated/being shut down in 2026; use Health Connect (on-device)** for steps/sleep/workouts (V2).
 - Google Reminders — merged into Google Tasks; covered by Google Tasks sync (V2).
-- GitHub in V1/V2 — V3.
+- GitHub in V1. It came in V2.2, for reviews and own pull requests only.
 - Accessibility-service-based panel — not needed; overlay permission is enough and avoids Play policy scrutiny.
 
 ---
@@ -237,6 +237,7 @@ Quick-add grammar (V1):
 |---|---|
 | `today`, `tod` | Scheduled today |
 | `tmrw`, `tomorrow` | Tomorrow |
+| `day after tomorrow` | In two days |
 | weekday (`fri`, `on fri`) | Next occurrence |
 | `7am`, `9 am`, `19:30`, `at 7pm` | Reminder time |
 | `!` anywhere | Main Quest |
@@ -246,8 +247,9 @@ Quick-add grammar (V1):
 | `#work`, `#personal` | Area |
 | no date word | Today, bottom of Side Quest |
 
-Parsed tokens highlight live; tap highlight to remove.
-Actions: complete/uncomplete, push, pick a date, send to Vault, duplicate, delete (5 s undo), **share-to-app** (Android share sheet → new Side Quest task with text/link in notes), **copy-to-app** (a copied chat message fills the form: title, day, time, `!` for "urgent", area; the whole message goes into the notes; where the device has a language model, it writes the title. Android: a button in the form and the menu above a selected text; Mac: the same button and ⌃⌥V).
+Parsed tokens highlight live; tap highlight to remove. The area has its own chips: a tap sets it, a second tap takes it away.
+The quick add has a field for notes, in the app, in the panel and in the notch. No word of them counts as a day or a tier. What is typed is still there after Back or a tap beside the form. Only Cancel drops it. With a keyboard, Tab goes from the title to the notes and ⌘Enter adds.
+Actions: complete/uncomplete, push, pick a date, send to Vault, duplicate, delete (5 s undo), **share-to-app** (Android share sheet → the same form, with text/link in the notes. A shared page is a Side Quest; a shared text is read like a copied message, so "urgent" makes it a Main Quest and a day moves it), **copy-to-app** (a copied chat message fills the form: title, day, time, `!` for "urgent", area; the whole message goes into the notes; where the device has a language model, it writes the title; on a phone only while "Share anonymous usage" is on. Android: a button in the form and the menu above a selected text; Mac: the same button and ⌃⌥V).
 AC:
 - [ ] All parser rows pass; unrecognised words stay in title.
 - [ ] Every destructive action → 5 s Undo.
@@ -340,7 +342,7 @@ Width: 85% screen on phones; 360 dp max on tablets/foldables. Blurred scrim on A
 |---|---|---|
 | Swipe in from handle | Open | Follows finger |
 | Swipe out / tap scrim / back | Close | Slide out |
-| Long-press (the phone's own hold time) + drag | Reorder / change tier | Lift shadow; a light tick for each task passed, a clearer one on divider cross. A line below its heading marks the section that the task would go to |
+| Long-press (the phone's own hold time) + drag | Reorder / change tier | Lift shadow; a light tick for each task passed (not inside a day of Upcoming, where no order is kept), a clearer one on divider cross. A line below its heading marks the section that the task would go to |
 | Swipe row right | Complete | Green fill, outcome toast, haptic |
 | Swipe row left | Push | Amber fill, badge update; Final Boss if 3rd |
 | Tap row | Expand inline (notes, due, history, actions) | Expand |
@@ -495,19 +497,19 @@ Dashboards: activation funnel, panel share of completions, ghost rate, ritual ad
 
 ### V2.1 — Capture everywhere
 - **V2-5 Widgets + tile**: Today widget (Main Quest w/ checkboxes), Up Next widget, Quick-add widget, Quick Settings tile. Reuse panel components; respect wording mode.
-- **V2-6 Voice add + richer parsing**: durations, "every other week", "end of month", areas (`#work`).
+- **V2-6 Voice add + richer parsing**: durations, "every other week", "end of month".
 - **V2-7 Google Tasks two-way sync** (covers old Google Reminders): Google owns title/notes/due/done; app owns tier/rank/push count (Google Tasks has no priority field). Task also shown in Calendar appears once, as task.
-- **V2-8 Areas**: done so far: Work and Personal, typed as `#work` / `#personal`, with a filter in Today, the panel and the notch. Still open: own areas (≤10) with colours; optional time-based auto-filter (Work, weekdays 10:00–19:00).
+- **V2-8 Areas**: done so far: Work and Personal, chosen with a chip in the form or typed as `#work` / `#personal`, with a filter in Today, the panel and the notch. A new task starts in the area that is shown, and the filter ends when it would hide a new task, on an empty day, and when the panel or the notch closes. Still open: own areas (≤10) with colours; optional time-based auto-filter (Work, weekdays 10:00–19:00).
 
 ### V2.2 — Inputs & insights
-- **V2-9 Inbox + connectors**: one Inbox; triage to Today/Vault/Let it go. **Jira first** (priority + due date map to Main/Side suggestion). Gmail starred → Inbox. Connector items never enter Today without user action. GitHub stays V3.
+- **V2-9 Inbox + connectors**: one Inbox; triage to Today/Vault/Let it go. **Jira first** (priority + due date map to Main/Side suggestion). Gmail starred → Inbox. Connector items never enter Today without user action. GitHub is in too: reviews that wait for the user, and own open pull requests. Still open: the Main/Side suggestion from Jira's priority and due date, which needs a new column, and Gmail.
 - **V2-10 Recap**: weekly/monthly W's, Clean sweeps, best day, most-ghosted task, estimate accuracy; shareable "Wrapped"-style card (no titles unless opted in); one honest nudge per recap.
 - **V2-11 Panel 2.0**: swipeable pages (Today, Upcoming, Reps, Inbox); optional second handle on opposite edge; panel styles (glass, solid, minimal).
 
 V2 success: habit active after 2 weeks 40% · Replan applied weekly 20% WAU · widget installed 35% WAU · Inbox triaged <24h 70% · D30 30%.
 
 ### V3+ parking lot
-GitHub, notes / brain-dump (+ Keep share-in, Takeout import), Wear OS tile, AI day planner, accountability buddies, web app, Notion/Todoist import. (iOS moved up to V1.5 — §14a.)
+Notes / brain-dump (+ Keep share-in, Takeout import), Wear OS tile, AI day planner, accountability buddies, web app, Notion/Todoist import. (iOS moved up to V1.5 — §14a.)
 
 ---
 

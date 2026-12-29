@@ -23,6 +23,7 @@ internal val rowJson = Json {
  * @property kind its name on the server, so it can never change.
  * @property firstBase stands in for the last synced version while there is none.
  * @property makesSense false for a value that is better forgotten than merged.
+ * @property tidy what is left of a merged row that nobody needs any more.
  */
 internal class SyncedTable<T : Any>(
     val kind: String,
@@ -30,7 +31,8 @@ internal class SyncedTable<T : Any>(
     private val rows: Rows<T>,
     private val rules: MergeRules,
     val firstBase: JsonObject? = null,
-    private val makesSense: (JsonElement) -> Boolean = { true }
+    private val makesSense: (JsonElement) -> Boolean = { true },
+    private val tidy: (JsonObject) -> JsonObject = { it }
 ) {
     /**
      * @property save gets the new row, and the stored one that it was made from.
@@ -55,7 +57,7 @@ internal class SyncedTable<T : Any>(
     suspend fun save(base: JsonObject?, mine: JsonObject?, theirs: JsonObject): JsonObject {
         val sent = sensible(theirs)
         if (!canRead(sent)) throw SyncException(SyncProblem.APP_TOO_OLD, about = rowKind(kind))
-        val merged = if (mine == null) sent else merge(base, sensible(mine), sent, rules)
+        val merged = tidy(if (mine == null) sent else merge(base, sensible(mine), sent, rules))
         if (merged != mine) rows.save(read(merged), mine?.let(::read))
         return merged
     }
@@ -140,7 +142,8 @@ internal fun syncedTables(
             INBOX_ITEM,
             InboxItemEntity.serializer(),
             SyncedTable.Rows(sync::inbox, { it.id }, { row, _ -> inbox.save(row) }) {},
-            MergeRules(mineWins = ::isMineDecided)
+            MergeRules(mineWins = ::isMineDecided),
+            tidy = JsonObject::withoutTextWhenGone
         ),
         settingsTable(settings)
     )

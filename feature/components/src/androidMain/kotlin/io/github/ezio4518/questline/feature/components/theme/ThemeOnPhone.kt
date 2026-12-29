@@ -23,11 +23,7 @@ import io.github.ezio4518.questline.feature.components.phoneHaptics
 
 /** [QuestlineTheme] as the user set it. */
 @Composable
-fun QuestlineTheme(
-    settings: AppSettings,
-    titles: TitleWriter? = null,
-    content: @Composable () -> Unit
-) {
+fun QuestlineTheme(settings: AppSettings, titles: TitleWriter, content: @Composable () -> Unit) {
     val dark = settings.isDark(isSystemInDarkTheme())
     val context = LocalContext.current
     // The phone can change its colours while the app runs, and tells so with a new configuration.

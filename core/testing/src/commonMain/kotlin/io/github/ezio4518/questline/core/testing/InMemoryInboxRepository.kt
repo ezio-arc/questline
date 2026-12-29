@@ -1,5 +1,6 @@
 package io.github.ezio4518.questline.core.testing
 
+import io.github.ezio4518.questline.core.connect.OldNames
 import io.github.ezio4518.questline.core.data.FollowedItem
 import io.github.ezio4518.questline.core.data.InboxRepository
 import io.github.ezio4518.questline.core.model.InboxItem
@@ -51,6 +52,19 @@ class InMemoryInboxRepository : InboxRepository {
     override suspend fun left(ids: List<InboxItemId>, at: Instant) = rows.update {
         it - ids.toSet()
     }
+
+    override suspend fun renamed(source: InboxSource, old: OldNames, account: String, at: Instant) =
+        rows.update { rows ->
+            rows.values.associate { row ->
+                val isOld = row.item.source == source && row.item.account == old.account
+                val item = if (isOld) {
+                    row.item.copy(id = old.newId(row.item.id), account = account)
+                } else {
+                    row.item
+                }
+                item.id to row.copy(item = item)
+            }
+        }
 
     private fun change(id: InboxItemId, change: (Row) -> Row) = rows.update { old ->
         old[id]?.let { old + (id to change(it)) } ?: old

@@ -9,7 +9,7 @@
 
 | # | Constraint | Source | Engineering consequence |
 |---|---|---|---|
-| E1 | Panel opens **<200 ms** on 2024 mid-range (6 GB) | §7 AC | Panel reads **local DB only**, same process, pre-warmed; zero network on open |
+| E1 | Panel opens **<200 ms** on 2024 mid-range (6 GB) | §7 AC | Panel reads **local DB only**, same process, pre-warmed; opening never waits for the network |
 | E2 | Fully useful with **zero integrations / offline** | §3 principle 5 | Local-first; sync and calendar are additive layers |
 | E3 | Rollover runs at day boundary **with app closed** | §6 F5 AC | Exact alarms + idempotent rollover job; must also run lazily on next open (catch-up for missed alarms) |
 | E4 | Cross-platform core, Android-lead, iOS V1.5 | §14a | KMP shared core; platform code only for surfaces |
@@ -166,9 +166,9 @@ copied text ─ button, ⌃⌥V ─► readMessage() ─► quick-add form ─�
                              fixed rules      at once           model on the device
 ```
 
-- `readShared` (`core/rules`) takes the subject as the title and the text as the notes. Without a subject it is a message, for `readMessage`: the first sentence that says something is the title, and a day, a time, "urgent" and a link of work become words of the quick add behind it.
-- The rules fill the form at once. The model only writes the title, and never a day or a time ([decision 26](adr/0026-titles-by-the-device.md)). Its answer comes too late for a title that the user already changed.
-- A link opens on a tap wherever a text of the user is shown: titles, notes and steps (`linksIn` in `core/rules`, `withLinks` in `feature/components`). Only `http`, `https` and `www.` count. Inside a field that is being typed in, a tap moves the cursor. A text with a link has an edit button, because a tap may reach nothing but the link.
+- `readShared` (`core/rules`) takes the subject as the title and the text as the notes. Without a subject it is a message, for `readMessage`: the first sentence that says something is the title, or a later one that asks for something until a day. A day, a time, "urgent" and a link of work become words of the quick add behind it.
+- The rules fill the form at once. The model only writes the title, and never a day or a time ([decision 26](adr/0026-titles-by-the-device.md)). Its answer comes too late for a title that the user already changed. On the phone, `TitlesIfAllowed` (`core/data`) stands in front of the model: it is silent while the usage isn't shared, and for a month after a "Not now".
+- A link opens on a tap in lists and in the details: titles, notes and steps (`linksIn` in `core/rules`, `withLinks` in `feature/components`). Only `http`, `https` and `www.` count. Inside a field that is being typed in, a tap moves the cursor. A text with a link has an edit button, because a tap may reach nothing but the link. In Final Boss and in the question before a push, a title is plain text. `linksIn` is the only rule for what a link is, so `readMessage` uses it too.
 - Notes have a field of their own in every quick add: in the app, in the panel and in the notch. No word of them is taken for a day or a tier.
 - No word of a title is taken for a day or a tier (`QuickAddInput.plain`), or "Sale tomorrow!" would become a Main Quest for tomorrow. What the user types after it counts as always.
 - Any app can send anything here, so the text is cut to the limits of a task, and control characters go. The server would refuse them, and the whole backup with them.
@@ -179,7 +179,7 @@ copied text ─ button, ⌃⌥V ─► readMessage() ─► quick-add form ─�
 
 - **Local-first**: Room is truth; UI never waits on network. Sync engine ships V1 (E8).
 - **Model**: works like a git push ([decision 17](adr/0017-sync.md)). The phone pulls, merges by field against the last synced row, and pushes. The server refuses a push from a phone that is behind. Deletes are tombstones, and `PushEvent` log is append-only (push history must survive restore per §6 F11 AC). There is one exception: when the other phone's place for a task wins, or both phones rolled the task over, this phone's own line about that rollover is really removed, because that push never happened.
-- **What syncs**: tasks, checklist, push events, closed days, settings, the inbox. **What never syncs**: the tokens for other services, calendar events, which calendars are shown, whether the panel is on, whether usage is shared, whether the first pages were seen, and the last day on which an opening was counted. The text of a deleted task is removed from the server. The empty row stays for good ([decision 17](adr/0017-sync.md)).
+- **What syncs**: tasks, checklist, push events, closed days, settings, the inbox. **What never syncs**: the tokens for other services, calendar events, which calendars are shown, whether the panel is on, whether usage is shared, whether the first pages were seen, when the user refused the model for titles, and the last day on which an opening was counted. The text of a deleted task is removed from the server. The empty row stays for good ([decision 17](adr/0017-sync.md)).
 - **What is a change**: a row that differs from `sync_base`, its last synced version. No clock and no list of changes is needed for that.
 - **Who wins when both phones changed one field**: the phone on which the user changed that row later. So a title from 11:00 loses against one from 10:00 when the other phone also got a note at 12:00. The details:
   - The day, the tier and the place of a task have a time of their own (`placedAt`). An edit and a rollover leave it alone, so a phone that wakes up late never takes a decision back.
@@ -187,9 +187,9 @@ copied text ─ button, ⌃⌥V ─► readMessage() ─► quick-add form ─�
   - A day that is later than tomorrow comes from a wrong clock and is ignored.
   - For settings, the server wins. The list of muted notifications is merged one by one.
 - **A row that this app can't read** (from a newer version) stops the sync with "update the app". Nothing is lost on either side. A whole kind of row that it doesn't know waits aside instead ([decision 28](adr/0028-inbox.md)).
-- **Server schema** (`supabase/migrations`): `sync_row` holds one JSON body for each task, checklist item, push, day and the settings, `sync_head` counts the pushes of a user. Row Level Security `user_id = auth.uid()` so each user can only ever read/write their own rows — enforced by the DB itself, not app code.
+- **Server schema** (`supabase/migrations`): `sync_row` holds one JSON body for each task, checklist item, push, day, inbox item and the settings, `sync_head` counts the pushes of a user. Row Level Security `user_id = auth.uid()` so each user can only ever read/write their own rows — enforced by the DB itself, not app code.
 - **Auth**: Credential Manager (Android) or the browser (Mac) → Supabase Auth Google provider. V1.5 adds Apple provider + account linking. The calendar needs no login ([decision 16](adr/0016-phone-calendar.md)).
-- **When it syncs**: when the app opens (the day waits for it at most 3 seconds), 2 seconds after a change (`SoonSync`, waits for a network), and about every 15 minutes (`RegularSync`), so that reminders fit even when nobody opens the app. While the list is on the screen, and always on a Mac, `Backup.follow` asks every few seconds whether another device pushed something ([decision 27](adr/0027-live-sync.md)).
+- **When it syncs**: when the app opens (the day waits for it at most 3 seconds), 2 seconds after a change (`SoonSync`, waits for a network), and about every 15 minutes (`RegularSync`), so that reminders fit even when nobody opens the app. While the list is on the screen, and on a Mac while a display is on, `Backup.follow` asks every few seconds whether another device pushed something ([decision 27](adr/0027-live-sync.md)).
 - **The login on the phone** (`account.xml`): in the app's own folder, not in the backup of the phone, and never in a log. The access token lasts an hour. `Account` renews it, one call at a time, because the server ends a login whose refresh token is used twice.
 - **Sign-in**: Google's own sheet (Credential Manager) gives a token, and Supabase checks it. Google gets the hash of a random number and Supabase the number itself, so a stolen token is no use alone. The Mac uses the browser and the Keychain instead ([decision 24](adr/0024-mac-login-and-updates.md)).
 - **Another account** on a device that has tasks: the app asks first, because the tasks go into that account too. A no leaves the old login as it was.
@@ -198,7 +198,7 @@ copied text ─ button, ⌃⌥V ─► readMessage() ─► quick-add form ─�
 - **When the server ends the login**, the app says so and keeps all tasks. Without a network it stays signed in.
 - **Free-tier keep-alive**: `keep-server-awake.yml` calls `ping()` every 4 hours from GitHub Actions, until real traffic exists. A free project pauses after [7 days with little activity](https://supabase.com/docs/guides/platform/free-project-pausing). The app keeps working then, only the sync fails. GitHub [stops a schedule](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) after 60 days without activity in the repo, so the workflow then has to be turned on again.
 - Export: Settings → Data writes a CSV of the tasks (for a spreadsheet) or a JSON of every row that a backup has. The system screen asks where the file goes, so the app has no storage permission. The JSON uses the row format of the sync, and `format` goes up when an old reader would misread it.
-- **Other services** ([decision 28](adr/0028-inbox.md)): `Connections` (`core/data`) asks each connected service through its `Connector` (`core/connect`) and writes the inbox. The tokens are in `StoredConnections` (Android Keystore) and `ConnectionsInKeychain`, and nowhere else.
+- **Other services** ([decision 28](adr/0028-inbox.md)): `Connections` (`core/data`) asks each connected service through its `Connector` (`core/connect`) and writes the inbox. One item without an answer doesn't stop the others. The tokens are in `StoredConnections` (Android Keystore) and `ConnectionsInKeychain`, and nowhere else.
 - Delete account: Supabase purge (cascade delete by user_id) + sign-out, typed confirmation (spec §6 F11). The tasks on the phone stay.
 
 ## 6. Calendar

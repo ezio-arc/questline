@@ -20,13 +20,15 @@ phone with a token ──► the service: "what is open for me?"
 ```
 
 - **Nothing gets into the day by itself.** The user taps Today or Vault
-- **The id is made from the service and its own id**, so two devices that find one item have one row
+- **The id is made from the service and its own id**, so two devices that find one item have one row. That id must not contain a name that can change, such as the one of a Jira site
 - **A task is ticked only after a question about that single item.** An item that is missing in the list says nothing: the token may have ended, or the answer had only a part. No answer, or an unclear one, changes nothing
-- A device looks when the app or the panel opens, at most once a minute, and then every 15 minutes
+- **One item without an answer doesn't stop the others.** Settings says that some couldn't be checked, and the next look tries again. Only an answer that would be the same for every item ends a look: no network, an ended token, too many questions
+- The day of the task is the one on which the service says that it was done, so a late look makes no late task
+- A device looks when the app or the panel opens, at most once a minute, and then every 15 minutes. After a look without a network, it tries again after a minute
 
 ## The tokens
 
-Each user makes an own token in the service, which can only read. It is stored on the device where it was typed: on a phone encrypted with a key of the Android Keystore, on a Mac in the Keychain. It is in no sync, export, log, usage number or phone backup.
+Each user makes an own token in the service. The form suggests one that can only read, but the services also have tokens that can do more ([decision 29](0029-jira.md), [decision 30](0030-github.md)). Questline itself only reads. The token is stored on the device where it was typed: on a phone encrypted with a key of the Android Keystore, on a Mac in the Keychain. It is in no sync, export, log, usage number or phone backup.
 
 ## A new kind of row
 
@@ -47,4 +49,4 @@ An app from before this one stops its sync when it sees a kind that it doesn't k
 - Without a connected device that is running, nothing new comes and nothing is ticked
 - Disconnect removes the token of this device and what still waits from that login. If another device has a token as well, its next look brings the items back
 - A task made from an item is a normal task. Its title doesn't follow the service
-- The text of a service is stored as text (`source`), so one more service doesn't stop an app of this version
+- The service and the status of an item are stored as text, so a new one of either doesn't stop an app of this version. It leaves such an item alone

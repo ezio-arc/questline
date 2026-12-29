@@ -23,6 +23,9 @@ internal interface InboxDao {
     )
     suspend fun followed(source: String, account: String): List<InboxItemEntity>
 
+    @Query("SELECT * FROM inbox_item WHERE account = :account AND source = :source")
+    suspend fun ofAccount(source: String, account: String): List<InboxItemEntity>
+
     @Query("SELECT * FROM inbox_item WHERE id = :id")
     suspend fun item(id: String): InboxItemEntity?
 

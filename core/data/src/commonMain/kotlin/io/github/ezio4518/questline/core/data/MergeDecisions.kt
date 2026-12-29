@@ -49,8 +49,11 @@ internal fun isMoreDoneHere(group: Set<String>, mine: JsonObject, theirs: JsonOb
     return mine.done() > theirs.done()
 }
 
+private const val STATUS = "status"
+
 /** What the user decided about an item of the inbox. */
-private val DECISIONS = setOf("status", "taskId")
+private val DECISIONS = setOf(STATUS, "taskId")
+private val INBOX_TEXTS = setOf("title", "url", "tags")
 
 /**
  * Two devices can find one item before they sync. The one where the user did nothing with it yet must
@@ -66,6 +69,12 @@ internal fun isMineDecided(group: Set<String>, mine: JsonObject, theirs: JsonObj
         theirs.isUndecided() -> true
         else -> isMineLater(group, mine, theirs)
     }
+}
+
+/** One device can take an item away while another one, which doesn't know yet, gets a new title. */
+internal fun JsonObject.withoutTextWhenGone(): JsonObject {
+    if (this[STATUS] != JsonPrimitive(InboxStatus.GONE.name)) return this
+    return JsonObject(this + INBOX_TEXTS.associateWith { JsonPrimitive("") })
 }
 
 internal fun isMineLaterDay(group: Set<String>, mine: JsonObject, theirs: JsonObject): Boolean {

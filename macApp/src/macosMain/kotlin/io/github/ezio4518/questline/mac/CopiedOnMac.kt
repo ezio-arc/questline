@@ -10,7 +10,10 @@ import platform.AppKit.NSWorkspace
 private val WORK_APPS =
     setOf("com.tinyspeck.slackmacgap", "com.microsoft.teams2", "com.microsoft.teams")
 
-/** The panel at the notch leaves the other app in front, so that one is where the text is from. */
+/**
+ * macOS doesn't say which app a text was copied in, so the one in front stands in for it. That is
+ * wrong after a change of the app, and in our own window no text is ever from work.
+ */
 object CopiedOnMac : Copied {
     override fun isThere() = NSPasteboard.generalPasteboard.types.orEmpty()
         .contains(NSPasteboardTypeString)

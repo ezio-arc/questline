@@ -52,7 +52,7 @@ fun MessageBar(
         val time = accessibility?.calculateRecommendedTimeoutMillis(
             originalTimeoutMillis = SHOWN_MS,
             containsText = true,
-            containsControls = message.undo != null
+            containsControls = message.hasUndo
         )
         delay(time ?: SHOWN_MS)
         currentOnTimeUp(message)
@@ -61,8 +61,10 @@ fun MessageBar(
         modifier = modifier
             .padding(horizontal = sideSpace, vertical = Spacing.s)
             .semantics { liveRegion = LiveRegionMode.Polite },
-        action = message.undo?.let {
+        action = if (message.hasUndo) {
             { TextButton(onClick = { onUndo(message) }) { Text(words.undo) } }
+        } else {
+            null
         },
         shape = MaterialTheme.shapes.small,
         containerColor = if (message.finished == null) {

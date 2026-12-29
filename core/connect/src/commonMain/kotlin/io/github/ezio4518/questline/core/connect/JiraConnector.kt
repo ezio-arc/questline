@@ -16,9 +16,17 @@ private const val OPEN_AND_MINE =
 /** Jira's own name for every status that means the end, whatever the team calls it. */
 private const val DONE = "done"
 
+private const val ID_PREFIX = "jira:"
+
+/** Jira refuses each of the two kinds of token in one of these ways at the address of the other. */
+private val WRONG_ADDRESS = setOf(ConnectProblem.WRONG_TOKEN, ConnectProblem.MOVED)
+
+private const val WHAT_BECAME_OF_IT =
+    "status,assignee,project,statuscategorychangedate,resolutiondate"
+
 private val SITE = Regex("[a-z0-9][a-z0-9-]{0,62}")
 private val CLOUD_ID = Regex("[A-Za-z0-9-]+")
-private val ISSUE_ID = Regex("[0-9]+")
+private val NUMBER = Regex("[0-9]+")
 private val OFFSET_WITHOUT_COLON = Regex("([+-][0-9]{2})([0-9]{2})$")
 
 /** Jira Cloud. A server that a company runs itself has another login. */
@@ -28,9 +36,7 @@ class JiraConnector(private val web: Web) : Connector {
     override suspend fun connect(login: Login): Connection {
         val site = siteOf(login.site) ?: throw ConnectException(ConnectProblem.WRONG_SITE)
         val typed = login.cleaned().copy(site = site, email = login.email.trim())
-        val cloudId = cloudIdOf(site)
-        val connection = accepted(typed, cloudId = null) ?: accepted(typed, cloudId)
-            ?: throw ConnectException(ConnectProblem.WRONG_TOKEN)
+        val connection = accepted(typed, web.cloudIdOf(site))
         // Shows now, and not at the first look, when the token may not read issues.
         page(connection, size = 1, next = null)
         return connection
@@ -50,42 +56,76 @@ class JiraConnector(private val web: Web) : Connector {
     }
 
     override suspend fun outcomeOf(item: InboxItem, connection: Connection): Outcome {
-        val fields = item.id.value.substringAfterLast('/').takeIf(ISSUE_ID::matches)?.let { id ->
+        val fields = item.id.value.substringAfterLast('/').takeIf(NUMBER::matches)?.let { id ->
             web.find(
                 Issue.serializer(),
                 "${connection.address}/issue/$id",
                 connection.headers,
-                mapOf("fields" to "status,assignee")
+                // Without failFast, Jira leaves out what it couldn't load, as if nobody had the issue.
+                mapOf("fields" to WHAT_BECAME_OF_IT, "failFast" to "true")
             )
         }?.fields
         return when {
-            fields?.status == null -> Outcome.UNKNOWN
-            fields.status.statusCategory.key == DONE -> Outcome.DONE
-            fields.assignee?.let { connection.login.accountOf(it) } == connection.account ->
-                Outcome.STILL_OPEN
+            fields?.status == null -> Outcome.Unknown
+            fields.status.statusCategory.key == DONE ->
+                Outcome.Done(
+                    (fields.statuscategorychangedate ?: fields.resolutiondate)?.toInstant()
+                )
 
-            else -> Outcome.NOT_MINE
+            fields.assignee?.accountId != connection.person -> Outcome.NotMine
+            isArchived(fields.project, connection) -> Outcome.NotMine
+            else -> Outcome.StillOpen
         }
     }
 
-    private suspend fun cloudIdOf(site: String): String =
-        web.find(Tenant.serializer(), "https://$site$CLOUD/_edge/tenant_info")
-            ?.cloudId?.takeIf(CLOUD_ID::matches)
-            ?: throw ConnectException(ConnectProblem.WRONG_SITE)
+    /** The search leaves such a project out, but its issues can still be read one by one. */
+    private suspend fun isArchived(project: Project?, connection: Connection): Boolean =
+        project?.id?.takeIf(NUMBER::matches)?.let { id ->
+            web.find(Project.serializer(), "${connection.address}/project/$id", connection.headers)
+        }?.archived == true
 
-    /** @return null when the token doesn't fit this address. The other kind of token may. */
-    private suspend fun accepted(login: Login, cloudId: String?): Connection? {
-        val tried = Connection(source, login, account = "", name = "", cloudId)
-        return try {
-            val user = myself(tried)
-            tried.copy(account = login.accountOf(user), name = user.displayName ?: login.email)
+    override suspend fun renewed(connection: Connection): Connection {
+        if (connection.place != connection.login.site) return connection
+        val cloudId = connection.cloudId ?: web.cloudIdOf(connection.login.site)
+        return connection.copy(account = accountAt(cloudId ?: connection.place, connection.person))
+    }
+
+    override fun oldNames(connection: Connection): OldNames? {
+        val (place, site) = connection.place to connection.login.site
+        if (place == site) return null
+        return OldNames(accountAt(site, connection.person)) { old ->
+            idAt(place, old.value.substringAfterLast('/'))
+        }
+    }
+
+    /** Tries the address of the site, and then the one for tokens with scopes. */
+    private suspend fun accepted(login: Login, cloudId: String?): Connection {
+        val place = cloudId ?: login.site
+        val refusal = try {
+            return checked(Connection(source, login, place, name = ""))
         } catch (e: ConnectException) {
-            if (e.problem == ConnectProblem.WRONG_TOKEN) null else throw e
+            if (cloudId == null || e.problem !in WRONG_ADDRESS) throw e
+            e
+        }
+        return try {
+            checked(Connection(source, login, place, name = "", cloudId))
+        } catch (e: ConnectException) {
+            throw if (e.problem == ConnectProblem.WRONG_TOKEN) refusal else e
         }
     }
 
-    private suspend fun myself(connection: Connection) =
-        web.get(User.serializer(), "${connection.address}/$MYSELF", connection.headers)
+    private suspend fun checked(tried: Connection): Connection {
+        val user = myself(tried)
+        return tried.copy(
+            account = accountAt(tried.account, user.accountId),
+            name = user.displayName ?: tried.login.email
+        )
+    }
+
+    /** A site can be there without Jira, for example with Confluence alone. */
+    private suspend fun myself(connection: Connection): User =
+        web.find(User.serializer(), "${connection.address}/$MYSELF", connection.headers)
+            ?: throw ConnectException(ConnectProblem.WRONG_SITE)
 
     private suspend fun page(connection: Connection, size: Int, next: String?) = web.get(
         Page.serializer(),
@@ -100,7 +140,7 @@ class JiraConnector(private val web: Web) : Connector {
     )
 
     private fun Issue.toItem(connection: Connection) = InboxItem(
-        id = InboxItemId("jira:${connection.login.site}/$id"),
+        id = idAt(connection.place, id),
         source = source,
         account = connection.account,
         key = key,
@@ -113,9 +153,6 @@ class JiraConnector(private val web: Web) : Connector {
         ),
         createdAt = fields.created?.toInstant() ?: Instant.fromEpochSeconds(0)
     )
-
-    @Serializable
-    private class Tenant(val cloudId: String)
 
     @Serializable
     private class User(val accountId: String, val displayName: String? = null)
@@ -133,8 +170,14 @@ class JiraConnector(private val web: Web) : Connector {
         val issuetype: Named? = null,
         val priority: Named? = null,
         val created: String? = null,
-        val assignee: User? = null
+        val assignee: User? = null,
+        val project: Project? = null,
+        val statuscategorychangedate: String? = null,
+        val resolutiondate: String? = null
     )
+
+    @Serializable
+    private class Project(val id: String, val archived: Boolean = false)
 
     @Serializable
     private class Status(val name: String, val statusCategory: Category)
@@ -144,10 +187,32 @@ class JiraConnector(private val web: Web) : Connector {
 
     @Serializable
     private class Named(val name: String)
-
-    /** One person has the same id on every site, but the issues of two sites are not the same. */
-    private fun Login.accountOf(user: User) = "$site/${user.accountId}"
 }
+
+@Serializable
+private class Tenant(val cloudId: String)
+
+/** @return null when the site doesn't tell. Then its name has to do, until it does. */
+private suspend fun Web.cloudIdOf(site: String): String? = try {
+    find(Tenant.serializer(), "https://$site$CLOUD/_edge/tenant_info")
+        ?.cloudId?.takeIf(CLOUD_ID::matches)
+} catch (e: ConnectException) {
+    if (e.problem.endsLook) throw e
+    null
+}
+
+/**
+ * One person has the same id on every site, but the issues of two sites are not the same.
+ *
+ * @param place the cloud id of the site, because a site can get another name. An older app used the
+ * name.
+ */
+private fun accountAt(place: String, person: String) = "$place/$person"
+
+private fun idAt(place: String, issue: String) = InboxItemId("$ID_PREFIX$place/$issue")
+
+private val Connection.place: String get() = account.substringBefore('/')
+private val Connection.person: String get() = account.substringAfter('/')
 
 /** A token with scopes works only at the address of Atlassian, and one without only at the site. */
 private val Connection.address: String

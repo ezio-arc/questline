@@ -167,8 +167,19 @@ jobs:
       - name: Run the shared tests on the Mac
         run: ./gradlew macosArm64Test --continue --stacktrace
 
+      # The default Xcode is older than macOS 26. Its SDK has no language model, and Title.swift then
+      # leaves out the part that asks it.
       - name: Build the Mac app
         run: ./gradlew :macApp:bundleApp --stacktrace
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+
+      # The program ends with 10 when that part was left out.
+      - name: Check that the Mac app can ask the language model
+        run: |
+          code=0
+          macApp/build/swift/title < /dev/null || code=$?
+          [ "$code" -ne 10 ]
 
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: github.ref == 'refs/heads/main' && steps.konan.outputs.cache-hit != 'true'

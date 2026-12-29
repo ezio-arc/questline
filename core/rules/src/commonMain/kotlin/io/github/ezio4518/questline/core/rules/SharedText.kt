@@ -2,7 +2,6 @@ package io.github.ezio4518.questline.core.rules
 
 import io.github.ezio4518.questline.core.model.Task
 
-internal val LINK = Regex("https?://\\S+", RegexOption.IGNORE_CASE)
 internal val SPACES = Regex("\\s+")
 
 /**
@@ -25,19 +24,14 @@ fun readShared(subject: String?, text: String?): CopiedMessage? {
 }
 
 /** The database of the server refuses some control characters, and the whole backup with them. */
-internal fun String.readable() = filter { it == '\n' || it == '\t' || !it.isISOControl() }
+fun String.readable() = filter { it == '\n' || it == '\t' || !it.isISOControl() }
 
 internal fun String.squeezed() = replace(SPACES, " ").trim()
 
-internal fun String.site(): String? = LINK.find(this)?.value
-    ?.substringAfter("://")
-    ?.takeWhile { it.isLetterOrDigit() || it in ".-" }
-    ?.trimEnd('.', '-')
-    ?.removePrefix("www.")
-    ?.takeIf(String::isNotEmpty)
+internal fun String.site(): String? = linksIn(this).firstNotNullOfOrNull { it.site }
 
 /** An emoji is two characters, and half of one is no text. */
-internal fun String.cutTo(length: Int): String {
+fun String.cutTo(length: Int): String {
     if (this.length <= length) return this
     val end = if (this[length - 1].isHighSurrogate()) length - 1 else length
     return take(end).trimEnd()

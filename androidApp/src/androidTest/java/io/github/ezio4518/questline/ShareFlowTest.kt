@@ -72,6 +72,26 @@ class ShareFlowTest {
     }
 
     @Test
+    fun aSelectedTextIsReadLikeAMessage() {
+        val menu = Intent(Intent.ACTION_PROCESS_TEXT).setType("text/plain")
+        val found = context.packageManager.resolveActivity(menu.setPackage(context.packageName), 0)
+        assertEquals(ShareActivity::class.java.name, found?.activityInfo?.name)
+
+        val text = "Hi, please call the bank. It is urgent"
+        menu.setClass(context, ShareActivity::class.java)
+            .putExtra(Intent.EXTRA_PROCESS_TEXT, text)
+        ActivityScenario.launch<ShareActivity>(menu).use {
+            app.waitForText("Add")
+            app.onNodeWithText("Add").performClick()
+
+            app.waitUntil(5_000) { tasks().any { it.title == "Call the bank" } }
+            val task = tasks().single { it.title == "Call the bank" }
+            assertEquals(text, task.notes)
+            assertEquals(Tier.MAIN, task.tier)
+        }
+    }
+
+    @Test
     fun aFileWithOnlyANameIsNotTaken() {
         val file = Intent(context, ShareActivity::class.java)
             .setAction(Intent.ACTION_SEND)

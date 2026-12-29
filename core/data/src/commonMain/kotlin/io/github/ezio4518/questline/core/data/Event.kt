@@ -7,7 +7,8 @@ internal enum class Event {
     SETTINGS_NOT_READ,
     SETTINGS_LOST,
     SETTINGS_NOT_SAVED,
-    INBOX_NOT_READ
+    INBOX_NOT_READ,
+    CONNECTION_NOT_CHANGED
 }
 
 internal enum class EventField { PROBLEM, SOURCE, SURFACE, CHANGE }

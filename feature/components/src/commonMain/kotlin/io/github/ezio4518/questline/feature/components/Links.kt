@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.AnnotatedString
@@ -18,27 +19,30 @@ import io.github.ezio4518.questline.core.rules.linksIn
  * [text] with links that open on a tap. A tap beside them goes to what is around the text.
  *
  * @param isCrossedOut the whole text is, and a link would lose that with a line of its own.
+ * @param opens false for links that only look like some, while a finger holds what is around them.
  */
 @Composable
-fun withLinks(text: String, isCrossedOut: Boolean = false): AnnotatedString {
+fun withLinks(text: String, isCrossedOut: Boolean = false, opens: Boolean = true): AnnotatedString {
     val color = MaterialTheme.colorScheme.primary
-    return remember(text, color, isCrossedOut) {
+    return remember(text, color, isCrossedOut, opens) {
         val lines = listOfNotNull(
             TextDecoration.Underline,
             TextDecoration.LineThrough.takeIf { isCrossedOut }
         )
         val style = SpanStyle(
-            color = color.takeUnless { isCrossedOut } ?: SpanStyle().color,
+            color = color.takeUnless { isCrossedOut } ?: Color.Unspecified,
             textDecoration = TextDecoration.combine(lines)
         )
         buildAnnotatedString {
             append(text)
             for (link in linksIn(text)) {
-                addLink(
-                    LinkAnnotation.Url(link.address, TextLinkStyles(style)),
-                    start = link.range.first,
-                    end = link.range.last + 1
-                )
+                val start = link.range.first
+                val end = link.range.last + 1
+                if (opens) {
+                    addLink(LinkAnnotation.Url(link.address, TextLinkStyles(style)), start, end)
+                } else {
+                    addStyle(style, start, end)
+                }
             }
         }
     }
