@@ -14,15 +14,17 @@
 
 | Tag | Search | Done when |
 |---|---|---|
-| Review | `is:pr is:open user-review-requested:@me` | the user sent a review, or the pull request is closed or merged |
+| Review | `is:pr is:open user-review-requested:@me` | the user sent a review after the item came in, or the pull request is closed or merged |
 | My PR | `is:pr is:open author:@me` | it is closed or merged |
 
 - A request to a whole team isn't shown. Everybody in the team would get the same item, and nobody knows whose it is
-- **There is no "checks failed" tag.** A fine-grained token can't read the results of checks
-- When a review isn't asked for any more and the user sent none, the item leaves, and its task stays open
+- GitHub doesn't say when it asked for a review. So a review counts from the moment when Questline saw the request, and a review of an earlier request ticks nothing
+- **There is no "checks failed" tag yet.** A fine-grained token can't read the results of checks. The search can filter by them (`status:failure`), but nobody has tried yet whether it does so for such a token
+- When a review isn't asked for any more and the user sent none, the item leaves, and its task stays open. The same goes for a repository that was archived
 
 ## What follows
 
+- **Only github.com works.** A GitHub Enterprise Server and an address under `ghe.com` have an API of their own
 - **One fine-grained token covers one owner**: the user, or one organization. Questline keeps one GitHub login on each device
 - An organization may have to approve the token. Until then GitHub answers as if there were only public repositories, and no app can tell the difference. The form says so
 - A wrong and an ended token give the same answer, so the text names both
