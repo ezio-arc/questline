@@ -33,6 +33,6 @@ internal class FakePhone :
     }
 
     override fun keep(keys: Set<String>) {
-        kept = keys - Notice.PanelStopped.key
+        kept = keys - Notice.PanelStopped().key
     }
 }

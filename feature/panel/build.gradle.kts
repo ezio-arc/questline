@@ -14,5 +14,8 @@ kotlin {
             api(project(":feature:today"))
             implementation(libs.lifecycle.runtime.compose)
         }
+        commonTest.dependencies {
+            implementation(project(":core:testing"))
+        }
     }
 }

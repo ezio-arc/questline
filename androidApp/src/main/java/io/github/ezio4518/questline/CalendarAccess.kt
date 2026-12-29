@@ -32,7 +32,9 @@ internal class CalendarAccess(
 ) : CalendarActions {
     /** The user can come back from the phone's settings to an activity that was made again. */
     private val kept = activity.keep(CALENDAR)
-    private var waitsForPermission: Boolean by kept::isWaiting
+    private var waitsForPermission: Boolean
+        get() = kept.getBoolean(IS_WAITING)
+        set(value) = kept.putBoolean(IS_WAITING, value)
 
     private val question = PermissionQuestion(activity, READ_CALENDAR) { answer ->
         when (answer) {
@@ -89,7 +91,3 @@ internal class CalendarAccess(
         }
     }
 }
-
-private var Bundle.isWaiting: Boolean
-    get() = getBoolean(IS_WAITING)
-    set(value) = putBoolean(IS_WAITING, value)

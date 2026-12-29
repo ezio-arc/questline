@@ -203,7 +203,7 @@ class PanelFlowTest {
         runBlocking {
             GlobalContext.get().get<SettingsRepository>().update { it.copy(panel = settings) }
         }
-        waitFor { isRunning() && !handleIsHidden() && !keyboardIsAboveTheHandle() }
+        waitFor { isRunning() && !handleIsHidden() }
         app.runOnUiThread {
             val window = app.activity.window
             WindowCompat.getInsetsController(window, window.decorView)

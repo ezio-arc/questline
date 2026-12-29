@@ -179,9 +179,13 @@ private class QuestlineOnMac(private val koin: Koin) {
         window.show()
     }
 
-    private fun openSettings() {
+    private fun openSettings() = openAt(Tab.SETTINGS)
+
+    private fun openFromNotch(task: TaskId?) = if (task == null) openAt(Tab.TODAY) else open(task)
+
+    private fun openAt(tab: Tab) {
         prompts.closeTask()
-        shell.tab = Tab.SETTINGS
+        shell.tab = tab
         open()
     }
 
@@ -197,8 +201,10 @@ private class QuestlineOnMac(private val koin: Koin) {
                         todayViewModel = notchDay,
                         promptsViewModel = notchPrompts,
                         showsDay = settings.notch.showsDay,
-                        onAppOpen = ::open,
+                        onAppOpen = ::openFromNotch,
                         onEarsChange = { notch.hasEars = it },
+                        onBusyChange = notch::look,
+                        onClose = notch::close,
                         onEventOpen = calendar::open
                     )
                 }

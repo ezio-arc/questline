@@ -10,6 +10,7 @@ object PanelTexts {
     const val TITLE = "Edge panel"
     const val DETAIL = "Your day beside any app. Swipe in from the edge of the screen."
     const val NOT_ALLOWED = "Your phone has to allow it first. Tap to open the setting."
+    const val NO_SETTING = "This phone has no such setting, so the panel can't work here."
     const val OPEN_PANEL = "Open the edge panel"
     const val CLOSE_PANEL = "Close the panel"
     const val OPEN_APP = "Open Questline"
@@ -43,7 +44,7 @@ object PanelTexts {
         PanelProblem.PAUSED ->
             "We found a problem with the edge panel, so it is off for now. It comes back by itself."
 
-        PanelProblem.CRASHED, PanelProblem.START_REFUSED -> null
+        PanelProblem.CRASHED, PanelProblem.ENDED_BY_USER, PanelProblem.START_REFUSED -> null
     }
 
     /** Where the switch is that keeps the panel alive. The names are the ones on the phone. */

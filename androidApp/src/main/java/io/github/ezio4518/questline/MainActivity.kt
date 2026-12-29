@@ -19,6 +19,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
@@ -50,6 +54,8 @@ import io.github.ezio4518.questline.feature.prompts.PromptsViewModel
 import io.github.ezio4518.questline.feature.rituals.OpenRitual
 import io.github.ezio4518.questline.feature.shell.Offer
 import io.github.ezio4518.questline.feature.shell.QuestlineShell
+import io.github.ezio4518.questline.feature.shell.ShellState
+import io.github.ezio4518.questline.feature.shell.Tab
 import io.github.ezio4518.questline.feature.shell.offer
 import io.github.ezio4518.questline.logging.ScreenRecording
 import io.github.ezio4518.questline.panel.PanelService
@@ -90,6 +96,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var export: ExportAccess
     private lateinit var noticeQuestion: PermissionQuestion
     private var hasContent = false
+    private var asksForToday by mutableStateOf(false)
     private val noticeProblem by lazy { noticeCare.problems(quests, settingsRepository) }
     private val google by lazy { GoogleAccess(this, logger) }
 
@@ -157,7 +164,8 @@ class MainActivity : ComponentActivity() {
                     noticeProblem = noticeProblem,
                     onNoticeFix = ::fix,
                     updateStep = updateStep,
-                    onUpdate = { lifecycleScope.launch { updates.goOn() } }
+                    onUpdate = { lifecycleScope.launch { updates.goOn() } },
+                    state = rememberShellState(asksForToday) { asksForToday = false }
                 )
             }
         }
@@ -214,6 +222,10 @@ class MainActivity : ComponentActivity() {
         intent.notice?.let { kind ->
             lifecycleScope.launch { analytics.noticeOpened(kind) }
             if (kind == NoticeKind.CALENDAR_BROKEN) calendar.fix(CalendarProblem.NOT_ALLOWED)
+        }
+        if (intent.asksForToday) {
+            prompts.closeTask()
+            asksForToday = true
         }
         intent.task?.let { id ->
             prompts.act(if (intent.asksForPush) TaskAction.Push(id) else TaskAction.Open(id))
@@ -284,4 +296,18 @@ private fun Context.offerFor(settings: AppSettings): Offer? = if (canGetPanel())
     settings.offer
 } else {
     settings.copy(panel = settings.panel.copy(isOffered = false)).offer
+}
+
+/** @param onToday the tab is open, so the wish is used up. */
+@Composable
+private fun rememberShellState(asksForToday: Boolean, onToday: () -> Unit): ShellState {
+    val shell = rememberSaveable(saver = ShellState.Saver) { ShellState() }
+    val latestOnToday by rememberUpdatedState(onToday)
+    LaunchedEffect(asksForToday) {
+        if (asksForToday) {
+            shell.tab = Tab.TODAY
+            latestOnToday()
+        }
+    }
+    return shell
 }

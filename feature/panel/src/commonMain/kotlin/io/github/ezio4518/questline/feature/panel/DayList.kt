@@ -37,6 +37,7 @@ private val TIERS = listOf(Tier.MAIN, Tier.SIDE)
  * The tasks of the day, for the edge panel of a phone and the notch of a Mac.
  *
  * @param area the only one that is shown, or null for all of them.
+ * @param visit another number folds again what the user opened the last time.
  * @param top what comes before the tasks and scrolls with them.
  */
 @Composable
@@ -47,6 +48,7 @@ internal fun DayList(
     onAction: (TaskAction) -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
+    visit: Int = 0,
     top: LazyListScope.() -> Unit = {}
 ) {
     val listState = rememberLazyListState()
@@ -56,18 +58,16 @@ internal fun DayList(
         onAction(TaskAction.Move(task.id, tier, below?.id))
         true
     }
-    var showsTomorrow by remember(today.date) { mutableStateOf(false) }
+    val tomorrow = shown.tomorrow.filter { it.tier in TIERS }
+    var showsTomorrow by remember(today.date, visit) { mutableStateOf(false) }
     var showsDone by remember(today.date) { mutableStateOf(true) }
     val rows = tiers.flatMap { it.tasks } +
-        (if (today.isSwept && showsTomorrow) shown.tomorrow else emptyList()) +
+        (if (today.isSwept && showsTomorrow) tomorrow else emptyList()) +
         (if (showsDone) shown.done else emptyList())
     RowKeys(rows, listState, onAction, modifier) {
         LazyColumn(state = listState, contentPadding = contentPadding) {
             top()
-            if (!today.isEmpty) {
-                item(key = "areas") { AreaFilter(area, onAreaChoose) }
-            }
-            if (area == null && tiers.all { it.tasks.isEmpty() } && today.mainTotal == 0) {
+            if (today.isEmpty) {
                 item(key = "empty") {
                     Text(
                         text = QuestlineTheme.words.emptyToday,
@@ -76,6 +76,7 @@ internal fun DayList(
                     )
                 }
             } else {
+                item(key = "areas") { AreaFilter(area, onAreaChoose) }
                 for (tier in TIERS) {
                     if (tier == Tier.MAIN && today.isSwept) {
                         item(key = "swept") { CleanSweepCard(Modifier.padding(top = Spacing.l)) }
@@ -84,7 +85,7 @@ internal fun DayList(
                     }
                 }
                 if (today.isSwept) {
-                    tomorrow(shown.tomorrow, showsTomorrow, { showsTomorrow = it }, onAction)
+                    tomorrow(tomorrow, showsTomorrow, { showsTomorrow = it }, onAction)
                 }
             }
             doneToday(shown.done, showsDone, { showsDone = !showsDone }, onAction)
@@ -100,18 +101,21 @@ private fun LazyListScope.tomorrow(
     onAction: (TaskAction) -> Unit
 ) {
     item(key = "tomorrow") {
-        val words = QuestlineTheme.words
-        Fold(
-            text = "${words.rituals.tomorrow} · ${tasks.size}",
-            isOpen = isOpen,
-            onToggle = { onOpenChange(!isOpen) },
-            color = MaterialTheme.colorScheme.primary
-        )
-        if (isOpen && tasks.isEmpty()) {
+        val words = QuestlineTheme.words.rituals
+        if (tasks.isEmpty()) {
             Text(
-                text = words.rituals.nothingTomorrow,
+                text = "${words.tomorrow} · ${words.nothingTomorrow}",
+                modifier = Modifier.animateItem().padding(vertical = Spacing.l),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall
+            )
+        } else {
+            Fold(
+                text = "${words.tomorrow} · ${tasks.size}",
+                isOpen = isOpen,
+                onToggle = { onOpenChange(!isOpen) },
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.animateItem()
             )
         }
     }

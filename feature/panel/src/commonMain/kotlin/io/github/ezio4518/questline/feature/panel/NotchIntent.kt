@@ -20,10 +20,10 @@ data class Pointer(val inNotch: Boolean, val inPanel: Boolean, val isPressed: Bo
 
 /**
  * What the pointer wants from the notch. The caller passes in every move of the pointer, and looks
- * again after [wait] when it stands still.
+ * again after [wait] when it stands still, and whenever the notch gets busy or stops being busy.
  */
 sealed interface NotchIntent {
-    /** Null while only a move of the pointer can change anything. */
+    /** Null while the clock can't change anything. */
     val wait: Duration?
 
     fun next(pointer: Pointer, now: Duration, isBusy: Boolean): NotchIntent

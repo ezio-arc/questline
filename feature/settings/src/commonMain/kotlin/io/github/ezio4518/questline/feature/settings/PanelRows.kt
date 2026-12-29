@@ -58,7 +58,7 @@ internal fun PanelRows(
     }
     if (panel.isOn && health.isAllowed) {
         RowGroup(PanelTexts.HANDLE) {
-            Place(panel.handle, onChange)
+            Place(panel.handle, onChange, hasTouchWidth = !health.isFoundByTouch)
             Look(panel.handle, onChange)
             if (state.about.handleCanHide) Hiding(panel, onChange)
         }
@@ -74,13 +74,16 @@ private fun Health(health: PanelHealth, onBatteryOpen: () -> Unit) {
                 Notice(it, QuestlineIcons.Warning, Modifier.padding(Spacing.l))
             }
         }
-        val needsSteps = health.wasStopped || !health.isSpared
         ValueRow(
             title = PanelTexts.BATTERY,
             value = if (health.isSpared) PanelTexts.SPARED else PanelTexts.LIMITED,
             onClick = onBatteryOpen,
             detail =
-            if (needsSteps) PanelTexts.batterySteps(health.brand) else PanelTexts.SPARED_DETAIL
+                if (health.needsSteps) {
+                    PanelTexts.batterySteps(health.brand)
+                } else {
+                    PanelTexts.SPARED_DETAIL
+                }
         )
     }
 }
@@ -92,7 +95,7 @@ private fun OnChange.handle(change: (HandleSettings) -> HandleSettings) =
     panel { it.copy(handle = change(it.handle)) }
 
 @Composable
-private fun Place(handle: HandleSettings, onChange: OnChange) {
+private fun Place(handle: HandleSettings, onChange: OnChange, hasTouchWidth: Boolean) {
     ChoiceRow(
         title = PanelTexts.SIDE,
         choices = PanelSide.entries,
@@ -113,12 +116,14 @@ private fun Place(handle: HandleSettings, onChange: OnChange) {
         range = HandleSettings.LENGTHS,
         onValueChange = { length -> onChange.handle { it.copy(length = length) } }
     )
-    SliderRow(
-        title = PanelTexts.TOUCH_WIDTH,
-        value = handle.touchWidth,
-        range = HandleSettings.TOUCH_WIDTHS,
-        onValueChange = { width -> onChange.handle { it.copy(touchWidth = width) } }
-    )
+    if (hasTouchWidth) {
+        SliderRow(
+            title = PanelTexts.TOUCH_WIDTH,
+            value = handle.touchWidth,
+            range = HandleSettings.TOUCH_WIDTHS,
+            onValueChange = { width -> onChange.handle { it.copy(touchWidth = width) } }
+        )
+    }
 }
 
 @Composable

@@ -1,5 +1,7 @@
 package io.github.ezio4518.questline.panel
 
+import kotlin.math.abs
+
 /**
  * What a finger on the handle means. All lengths are in pixels.
  *
@@ -13,15 +15,19 @@ internal class HandlePull(
     private val panelWidth: Float,
     private val fast: Float
 ) {
-    private var isPulling = false
+    /** Null until the finger went far enough to tell. A scroll stays one until the finger is up. */
+    private var isPull: Boolean? = null
 
-    /** How far the panel is out after the finger went [inward] from where it came down. */
-    fun opennessAt(inward: Float): Float? {
-        if (inward > slop) isPulling = true
-        return if (isPulling) inward / panelWidth else null
+    /**
+     * How far the panel is out after the finger went [inward] and [along] the edge from where it came
+     * down, or null while it doesn't pull.
+     */
+    fun opennessAt(inward: Float, along: Float): Float? {
+        if (isPull == null && maxOf(inward, abs(along)) > slop) isPull = inward > abs(along)
+        return if (isPull == true) inward / panelWidth else null
     }
 
     /** Null when the panel never moved. */
     fun opensAt(inward: Float, inwardSpeed: Float): Boolean? =
-        if (isPulling) inward >= commit && inwardSpeed > -fast else null
+        if (isPull == true) inward >= commit && inwardSpeed > -fast else null
 }

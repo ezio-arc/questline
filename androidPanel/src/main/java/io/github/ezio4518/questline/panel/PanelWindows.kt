@@ -3,8 +3,10 @@ package io.github.ezio4518.questline.panel
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Trace
+import android.view.Display
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -55,7 +57,7 @@ internal class PanelWindows(
         root.addView(
             ComposeView(context).apply {
                 setContent {
-                    BlurWith(state, ::blur)
+                    BlurWith(state, ::setBlur)
                     content()
                 }
             }
@@ -66,7 +68,7 @@ internal class PanelWindows(
         touch.start()
     }
 
-    private fun blur(radius: Int) {
+    private fun setBlur(radius: Int) {
         blur = radius
         if (isAdded) manager.updateViewLayout(root, panelParams())
     }
@@ -95,13 +97,6 @@ internal class PanelWindows(
         if (isShown) root.traceFirstFrame() else onHide()
     }
 
-    /** The time that the speed test in `benchmark` reads. */
-    private fun View.traceFirstFrame() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
-        Trace.beginAsyncSection(FIRST_FRAME, 0)
-        viewTreeObserver.registerFrameCommitCallback { Trace.endAsyncSection(FIRST_FRAME, 0) }
-    }
-
     private fun widthOfPanel(): Float {
         val metrics = context.resources.displayMetrics
         return panelWidth((metrics.widthPixels / metrics.density).dp).value * metrics.density
@@ -113,7 +108,17 @@ internal class PanelWindows(
         width = (touchWidth(place.touchWidth, touch.isOn) * metrics.density).toInt()
         height = (place.length * metrics.density).toInt()
         gravity = Gravity.TOP or if (place.side == PanelSide.LEFT) Gravity.LEFT else Gravity.RIGHT
-        y = handleTop(metrics.heightPixels, height, place.position)
+        y =
+            handleTop(
+                metrics.heightPixels,
+                height,
+                place.position,
+                keyboard = handle.keyboardHeight
+            )
+        // Otherwise a swipe from the edge misses a handle that is beside the camera.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            layoutInDisplayCutoutMode = LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        }
         // On a window without focus, this flag puts the keyboard above it. See KeyboardWatch.
         if (handle.needsKeyboardInsets) {
             this.flags = this.flags or LayoutParams.FLAG_ALT_FOCUSABLE_IM
@@ -134,6 +139,9 @@ internal class PanelWindows(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             fitInsetsTypes = 0
             layoutInDisplayCutoutMode = LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+        } else {
+            // Without it, Android gives this window the whole screen and never shrinks it.
+            this.flags = this.flags or LayoutParams.FLAG_LAYOUT_INSET_DECOR
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) blurBelow(blur, manager)
     }
@@ -144,3 +152,21 @@ internal class PanelWindows(
         PixelFormat.TRANSLUCENT
     )
 }
+
+/** The time that the speed test in `benchmark` reads. */
+private fun View.traceFirstFrame() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+    Trace.beginAsyncSection(FIRST_FRAME, 0)
+    viewTreeObserver.registerFrameCommitCallback { Trace.endAsyncSection(FIRST_FRAME, 0) }
+}
+
+/** The size of the screen is only right in a context that belongs to this kind of window. */
+internal fun Context.overlayContext(): Context =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        val display = getSystemService(DisplayManager::class.java)
+            .getDisplay(Display.DEFAULT_DISPLAY)
+        createDisplayContext(display)
+            .createWindowContext(LayoutParams.TYPE_APPLICATION_OVERLAY, null)
+    } else {
+        this
+    }

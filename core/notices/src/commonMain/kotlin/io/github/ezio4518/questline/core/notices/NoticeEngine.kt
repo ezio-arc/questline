@@ -72,21 +72,25 @@ class NoticeEngine(
         update { it.copy(snoozed = it.snoozed + (id to until)) }
     }
 
-    /** The phone stopped the panel, and only the user can bring it back. */
-    suspend fun panelStopped() = oneAtATime.withLock {
+    /**
+     * Only the user can bring the panel back.
+     *
+     * @param isOverAgain we had stopped it, and not the phone.
+     */
+    suspend fun panelStopped(isOverAgain: Boolean = false) = oneAtATime.withLock {
         val settings = settings.settings.first()
         val now = quests.snapshots.first().now
         val log = store.read()
         val isNews = !now.instant.isWithin(PANEL_AGAIN, after = log.panelSaid)
         val isWanted = NoticeKind.PANEL_STOPPED !in settings.mutedNotices
         if (isNews && isWanted && !now.isNight(settings.rules)) {
-            val after = say(listOf(Notice.PanelStopped), log, now, settings)
+            val after = say(listOf(Notice.PanelStopped(isOverAgain)), log, now, settings)
             store.write(after.copy(panelSaid = now.instant))
         }
     }
 
     /** What [panelStopped] said is no longer true. */
-    fun panelIsBack() = phone.notifier.hide(Notice.PanelStopped)
+    fun panelIsBack() = phone.notifier.hide(Notice.PanelStopped())
 
     private suspend fun update(change: (NoticeLog) -> NoticeLog) = oneAtATime.withLock {
         val (state, now) = openedDay()
@@ -96,7 +100,7 @@ class NoticeEngine(
             .filter { it.notice.kind !in settings.mutedNotices }
             .partition { it.at <= now.instant }
 
-        phone.notifier.keep(past.map { it.notice.key }.toSet() + Notice.PanelStopped.key)
+        phone.notifier.keep(past.map { it.notice.key }.toSet() + Notice.PanelStopped().key)
         val waitsSince = log.next
         val due = past.filter {
             waitsSince != null && it.at >= waitsSince && now.instant < it.until

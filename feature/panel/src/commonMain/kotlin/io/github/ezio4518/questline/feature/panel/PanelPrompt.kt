@@ -19,17 +19,25 @@ import io.github.ezio4518.questline.feature.prompts.FinalBossContent
 import io.github.ezio4518.questline.feature.prompts.Prompt
 import io.github.ezio4518.questline.feature.prompts.PromptAnswer
 
-/** The rows below hold the keys until something takes them. */
+/** What Enter says to the open question. Null where the user has to choose something first. */
+internal fun Prompt.answerOfEnter(): PromptAnswer? =
+    if (this is Prompt.ConfirmPush) PromptAnswer.Push(id) else null
+
+/**
+ * Takes the keys from the rows below, which hold them until something else does.
+ *
+ * @param action what Enter does, or null to leave that key alone.
+ */
 @Composable
-private fun enterKey(action: () -> Unit): Modifier {
+private fun Modifier.takesKeys(action: (() -> Unit)?): Modifier {
+    if (LocalRowCursor.current == null) return this
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    return Modifier
-        .onKeyEvent { event ->
-            val isEnter = event.key == Key.Enter && event.type == KeyEventType.KeyDown
-            if (isEnter) action()
-            isEnter
-        }
+    return onKeyEvent { event ->
+        val isEnter = event.key == Key.Enter && event.type == KeyEventType.KeyDown
+        if (isEnter) action?.invoke()
+        isEnter && action != null
+    }
         .focusRequester(focus)
         .focusable()
 }
@@ -42,23 +50,12 @@ internal fun PanelPrompt(
     modifier: Modifier = Modifier
 ) {
     val close = { onAnswer(PromptAnswer.Close) }
-    val confirm = { if (prompt is Prompt.ConfirmPush) onAnswer(PromptAnswer.Push(prompt.id)) }
-    PanelSheet(
-        close,
-        modifier.then(
-            if (LocalRowCursor.current ==
-                null
-            ) {
-                Modifier
-            } else {
-                enterKey(confirm)
-            }
-        )
-    ) {
+    val confirm = prompt.answerOfEnter()?.let { { onAnswer(it) } }
+    PanelSheet(close, modifier.takesKeys(confirm)) {
         when (prompt) {
             is Prompt.ConfirmPush -> ConfirmPushContent(
                 title = prompt.title,
-                onPush = { onAnswer(PromptAnswer.Push(prompt.id)) },
+                onPush = { confirm?.invoke() },
                 onKeep = close
             )
 

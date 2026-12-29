@@ -11,11 +11,11 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 /** A shared module with Compose screens, and screenshot tests for them. */
 class KmpFeatureConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) = with(target) {
-        pluginManager.apply("questline.kmp.library")
+        applyPlugin("questline-kmp-library")
         // The org.jetbrains.compose plugin isn't needed for Compose code. It copies its own kind of
         // resources, which this app doesn't use and Paparazzi can't handle.
-        pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
-        pluginManager.apply("app.cash.paparazzi")
+        applyPlugin("kotlin-compose")
+        applyPlugin("paparazzi")
 
         extensions.configure<KotlinMultiplatformExtension> {
             targets.withType<KotlinMultiplatformAndroidLibraryTarget>().configureEach {

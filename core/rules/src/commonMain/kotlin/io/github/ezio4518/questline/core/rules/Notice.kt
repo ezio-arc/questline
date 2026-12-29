@@ -50,8 +50,12 @@ sealed interface Notice {
         override val kind get() = NoticeKind.CALENDAR_BROKEN
     }
 
-    /** Comes from the phone and is in no [agenda]. */
-    data object PanelStopped : Notice {
+    /**
+     * Comes from the phone and is in no [agenda].
+     *
+     * @property isOverAgain we had stopped the panel ourselves, and it only needs the app to come back.
+     */
+    data class PanelStopped(val isOverAgain: Boolean = false) : Notice {
         override val kind get() = NoticeKind.PANEL_STOPPED
     }
 }

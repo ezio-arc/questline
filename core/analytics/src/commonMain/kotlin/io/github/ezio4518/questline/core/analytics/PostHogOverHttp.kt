@@ -72,7 +72,7 @@ data class UsageSender(
  * @param scope lives as long as the app.
  */
 class PostHogOverHttp(
-    private val sender: UsageSender,
+    sender: UsageSender,
     private val store: UsageNotesStore,
     private val settings: SettingsRepository,
     scope: CoroutineScope,

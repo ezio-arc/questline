@@ -11,3 +11,7 @@ captures/
 local.properties
 # Connects the app to our own Firebase project. The app also builds without it, then it reports no crashes.
 google-services.json
+# Keys that sign the app. This repository is public.
+*.jks
+*.keystore
+*.p12
