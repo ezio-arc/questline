@@ -29,6 +29,7 @@ class PostHogClientTest {
                 "\$os_version" to "16",
                 "\$network_carrier" to "Jio",
                 "\$is_sideloaded" to true,
+                "\$session_id" to "visit",
                 "\$added_by_an_update" to "Gym"
             )
         ).onlyOurs()
