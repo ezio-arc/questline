@@ -156,7 +156,13 @@ private fun Field(
             keyboardType = type,
             imeAction = if (onDone == null) ImeAction.Next else ImeAction.Done
         ),
-        keyboardActions = KeyboardActions(onDone = { onDone?.invoke() }),
+        keyboardActions = KeyboardActions(
+            onDone = {
+                // The answer comes below the field, where the keyboard would hide it.
+                defaultKeyboardAction(ImeAction.Done)
+                onDone?.invoke()
+            }
+        ),
         singleLine = true
     )
 }
