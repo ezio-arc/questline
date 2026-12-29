@@ -74,7 +74,7 @@ import platform.UserNotifications.UNUserNotificationCenter
 
 /** Who gets what. Each `single` is made once, when somebody first asks for it. */
 internal val macModule = module {
-    single<Logger> { ConsoleLogger() }
+    single<Logger> { LoggerOnMac() }
     single { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
     single { openSettingsRepository(get()) }
     single { openStorage(get()) }

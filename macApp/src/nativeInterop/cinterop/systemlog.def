@@ -1,0 +1,11 @@
+language = C
+package = io.github.ezio4518.questline.mac.systemlog
+---
+#include <os/log.h>
+
+// Without "public", macOS shows only <private> to whoever reads the log.
+static void writeToSystemLog(unsigned char type, const char *text) {
+    static os_log_t log;
+    if (log == NULL) log = os_log_create("io.github.ezio4518.questline", "app");
+    os_log_with_type(log, (os_log_type_t) type, "%{public}s", text);
+}

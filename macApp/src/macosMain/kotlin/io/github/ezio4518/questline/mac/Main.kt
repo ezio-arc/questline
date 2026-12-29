@@ -107,7 +107,7 @@ private class QuestlineOnMac(private val koin: Koin) {
     fun start(byUser: Boolean) {
         NSApplication.sharedApplication.mainMenu = mainMenu.menu
         notch.start()
-        registerHotKeys {
+        registerHotKeys(koin.get()) {
             when (it) {
                 HotKey.OPEN -> notch.toggle()
                 HotKey.ADD_COPIED -> addCopied()

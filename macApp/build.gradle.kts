@@ -15,8 +15,10 @@ val ignoreXcodeVersion = "ignoreXcodeVersionCheck=true"
 kotlin {
     macosArm64 {
         compilations.named("main") {
-            cinterops.register("hotkey") {
-                extraOpts("-Xoverride-konan-properties", ignoreXcodeVersion)
+            listOf("hotkey", "systemlog").forEach { name ->
+                cinterops.register(name) {
+                    extraOpts("-Xoverride-konan-properties", ignoreXcodeVersion)
+                }
             }
         }
         binaries {
