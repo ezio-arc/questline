@@ -1,6 +1,7 @@
 import org.apache.tools.ant.filters.ReplaceTokens
 import org.gradle.api.tasks.Exec
 import org.gradle.api.tasks.Sync
+import org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeTest
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
@@ -67,6 +68,11 @@ kotlin {
             implementation(project(":core:testing"))
         }
     }
+}
+
+tasks.withType<KotlinNativeTest>().configureEach {
+    // A test opens the files of the app, which must not be the ones of whoever runs it.
+    environment("CFFIXED_USER_HOME", layout.buildDirectory.dir("test-home").get().asFile.path)
 }
 
 // The framework of the language model is for Swift alone, so it has a program of its own.
