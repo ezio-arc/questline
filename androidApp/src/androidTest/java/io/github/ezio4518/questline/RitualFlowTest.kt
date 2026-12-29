@@ -107,10 +107,11 @@ class RitualFlowTest {
         }
     }
 
-    /** Three hours before the night, so with this one the evening lasts the whole day. */
+    /** The evening is three hours long, so with this night it starts together with the day. */
     private fun showWrapUpCard() = runBlocking {
         GlobalContext.get().get<SettingsRepository>().update {
-            it.copy(rules = it.rules.copy(sleep = LocalTime(hour = 7, minute = 0)))
+            val rules = it.rules.copy(wake = LocalTime(6, 0), sleep = LocalTime(7, 0))
+            it.copy(rules = rules)
         }
     }
 
