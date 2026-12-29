@@ -22,7 +22,11 @@ class MissedDays(private val quests: Quests) {
     /** The days on which the tasks were planned at first. Null when there is nothing to show. */
     val tasksByDay: StateFlow<Map<LocalDate, List<TaskId>>?> = mutableTasksByDay.asStateFlow()
 
-    private var unseen: Int? = null
+    /** Null when nobody knows, like after a restore. */
+    var missedDays: Int? = null
+        private set
+    private var isSeen = true
+    private var openedOn: LocalDate? = null
 
     /** To be called before the first command. A result that nobody listens to is gone. */
     fun startIn(scope: CoroutineScope) {
@@ -31,15 +35,21 @@ class MissedDays(private val quests: Quests) {
                 (result as? CommandResult.Saved)?.decision?.effects
                     ?.firstNotNullOfOrNull { it as? ShowCatchUp }
                     ?.let {
-                        unseen = it.missedDays
+                        missedDays = it.missedDays
+                        isSeen = false
+                        openedOn = result.decision.today
                         mutableTasksByDay.value = it.tasksByDay
                     }
             }
         }
+        scope.launch {
+            // What the user did not decide on by the next day is a task of that day like any other.
+            quests.days().collect { today -> if (openedOn?.let { it < today } == true) close() }
+        }
     }
 
-    /** @return how many days, or null when the user saw this Catch-up before. */
-    fun firstLook(): Int? = unseen.also { unseen = null }
+    /** @return false when the user saw this Catch-up before. */
+    fun isFirstLook(): Boolean = !isSeen.also { isSeen = true }
 
     fun close() {
         mutableTasksByDay.value = null

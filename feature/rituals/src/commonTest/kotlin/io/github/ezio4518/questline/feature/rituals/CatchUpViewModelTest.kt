@@ -1,11 +1,15 @@
 package io.github.ezio4518.questline.feature.rituals
 
 import io.github.ezio4518.questline.core.data.Quests
+import io.github.ezio4518.questline.core.model.AppSettings
+import io.github.ezio4518.questline.core.model.Settings
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.rules.Command
+import io.github.ezio4518.questline.core.rules.State
 import io.github.ezio4518.questline.core.rules.parseQuickAdd
 import io.github.ezio4518.questline.core.rules.toNewTask
 import io.github.ezio4518.questline.core.testing.FakeClock
+import io.github.ezio4518.questline.core.testing.InMemorySettingsRepository
 import io.github.ezio4518.questline.core.testing.InMemoryTaskRepository
 import io.github.ezio4518.questline.core.testing.testQuests
 import kotlin.test.AfterTest
@@ -15,6 +19,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -23,10 +29,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.LocalDate
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class CatchUpViewModelTest {
@@ -34,7 +42,8 @@ class CatchUpViewModelTest {
     private val clock = FakeClock(Instant.parse("2026-12-24T10:00:00Z"))
     private lateinit var quests: Quests
     private lateinit var missed: MissedDays
-    private val shown = mutableListOf<Pair<Int, Int>>()
+    private val repository = InMemoryTaskRepository()
+    private val shown = mutableListOf<Pair<Int?, Int>>()
 
     @BeforeTest
     fun setMain() = Dispatchers.setMain(main)
@@ -43,8 +52,17 @@ class CatchUpViewModelTest {
     fun resetMain() = Dispatchers.resetMain()
 
     /** Two tasks for Thursday and one for Friday, and then nobody opens the app for [days]. */
-    private fun runAfter(days: Int, test: suspend TestScope.() -> Unit) = runTest(main) {
-        quests = testQuests(InMemoryTaskRepository(), backgroundScope, clock)
+    private fun runAfter(
+        days: Int,
+        settings: AppSettings = AppSettings(),
+        test: suspend TestScope.() -> Unit
+    ) = runTest(main) {
+        quests = testQuests(
+            repository,
+            backgroundScope,
+            clock,
+            settings = InMemorySettingsRepository(settings)
+        )
         missed = MissedDays(quests)
         missed.startIn(backgroundScope)
         quests.send(Command.OpenApp)
@@ -97,7 +115,31 @@ class CatchUpViewModelTest {
         catchUp.shown()
         runCurrent()
 
-        assertEquals(listOf(4 to 3), shown)
+        assertEquals(listOf<Pair<Int?, Int>>(4 to 3), shown)
+    }
+
+    @Test
+    fun itIsAlsoCountedWhenNobodyKnowsHowManyDaysItWere() = runAfter(days = 5) {
+        val day = repository.state.value.day.copy(lastActiveDate = null)
+        val old = repository.state.value.tasks.map { it.copy(plannedDate = MONTH_AGO) }
+        repository.state.value = State(tasks = old, day = day.copy(lastRolloverDate = null))
+        quests.send(Command.OpenApp)
+
+        open().shown()
+        runCurrent()
+
+        assertEquals(listOf<Pair<Int?, Int>>(null to 3), shown)
+    }
+
+    @Test
+    fun theListIsGoneOnTheNextDay() = runAfter(days = 5) {
+        clock.instant += 12.hours
+        advanceTimeBy(1.minutes)
+        assertNotNull(missed.tasksByDay.value)
+
+        clock.instant += 12.hours
+        advanceTimeBy(1.minutes)
+        assertNull(missed.tasksByDay.value)
     }
 
     @Test
@@ -108,6 +150,49 @@ class CatchUpViewModelTest {
         quests.send(Command.Complete(id("File taxes")))
         runCurrent()
         assertEquals(mapOf("2026-12-24" to listOf("File taxes")), catchUp.titles)
+        assertEquals(true, catchUp.state.value?.isDecided)
+    }
+
+    @Test
+    fun theTasksStayOnThePageWhileItLeaves() = runAfter(days = 5) {
+        val catchUp = open()
+        val before = catchUp.titles
+
+        catchUp.sendAllToVault()
+        runCurrent()
+
+        assertNull(missed.tasksByDay.value)
+        assertEquals(before, catchUp.titles)
+    }
+
+    @Test
+    fun aFailureKeepsThePageAndItsButtons() = runAfter(days = 5) {
+        val catchUp = open()
+        repository.beforeSaving = { error("disk full") }
+        catchUp.sendAllToVault()
+        runCurrent()
+        assertNotNull(missed.tasksByDay.value)
+
+        repository.beforeSaving = {}
+        catchUp.sendAllToVault()
+        runCurrent()
+        assertNull(missed.tasksByDay.value)
+        assertEquals(listOf(null, null, null), tasks().map { it.plannedDate })
+    }
+
+    @Test
+    fun allCanMoveWithoutAnAutomaticRollover() = runAfter(
+        days = 5,
+        settings = AppSettings(rules = Settings(autoRollover = false))
+    ) {
+        assertEquals(
+            setOf("2026-12-24", "2026-12-25"),
+            tasks().map { it.plannedDate.toString() }.toSet()
+        )
+        open().moveAllToToday()
+        runCurrent()
+        assertNull(missed.tasksByDay.value)
+        assertEquals(setOf(quests.today()), tasks().map { it.plannedDate }.toSet())
     }
 
     @Test
@@ -126,5 +211,9 @@ class CatchUpViewModelTest {
         assertNull(missed.tasksByDay.value)
         assertEquals(setOf(quests.today()), tasks().map { it.plannedDate }.toSet())
         assertEquals(listOf(1, 1, 1), tasks().map { it.pushCount })
+    }
+
+    private companion object {
+        val MONTH_AGO = LocalDate(2026, 11, 24)
     }
 }

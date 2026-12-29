@@ -101,11 +101,15 @@ class AnalyticsTracker(
         track(listOf(event))
     }
 
-    /** The user sees Catch-up. The day can also open where there is no room for it. */
-    suspend fun catchUpShown(missedDays: Int, tasks: Int) = track(
+    /**
+     * The user sees Catch-up. The day can also open where there is no room for it.
+     *
+     * @param missedDays null when nobody knows.
+     */
+    suspend fun catchUpShown(missedDays: Int?, tasks: Int) = track(
         listOf(
             AnalyticsEvent(EventName.CATCHUP_SHOWN) {
-                put(Property.DAYS_MISSED, missedDays)
+                missedDays?.let { put(Property.DAYS_MISSED, it) }
                 put(Property.ITEMS_COUNT, tasks)
             }
         )
