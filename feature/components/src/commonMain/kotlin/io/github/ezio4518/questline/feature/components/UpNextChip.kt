@@ -23,13 +23,11 @@ import androidx.compose.ui.unit.dp
 import io.github.ezio4518.questline.core.model.EventId
 import io.github.ezio4518.questline.core.model.EventLink
 import io.github.ezio4518.questline.core.words.countdownText
-import io.github.ezio4518.questline.core.words.timeRangeText
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.Spacing
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
-import kotlinx.datetime.LocalTime
 
 /** The next event of the calendar. A tap is for the app that it comes from. */
 @Composable
@@ -47,16 +45,21 @@ fun UpNextChip(event: UpNextState, onOpen: (EventLink) -> Unit, modifier: Modifi
             horizontalArrangement = Arrangement.spacedBy(Spacing.m),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(QuestlineIcons.EventUpcoming, contentDescription = null, tint = colors.primary)
+            Icon(
+                imageVector = QuestlineIcons.EventUpcoming,
+                contentDescription = null,
+                tint = if (event.isOptional) colors.outline else colors.primary
+            )
             Column(Modifier.weight(1f)) {
                 Text(
                     text = event.title,
+                    color = if (event.isOptional) colors.onSurfaceVariant else colors.onSurface,
                     overflow = TextOverflow.Ellipsis,
                     maxLines = 2,
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
-                    text = timeRangeText(event.start, event.end),
+                    text = event.detail,
                     color = colors.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -68,14 +71,17 @@ fun UpNextChip(event: UpNextState, onOpen: (EventLink) -> Unit, modifier: Modifi
     }
 }
 
-/** @property untilStart zero or less while the event runs. */
+/**
+ * @property detail its time on this day, and whether the user has to be there.
+ * @property untilStart zero or less while the event runs.
+ */
 @Immutable
 data class UpNextState(
     val link: EventLink,
     val title: String,
-    val start: LocalTime,
-    val end: LocalTime,
-    val untilStart: Duration
+    val detail: String,
+    val untilStart: Duration,
+    val isOptional: Boolean = false
 )
 
 @Preview
@@ -85,7 +91,7 @@ private fun UpNextChipPreview() {
         val start = Instant.parse("2026-12-24T14:00:00Z")
         val link = EventLink(EventId("1"), start, start + 45.minutes)
         UpNextChip(
-            UpNextState(link, "Design review", LocalTime(14, 0), LocalTime(14, 45), 38.minutes),
+            UpNextState(link, "Design review", "2:00 – 2:45 pm", 38.minutes),
             onOpen = {}
         )
     }

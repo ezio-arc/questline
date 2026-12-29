@@ -17,8 +17,8 @@ import io.github.ezio4518.questline.core.rules.dayRecord
 import io.github.ezio4518.questline.core.rules.doneToday
 import io.github.ezio4518.questline.core.rules.freeTime
 import io.github.ezio4518.questline.core.rules.mainQuestIsStacked
-import io.github.ezio4518.questline.core.rules.openIn
 import io.github.ezio4518.questline.core.rules.openToday
+import io.github.ezio4518.questline.core.rules.openTomorrow
 import io.github.ezio4518.questline.core.rules.ritualFor
 import io.github.ezio4518.questline.core.rules.streak
 import io.github.ezio4518.questline.core.rules.upNext
@@ -26,11 +26,11 @@ import io.github.ezio4518.questline.core.rules.visibleStreak
 import io.github.ezio4518.questline.feature.components.Section
 import io.github.ezio4518.questline.feature.components.TaskRowState
 import io.github.ezio4518.questline.feature.components.UpNextState
+import io.github.ezio4518.questline.feature.components.detailOn
 import io.github.ezio4518.questline.feature.components.shownTitle
 import io.github.ezio4518.questline.feature.components.toRowState
 import kotlin.time.Duration
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.toLocalDateTime
 
 /**
  * Everything the Today screen shows, worked out already. The screen only draws it.
@@ -102,8 +102,7 @@ fun todayState(state: State, calendar: CalendarSnapshot, now: Now, name: String?
         },
         done = state.tasks.doneToday(now).map { it.toRowState(today) },
         ritual = ritualFor(state, now),
-        tomorrow = Tier.entries.flatMap { state.tasks.openIn(it, now.tomorrow) }
-            .map { it.toRowState(today) }
+        tomorrow = state.tasks.openTomorrow(now).map { it.toRowState(today) }
     )
 }
 
@@ -111,8 +110,8 @@ private fun EventItem.toUpNextState(now: Now): UpNextState? = (time as? EventTim
     UpNextState(
         link = EventLink(id, it.start, it.end),
         title = shownTitle,
-        start = it.start.toLocalDateTime(now.zone).time,
-        end = it.end.toLocalDateTime(now.zone).time,
-        untilStart = it.start - now.instant
+        detail = detailOn(now.today, now.zone),
+        untilStart = it.start - now.instant,
+        isOptional = optional
     )
 }

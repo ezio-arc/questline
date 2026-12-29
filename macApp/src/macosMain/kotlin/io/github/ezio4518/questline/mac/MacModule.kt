@@ -23,6 +23,7 @@ import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.data.RemoteStops
 import io.github.ezio4518.questline.core.data.StopSource
 import io.github.ezio4518.questline.core.data.Storage
+import io.github.ezio4518.questline.core.data.Surface
 import io.github.ezio4518.questline.core.data.eraser
 import io.github.ezio4518.questline.core.data.openSettingsRepository
 import io.github.ezio4518.questline.core.data.openStorage
@@ -125,7 +126,7 @@ internal val macModule = module {
     single { NoticesOnMac(get(), get(), get(), get(), get()) }
     single<LoginItem> { LoginItemOnMac(get()) }
     single { MissedDays(get()) }
-    viewModel { TodayViewModel(get(), get<CalendarFeed>().snapshots) }
+    viewModel { TodayViewModel(get(), get<CalendarFeed>().snapshots, Surface.APP) }
     viewModel { UpcomingViewModel(get(), get<CalendarFeed>().snapshots) }
     viewModel { VaultViewModel(get()) }
     viewModel { (id: TaskId) -> DetailsViewModel(id, get()) }

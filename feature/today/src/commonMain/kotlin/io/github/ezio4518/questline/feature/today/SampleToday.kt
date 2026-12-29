@@ -1,9 +1,5 @@
 package io.github.ezio4518.questline.feature.today
 
-import androidx.compose.runtime.Stable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.CalendarId
 import io.github.ezio4518.questline.core.model.CalendarSnapshot
@@ -20,12 +16,8 @@ import io.github.ezio4518.questline.core.model.Task
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.TaskStatus
 import io.github.ezio4518.questline.core.model.Tier
-import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.rules.Now
-import io.github.ezio4518.questline.core.rules.RuleContext
 import io.github.ezio4518.questline.core.rules.State
-import io.github.ezio4518.questline.core.rules.after
-import io.github.ezio4518.questline.core.rules.decide
 import io.github.ezio4518.questline.feature.components.Section
 import io.github.ezio4518.questline.feature.components.TaskRowState
 import kotlin.time.Duration.Companion.hours
@@ -41,27 +33,13 @@ import kotlinx.datetime.toInstant
 
 // Made-up data for the previews and the screenshots.
 
-/** Holds the state and sends every change through [decide]. The clock stands still. */
-@Stable
-internal class FakeToday(private val now: Now) {
-    private var state by mutableStateOf(fakeState(now))
-    private val calendar = CalendarSnapshot.Connected(fakeEvents(now))
-    private var lastId = 0
-
-    val today: TodayState
-        get() = todayState(state, calendar, now, NAME)
-
-    fun send(command: Command) {
-        val context = RuleContext(now) { "new-${++lastId}" }
-        state = state.after(decide(state, command, context))
-    }
-}
-
 /**
  * The same day on every run, for previews and screenshots: Thursday 24 December, 1:22 pm. Also for
  * the pictures of the edge panel.
  */
-fun sampleToday(): TodayState = FakeToday(sampleNow()).today
+fun sampleToday(): TodayState = with(sampleNow()) {
+    todayState(fakeState(this), sampleCalendar(this), this, NAME)
+}
 
 /** The same, with an area for some of the tasks. */
 fun sampleTodayWithAreas(): TodayState {
@@ -85,7 +63,7 @@ internal fun sampleNow(): Now {
     return Now(instant, zone, Settings().dayBoundary)
 }
 
-private const val NAME = "Gufran"
+internal const val NAME = "Alex"
 
 internal fun fakeState(now: Now): State {
     val today = now.today
@@ -118,6 +96,8 @@ internal fun fakeState(now: Now): State {
     )
 }
 
+internal fun sampleCalendar(now: Now) = CalendarSnapshot.Connected(fakeEvents(now))
+
 private fun fakeEvents(now: Now): List<EventItem> {
     fun event(title: String, time: EventTime, type: EventType = EventType.DEFAULT) = EventItem(
         id = EventId(title),
@@ -132,7 +112,7 @@ private fun fakeEvents(now: Now): List<EventItem> {
     val focusStart = now.instant + 158.minutes
     val allDay = EventTime.AllDay(now.today, now.today.plus(1, DateTimeUnit.DAY))
     return listOf(
-        event("Ananya's birthday", allDay, EventType.BIRTHDAY),
+        event("Robin's birthday", allDay, EventType.BIRTHDAY),
         event("Design review", EventTime.Timed(reviewStart, reviewStart + 45.minutes)),
         event(
             "Focus block",

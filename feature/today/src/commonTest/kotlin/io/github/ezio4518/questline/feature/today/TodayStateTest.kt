@@ -110,7 +110,7 @@ class TodayStateTest {
         val next = assertNotNull(fake.today.upNext)
         assertEquals("Design review", next.title)
         assertEquals(38.minutes, next.untilStart)
-        assertEquals(listOf("Ananya's birthday"), fake.today.allDay)
+        assertEquals(listOf("Robin's birthday"), fake.today.allDay)
     }
 
     @Test
