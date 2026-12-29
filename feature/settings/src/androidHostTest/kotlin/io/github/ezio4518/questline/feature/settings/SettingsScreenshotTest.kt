@@ -69,9 +69,12 @@ class SettingsScreenshotTest {
             panel = PanelSettings(isOn = true)
         ),
         notSaved = true,
-        notices = NoticeHealth(isAllowed = false, isExact = false),
-        updatesAreOff = true
+        notices = NoticeHealth(isAllowed = false, isExact = false)
     )
+
+    /** Without the groups in between, because the last one is below the end of the picture. */
+    @Test
+    fun updatesAreOff() = shoot(groups = emptySet(), updatesAreOff = true)
 
     @Test
     fun withTheHandle() {

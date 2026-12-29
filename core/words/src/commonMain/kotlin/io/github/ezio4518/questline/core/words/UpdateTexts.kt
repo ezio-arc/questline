@@ -6,7 +6,7 @@ import io.github.ezio4518.questline.core.model.UpdateStep
 object UpdateTexts {
     const val TITLE = "Automatic updates"
     const val OFF = "Off"
-    const val OFF_DETAIL = "Allow Questline to install new versions."
+    const val OFF_DETAIL = "Allow Questline to install new versions"
     const val NO_ROOM = "There isn't enough space for the new version."
     const val NO_SETTING = "This phone has no such setting, so the app can't update itself."
 
