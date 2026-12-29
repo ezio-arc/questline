@@ -262,7 +262,7 @@ class PanelFlowTest {
         // sight without it.
         app.onNodeWithText(NOT_ALLOWED, useUnmergedTree = true).assertIsDisplayed()
         app.onNodeWithText(NOT_ALLOWED).performClick()
-        waitFor { app.onNodeWithText(PanelTexts.TITLE).isDisplayed() }
+        waitFor { app.onNodeWithText(PanelTexts.DETAIL).isDisplayed() }
     }
 
     /** Only the handle is as wide as this. */
