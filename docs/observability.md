@@ -11,11 +11,10 @@ Each success metric of the product spec (section 3) as a formula over the events
 | Main Quest clear rate | `day_closed` with `main_done = main_total` ÷ all `day_closed` | 40% |
 | Lock-in ritual | users with `ritual_completed` where `ritual = lock_in` on 4 or more days of a week ÷ users who used the app that week | 30% |
 
-**Used the app** means at least one event that the user caused. These come without them: `day_closed`, `notice_sent`, `notice_capped`, `panel_health_issue`, `calendar_connected`, and every event with `surface = rollover` or `sync`.
+**Used the app** means at least one event that the user caused. These come without them: `day_closed`, `notice_sent`, `notice_capped`, `panel_health_issue`, `calendar_connected`, and every event with `surface = rollover` or `sync`. `app_opened` came in later: before it, somebody who only looked was missing, so retention and new users from before and after don't compare.
 
 ## What the numbers can't show
 
-- **Somebody who only looks.** No event says that the app was opened. A user who opens it and changes nothing isn't in the retention.
 - **The same task twice.** Events hold no task id. A task that stays after "Do it today" isn't counted again, but one with a new date can reach a third push again.
 - **An undo takes nothing back.** A task that was ticked by mistake counts as completed, and once more after the real tick.
 - **A person with two devices** counts as two users.
@@ -28,6 +27,7 @@ Each success metric of the product spec (section 3) as a formula over the events
 
 | Event | Properties | Good to know |
 |---|---|---|
+| `app_opened` | | The user opened the app or the panel, or on the Mac the window or the notch. At most once a day on each device. A Mac app that only runs doesn't send it ([decision 32](adr/0032-who-opens-the-day.md)) |
 | `task_created` | `surface`, `tier`, `parsed_tokens_count` | A duplicated task counts too. `parsed_tokens_count` is missing when nobody typed the task |
 | `task_completed` | `surface`, `tier`, `outcome`, `push_count` | |
 | `task_pushed` | `surface`, `tier`, `push_count_after` | The end of the day pushes too, with `surface = rollover` |
@@ -35,7 +35,7 @@ Each success metric of the product spec (section 3) as a formula over the events
 | `task_reordered` | `surface`, `crossed_divider` | |
 | `clean_sweep` | `main_count` | |
 | `day_closed` | `main_total`, `main_done` | Only for a day that had a Main Quest |
-| `ritual_completed` | `ritual`, `duration_s` | `lock_in` or `wrap_up`, once a day |
+| `ritual_completed` | `ritual`, `duration_s` | `lock_in` or `wrap_up`, once a day. `duration_s` counts only the time on the screen |
 | `catchup_shown` | `days_missed`, `items_count` | When the user sees Catch-up. A day that opens in the panel or the notch sends nothing. `days_missed` is missing when nobody knows it |
 | `wording_mode_changed` | `mode` | |
 | `panel_opened` | `time_to_first_action_ms`, `closed_without_action` | Only the panel of the phone |
@@ -58,8 +58,7 @@ Each success metric of the product spec (section 3) as a formula over the events
 Only a build with a release number sends anything, and only while the switch below is on. Every other build writes the events to the log (`adb logcat -s QuestlineEvents` on the phone).
 
 - **Events go to PostHog in the EU.** The app drops every event that PostHog makes by itself, because a crash can repeat a task title.
-- **PostHog adds** the maker and the model of the phone, the screen size, the versions of Android and of the app, the language, a random id for the installation and one for the visit. The app keeps a list of what may go out. Everything else stays on the phone, also what a later version of PostHog adds.
-- **The id for the visit** is also there when the closed app wakes up in the night to end the day. So don't count visits with it.
+- **PostHog adds** the maker and the model of the phone, the screen size, the versions of Android and of the app, the language and a random id for the installation. The app keeps a list of what may go out. Everything else stays on the phone, also what a later version of PostHog adds.
 - **PostHog sees the IP address**, as every server does. The app asks it not to look up the place. Whether it keeps the address is a setting of the project, [Discard client IP data](https://posthog.com/docs/privacy/data-storage).
 - **The Mac sends the same events**, with `$os = macOS`. It adds only the versions of macOS and of the app, and a random id of its own. The notch counts as `surface = panel`, but it sends no `panel_opened`. It has no recordings and no crash reports.
 - **PostHog also tells the app what has to stop** ([flags.md](flags.md)). That question holds the random id and the time zone.
@@ -75,6 +74,6 @@ Only a build with a release number sends anything, and only while the switch bel
 | | What still waits on the device when it goes off |
 |---|---|
 | Events on the Mac | Thrown away |
-| Events on the phone | PostHog still sends the ones that waited for a network |
+| Events on the phone | Deleted |
 | Crash reports | Deleted |
 | Recordings | Clarity still sends the ones that waited for Wi-Fi. It can only pause, not delete |

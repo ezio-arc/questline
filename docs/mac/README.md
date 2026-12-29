@@ -4,7 +4,7 @@
 
 Move the pointer into the notch, and the day opens out of it. Move away, and it is gone. It is the edge panel of the phone, at an edge that most new MacBooks have.
 
-**A Mac without a notch gets less.** A Mac mini, an external display or a [MacBook Neo](https://www.ifixit.com/Device/MacBook_Neo) has no hover and no ears there, only a card at the top middle that the shortcut opens.
+**A Mac without a notch gets less.** A Mac mini, an external display or a [MacBook Neo](https://www.ifixit.com/Device/MacBook_Neo) has no hover and no ears there, only a card at the top middle, opened by the shortcut or from the menu bar.
 
 ![The states of the notch](notch-designs.png)
 
@@ -72,7 +72,7 @@ Paid ones, from their own pages and comparisons: NotchNook (file tray, calendar,
 | Typed text is kept when a click elsewhere or the shortcut closes it | The phone panel does the same |
 | Off in full screen apps, with a switch | Complaints 2 and 3 |
 | Only on the display with the notch. A shortcut opens it on any display | Complaints 2 and 4 |
-| Without a notch: a floating card at the top middle, by shortcut only | A hover zone there would cover the menus of other apps |
+| Without a notch: a floating card at the top middle, by the shortcut or "Open my day" in the menu bar | A hover zone there would cover the menus of other apps |
 | Reduce Motion: it fades and doesn't grow | Accessibility |
 | The hover alone doesn't take the keyboard. A click in the panel or on the closed notch does, and so does the shortcut. When the pointer has opened the panel, the shortcut takes the keyboard first, and closes the panel the next time | A pointer that rests in the notch must not catch what is typed for another app |
 | Esc closes only what is on top: menu, question, quick-add, panel. **It throws the typed text away** | It is the key for "no". The back gesture of the phone is used by accident more often, so it closes the panel and keeps the text |
@@ -155,7 +155,7 @@ A key that is held down acts once, so nobody ticks a whole list. Together with â
 | Usage, crashes | PostHog, Crashlytics | PostHog over HTTP. No Clarity and no Crashlytics for this target |
 
 - The tables on the server and on the device don't change
-- A normal window shows the whole app (`QuestlineShell`), and Settings has a group "Notch". The window opens from the menu bar icon, the button in the notch, a click on a task there, or a second start of the app. The Dock icon is only there while the window is
+- A normal window shows the whole app (`QuestlineShell`), and Settings has a group "Notch". Without a notch the group is called "This Mac" and has only "Start with the Mac". The window opens from the menu bar icon, the button in the notch, a click on a task there, or a second start of the app. The Dock icon is only there while the window is
 
 ## 6. Which technology
 

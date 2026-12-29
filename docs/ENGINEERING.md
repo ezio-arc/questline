@@ -179,7 +179,7 @@ copied text ─ button, ⌃⌥V ─► readMessage() ─► quick-add form ─�
 
 - **Local-first**: Room is truth; UI never waits on network. Sync engine ships V1 (E8).
 - **Model**: works like a git push ([decision 17](adr/0017-sync.md)). The phone pulls, merges by field against the last synced row, and pushes. The server refuses a push from a phone that is behind. Deletes are tombstones, and `PushEvent` log is append-only (push history must survive restore per §6 F11 AC). There is one exception: when the other phone's place for a task wins, or both phones rolled the task over, this phone's own line about that rollover is really removed, because that push never happened.
-- **What syncs**: tasks, checklist, push events, closed days, settings, the inbox. **What never syncs**: the tokens for other services, calendar events, which calendars are shown, whether the panel is on, whether usage is shared, and whether the first pages were seen. The text of a deleted task is removed from the server. The empty row stays for good ([decision 17](adr/0017-sync.md)).
+- **What syncs**: tasks, checklist, push events, closed days, settings, the inbox. **What never syncs**: the tokens for other services, calendar events, which calendars are shown, whether the panel is on, whether usage is shared, whether the first pages were seen, and the last day on which an opening was counted. The text of a deleted task is removed from the server. The empty row stays for good ([decision 17](adr/0017-sync.md)).
 - **What is a change**: a row that differs from `sync_base`, its last synced version. No clock and no list of changes is needed for that.
 - **Who wins when both phones changed one field**: the phone on which the user changed that row later. So a title from 11:00 loses against one from 10:00 when the other phone also got a note at 12:00. The details:
   - The day, the tier and the place of a task have a time of their own (`placedAt`). An edit and a rollover leave it alone, so a phone that wakes up late never takes a decision back.
@@ -212,7 +212,7 @@ Google's app, Outlook, ... ─► Android's calendar store ─► PhoneCalendar 
 - `CalendarFeed` holds the events from yesterday to 9 days ahead. It reads again when the store changes, on every return to the app, and once an hour.
 - The rules for Up Next, all-day events and free time are in `core/rules`, and know nothing of Android.
 - **A calendar that can't be read never looks like a free day.** `CalendarSnapshot` is `Off`, `Reading`, `Broken` (no permission, or no calendar on the phone) or `Connected`, and only `Connected` gives a free time.
-- The user picks the calendars. At first it is the main one of each account.
+- The user picks the calendars. At first it is the main one of each account (`IS_PRIMARY`). A calendar that is only on the phone can be picked too.
 - Lock in and Upcoming list the events of a day (`eventsOn`). They have no card and no checkbox, so nobody takes one for a task. Upcoming shows them for a week, between the heading of a day and its tasks, and says so on later days.
 - An event becomes a task only by the user's own tap. "Add prep task" makes a main task on the day of the event, with its id in `linkedEventId`. **The task then holds the title of the event**, and is synced like every other task.
 - "Turn into task?" stands at an event that `soundsLikeTask()`: nobody else is invited, and the title starts with pay, call, submit, buy or book. After any answer the id of the event is in `CalendarSettings.asked`, so nobody is asked twice.
@@ -238,8 +238,9 @@ task or meeting changed · alarm rings · boot · update · clock or time zone c
 - `CalendarCheck` (WorkManager with a content trigger) calls `tick()` when the calendar changes, also with the app closed. It is only there while the notice before a meeting is on.
 - Exact alarms use `SCHEDULE_EXACT_ALARM`, which the user has to give. Google Play keeps `USE_EXACT_ALARM` for alarm clocks and calendars. Without it the alarm still comes (`setAndAllowWhileIdle`), only later.
 - A button of a notification can't say that something went wrong. When its command fails, the app says so at the next look (`Surface.canSpeak`).
-- What was said and what is snoozed is in the file `notices`, which the backup leaves out.
-- **What is said besides reminders**: Lock in (wake + 30 min), Wrap-up (sleep − 1 h), Final Boss (at wake), before a meeting (10 min, **off** at first), calendar stopped (at wake, every day until it is back), panel stopped (once in 24 h). Each has a switch in Settings and its own Android channel, and none comes in the night or long after its time. While the user has the app in front, none of the nudges comes: Lock in, Wrap-up, Final Boss, calendar and panel stopped. The screen says the same.
+- The file `notices` holds what was said, the meetings too, what was still to come, and each snooze with the time that its task had then. The backup leaves the file out.
+- Only an open reminder of the last five minutes silences the next reminder. A meeting that was added at short notice is said once, right away.
+- **What is said besides reminders**: Lock in (wake + 30 min), Wrap-up (sleep − 1 h), Final Boss (at wake), before a meeting (10 min, **off** at first), calendar stopped (at wake, every day until it is back), panel stopped (once in 24 h). Each has a switch in Settings and its own Android channel, and none comes in the night or long after its time. While the user has the app in front (port `AppInFront`), none of the nudges comes, and one that was said goes away when its time is over: Lock in, Wrap-up, Final Boss, calendar and panel stopped. The screen says the same.
 - **At most 6 a day** (`Thresholds.noticesPerDay`). Reminders and the notice before a meeting always come. A reminder counts towards the 6, the notice before a meeting doesn't, or a day full of meetings would have no room for the evening. After 3 days without the user, only these two are left.
 
 ## 8. Testing & quality gates

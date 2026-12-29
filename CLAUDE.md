@@ -264,9 +264,9 @@ AC:
 - [ ] Pick a date / Send to Vault reset badge.
 
 ### F5. Day lifecycle
-- **Lock in** (one screen, <60 s): carry-overs with Keep / Side Quest / Vault chips · Main Quest (drag) · meetings strip · free time vs total estimate · "Let's go".
-- **Wrap-up**: W's count + list · unfinished with Push / Main tomorrow / Vault chips · tomorrow preview · "Done for today".
-- **Catch-up** (2+ missed days): grouped by original day; bulk "Move all to today", "Send all to Vault".
+- **Lock in** (one screen, <60 s): carry-overs with Keep / Side Quest / Vault chips · Main Quest (drag) · quick add · meetings strip · free time vs total estimate · "Let's go".
+- **Wrap-up**: W's count + list · unfinished with Done / Push / Main tomorrow / Vault chips ("Main tomorrow" only where a push would not go there anyway) · tomorrow preview · "Done for today".
+- **Catch-up** (2+ missed days): grouped by original day; bulk "Move all to today", "Send all to Vault". When nothing is left to decide, a single "Done" ends it.
 AC:
 - [ ] Rollover runs at boundary even with app closed; visible on next open.
 - [ ] Lock in / Wrap-up never forced; dismiss changes nothing.
@@ -427,7 +427,7 @@ Max 6/day by default; each type toggleable. Quiet hours = sleep→wake (except e
 | Lock in nudge | Wake + 30 min if not done | On | 3 main quests today, 2 meetings. lock in? | Open | Default |
 | Wrap-up nudge | Sleep − 1h if not done | On | 4 W's today. 2 left, wrap up? | Open | Default |
 | Final Boss alert | Task hits 3rd push at rollover | On | "submit form" is the final boss. decide today. | Open | Default |
-| Event heads-up | 10 min before event. For one in the night: at the wake time, if it is still ahead. Doesn't count towards the 6 | Off | standup in 10 | Open in Calendar | Default |
+| Event heads-up | 10 min before event. For one in the night: at the wake time, if it is still ahead. Doesn't count towards the 6 | Off | Standup at 9:00 am. Starts soon | Open in Calendar | Default |
 | Calendar expired | Permission taken away | On, 1/24h | Calendar needs reconnecting | Reconnect | Default |
 | Panel stopped | System killed panel | On, 1/24h | Panel got switched off by your phone. Fix it? | Fix | Low |
 
