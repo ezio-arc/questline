@@ -22,6 +22,12 @@ class TestRunner : AndroidJUnitRunner() {
 
 /** Not a wrapper around the context of the app, because Android casts that one for each receiver. */
 class AppOnOwnFiles : QuestlineApp() {
+    /** A finished day of the last run would make the user of the first pages a known one. */
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        databaseList().filter { it.startsWith("$OF_THE_TESTS-") }.forEach(super::deleteDatabase)
+    }
+
     /** WorkManager passes a whole path, which already comes from the folder of the tests. */
     private fun ownName(name: String) = if (File(name).isAbsolute) name else "$OF_THE_TESTS-$name"
 
