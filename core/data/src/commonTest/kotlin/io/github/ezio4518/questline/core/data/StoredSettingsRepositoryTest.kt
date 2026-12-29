@@ -79,11 +79,7 @@ class StoredSettingsRepositoryTest {
     private val file =
         FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "${Uuid.random()}.preferences_pb"
     private val logged = mutableListOf<LogEntry>()
-    private val logger = object : Logger {
-        override fun log(entry: LogEntry) {
-            logged += entry
-        }
-    }
+    private val logger = Logger { logged += it }
 
     @AfterTest
     fun deleteTheFile() = FileSystem.SYSTEM.delete(file, mustExist = false)
