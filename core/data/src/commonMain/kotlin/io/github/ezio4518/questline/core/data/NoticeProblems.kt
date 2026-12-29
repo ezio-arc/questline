@@ -11,10 +11,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 /** Only a user with a reminder, or with a notice before meetings, has something to lose. */
 fun NoticeCare.problems(quests: Quests, settings: SettingsRepository): Flow<NoticeProblem?> =
     combine(quests.snapshots, settings.settings, health) { snapshot, settings, health ->
-        val muted = settings.mutedNotices
-        val reminds = NoticeKind.REMINDER !in muted && snapshot.state.tasks.any { it.hasReminder }
-        val saysEvents = NoticeKind.EVENT_SOON !in muted && settings.calendar.isOn
-        health.problem.takeIf { reminds || saysEvents }
+        val reminds = NoticeKind.REMINDER !in settings.mutedNotices &&
+            snapshot.state.tasks.any { it.hasReminder }
+        health.problem.takeIf { reminds || settings.saysEvents }
     }.distinctUntilChanged()
 
 private val Task.hasReminder: Boolean

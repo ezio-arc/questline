@@ -9,8 +9,6 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.github.ezio4518.questline.core.data.SettingsRepository
-import io.github.ezio4518.questline.core.model.AppSettings
-import io.github.ezio4518.questline.core.model.NoticeKind
 import io.github.ezio4518.questline.core.notices.NoticeEngine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -57,6 +55,3 @@ class CalendarCheck(context: Context, parameters: WorkerParameters) :
         }
     }
 }
-
-private val AppSettings.saysEvents: Boolean
-    get() = calendar.isOn && NoticeKind.EVENT_SOON !in mutedNotices

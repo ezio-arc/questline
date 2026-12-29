@@ -8,7 +8,9 @@ import android.net.Uri
 import android.provider.CalendarContract
 import android.provider.CalendarContract.Events
 import android.provider.Settings
+import android.widget.Toast
 import io.github.ezio4518.questline.core.model.EventLink
+import io.github.ezio4518.questline.core.words.CalendarTexts
 
 /** Opens the event in the phone's calendar app. */
 fun eventIntent(event: EventLink): Intent {
@@ -28,9 +30,9 @@ fun Context.appSettingsIntent(): Intent = Intent(
     Uri.fromParts("package", packageName, null)
 )
 
-/** Does nothing on a phone that has no app for [screen], such as one without a calendar app. */
+/** Some phones have no app for [screen], such as one without a calendar app. */
 fun Context.openIfPossible(screen: Intent) = try {
     startActivity(screen)
 } catch (_: ActivityNotFoundException) {
-    Unit
+    Toast.makeText(applicationContext, CalendarTexts.NO_APP, Toast.LENGTH_SHORT).show()
 }

@@ -13,6 +13,8 @@ import android.provider.CalendarContract.Attendees
 import android.provider.CalendarContract.Calendars
 import android.provider.CalendarContract.Instances
 import io.github.ezio4518.questline.core.data.PhoneCalendar
+import io.github.ezio4518.questline.core.logging.Logger
+import io.github.ezio4518.questline.core.logging.warn
 import io.github.ezio4518.questline.core.model.CalendarId
 import io.github.ezio4518.questline.core.model.CalendarInfo
 import io.github.ezio4518.questline.core.model.EventItem
@@ -25,9 +27,12 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.withContext
 
+private enum class CalendarEvent { CALENDAR_NOT_READ }
+
 /** Android's own store of calendars. Google's app and others fill it for the accounts on the phone. */
 class CalendarOnPhone(
     private val context: Context,
+    private val logger: Logger,
     private val worker: CoroutineDispatcher = Dispatchers.IO
 ) : PhoneCalendar {
     private val resolver: ContentResolver get() = context.contentResolver
@@ -42,13 +47,15 @@ class CalendarOnPhone(
                     trySend(Unit)
                 }
             }
-            resolver.registerContentObserver(CalendarContract.CONTENT_URI, true, observer)
+            attempt {
+                resolver.registerContentObserver(CalendarContract.CONTENT_URI, true, observer)
+            }
             awaitClose { resolver.unregisterContentObserver(observer) }
         }
     }
 
     override suspend fun calendars(): List<CalendarInfo>? = withContext(worker) {
-        storedCalendars()?.map { it.info }?.distinctBy { it.id }
+        calendarRows()?.map { it.toInfo() }?.distinctBy { it.id }
     }
 
     override suspend fun events(
@@ -56,18 +63,16 @@ class CalendarOnPhone(
         from: Instant,
         to: Instant
     ): List<EventItem>? = withContext(worker) {
-        val stored = storedCalendars()?.filter { it.info.id in calendars }
-            ?.associate { it.rowId to it.info.id }
-        stored?.let { readEvents(it, from, to) }
+        calendarRows()?.filter { it.calendarId in calendars }?.let { readEvents(it, from, to) }
     }
 
-    private fun storedCalendars(): List<StoredCalendar>? =
-        read(Calendars.CONTENT_URI, StoredCalendar.COLUMNS, "${Calendars.SYNC_EVENTS} = 1") {
-            it.toStoredCalendar()
+    private fun calendarRows(): List<CalendarRow>? =
+        read(Calendars.CONTENT_URI, CalendarRow.COLUMNS, CalendarRow.IS_IN_USE) {
+            it.toCalendarRow()
         }
 
     private fun readEvents(
-        calendars: Map<Long, CalendarId>,
+        calendars: List<CalendarRow>,
         from: Instant,
         to: Instant
     ): List<EventItem>? {
@@ -76,20 +81,22 @@ class CalendarOnPhone(
             ContentUris.appendId(it, to.toEpochMilliseconds())
             it.build()
         }
-        val rowIds = calendars.keys.joinToString()
+        val rowIds = calendars.joinToString { it.id.toString() }
         val events = read(time, EVENT_COLUMNS, "${Instances.CALENDAR_ID} IN ($rowIds)") {
-            it.toEventItem(calendars)
-        }
-        val guests = events?.let(::guestsOf)
-        return guests?.let { events.map { event -> event.with(it[event.id.value].orEmpty()) } }
+            it.toEventRow()
+        }?.mapNotNull { row -> row.toEventItem(calendars.associate { it.id to it.calendarId }) }
+        // Without the guests, only the word "Optional" is missing.
+        return events?.withGuests(
+            guests = guestsOf(events).orEmpty(),
+            owners = calendars.associate { it.calendarId to it.owner }
+        )
     }
 
-    /** By the id of their event. */
-    private fun guestsOf(events: List<EventItem>): Map<String, List<Guest>>? {
+    private fun guestsOf(events: List<EventItem>): List<Guest>? {
         val ids = events.map { it.id.value }.distinct().joinToString()
         return read(Attendees.CONTENT_URI, Guest.COLUMNS, "${Attendees.EVENT_ID} IN ($ids)") {
             it.toGuest()
-        }?.groupBy { it.eventId }
+        }
     }
 
     /** Null when Android refuses, which it can also do right after [mayReadCalendar] said yes. */
@@ -97,12 +104,20 @@ class CalendarOnPhone(
         from: Uri,
         columns: Array<String>,
         where: String,
-        row: (Cursor) -> T?
-    ): List<T>? = try {
+        row: (Cursor) -> T
+    ): List<T>? = attempt {
         resolver.query(from, columns, where, null, null)?.use { cursor ->
-            generateSequence { cursor.takeIf { it.moveToNext() } }.mapNotNull(row).toList()
+            generateSequence { cursor.takeIf { it.moveToNext() } }.map(row).toList()
         }
-    } catch (_: SecurityException) {
+    }
+
+    // What the calendar store of Android throws is not documented, and on a full phone it does. The
+    // app can work without a calendar.
+    @Suppress("TooGenericExceptionCaught")
+    private fun <T> attempt(use: () -> T): T? = try {
+        use()
+    } catch (e: Exception) {
+        logger.warn(CalendarEvent.CALENDAR_NOT_READ, e)
         null
     }
 }

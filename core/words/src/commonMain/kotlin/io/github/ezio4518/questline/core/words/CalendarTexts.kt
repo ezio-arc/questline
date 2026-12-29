@@ -15,7 +15,9 @@ object CalendarTexts {
     /** For an event without a title. */
     const val NO_TITLE = "No title"
     const val MEETINGS = "Meetings"
-    const val NO_MEETINGS = "No meetings today"
+    const val NO_MEETINGS = "No more meetings today"
+    const val HAS_PREP = "There is a prep task for this already"
+    const val NO_APP = "No app on this phone can open this."
     const val ALL_DAY = "All day"
     const val OPTIONAL = "Optional"
     const val ADD_PREP = "Add prep task"

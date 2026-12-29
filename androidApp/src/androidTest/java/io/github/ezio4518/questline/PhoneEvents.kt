@@ -17,9 +17,10 @@ import java.util.TimeZone
 import org.junit.rules.ExternalResource
 
 private const val ACCOUNT = "me@questline.test"
+private const val NAME = "Test calendar"
 
 /** What the app calls the calendar of the tests. */
-val TEST_CALENDAR = CalendarId("$ACCOUNT/$ACCOUNT")
+val TEST_CALENDAR = CalendarId("LOCAL/$ACCOUNT/$ACCOUNT/$NAME")
 
 /** A calendar of its own in the phone's real store. The app may read it, and only tests write. */
 @RequiresApi(29)
@@ -36,7 +37,7 @@ class PhoneEvents : ExternalResource() {
                 put(Calendars.ACCOUNT_TYPE, CalendarContract.ACCOUNT_TYPE_LOCAL)
                 put(Calendars.OWNER_ACCOUNT, ACCOUNT)
                 put(Calendars.NAME, ACCOUNT)
-                put(Calendars.CALENDAR_DISPLAY_NAME, "Test calendar")
+                put(Calendars.CALENDAR_DISPLAY_NAME, NAME)
                 put(Calendars.CALENDAR_ACCESS_LEVEL, Calendars.CAL_ACCESS_OWNER)
                 put(Calendars.SYNC_EVENTS, 1)
             }

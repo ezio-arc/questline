@@ -122,7 +122,7 @@ val appModule = module {
         )
     }
     single { OwnChanges(get(), get(), get(), get(), get(), get()) }
-    single<PhoneCalendar> { CalendarOnPhone(androidContext()) }
+    single<PhoneCalendar> { CalendarOnPhone(androidContext(), get()) }
     single { CalendarFeed(get(), get(), get()) }
     single { postHogClient(androidContext()) }
     single<Analytics> {

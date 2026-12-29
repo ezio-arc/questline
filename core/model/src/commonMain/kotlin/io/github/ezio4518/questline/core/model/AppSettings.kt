@@ -14,7 +14,11 @@ data class AppSettings(
     val calendar: CalendarSettings = CalendarSettings(),
     val mutedNotices: Set<NoticeKind> = NoticeKind.OFF_AT_FIRST,
     val intro: Intro = Intro.UNKNOWN
-)
+) {
+    /** Whether the user wants to hear of a meeting before it starts. */
+    val saysEvents: Boolean
+        get() = calendar.isOn && NoticeKind.EVENT_SOON !in mutedNotices
+}
 
 enum class ThemeMode { SYSTEM, DARK, LIGHT }
 
