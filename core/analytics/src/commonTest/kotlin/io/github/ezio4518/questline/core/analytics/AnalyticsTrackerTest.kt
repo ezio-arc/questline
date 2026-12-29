@@ -47,6 +47,7 @@ class AnalyticsTrackerTest {
         tracker.startIn(backgroundScope)
         runCurrent()
         send(Command.OpenApp)
+        tracked.clear()
         test()
     }
 
@@ -73,6 +74,41 @@ class AnalyticsTrackerTest {
     }
 
     private val pushes get() = tracked.filter { it.startsWith("task_pushed") }
+
+    @Test
+    fun aUserWhoOnlyLooksIsCountedOnceADay() = runTracked {
+        assertEquals(emptyList(), trackedBy(Command.OpenApp))
+
+        clock.instant += 1.days
+        assertEquals(listOf("app_opened {}"), trackedBy(Command.OpenApp))
+        assertEquals(emptyList(), trackedBy(Command.OpenApp))
+    }
+
+    @Test
+    fun aDayThatStartsByTheClockIsNoOpening() = runTracked {
+        clock.instant += 1.days
+
+        assertEquals(emptyList(), trackedBy(Command.StartDay))
+        assertEquals(listOf("app_opened {}"), trackedBy(Command.OpenApp))
+    }
+
+    @Test
+    fun anotherStartOnTheSameDayIsNotCountedAgain() = runTracked {
+        val nextStart = AnalyticsTracker(quests, settings) { tracked += "again: $it" }
+        nextStart.startIn(backgroundScope)
+
+        assertEquals(emptyList(), trackedBy(Command.OpenApp))
+    }
+
+    @Test
+    fun anOpeningWithoutSharingIsNotNotedEither() = runTracked {
+        clock.instant += 1.days
+        settings.update { it.copy(shareUsage = false) }
+        assertEquals(emptyList(), trackedBy(Command.OpenApp))
+
+        settings.update { it.copy(shareUsage = true) }
+        assertEquals(listOf("app_opened {}"), trackedBy(Command.OpenApp))
+    }
 
     @Test
     fun anAddedTaskIsCountedWithoutItsTitle() = runTracked {

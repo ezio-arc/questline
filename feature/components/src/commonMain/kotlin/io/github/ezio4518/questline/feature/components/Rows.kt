@@ -19,8 +19,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -32,9 +34,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import io.github.ezio4518.questline.feature.components.theme.Spacing
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 /** Rows that belong together, below a heading. */
 @Composable
@@ -91,34 +95,40 @@ fun SwitchRow(
     }
 }
 
-/** @param fewer what TalkBack says for the minus, and [more] for the plus. */
+/**
+ * @param onStep gets 1 or -1 and not the new number, because [value] can be behind after quick taps.
+ * @param fewer what TalkBack says for the minus, and [more] for the plus, before the title.
+ */
 @Composable
 fun NumberRow(
     title: String,
     value: Int,
     range: IntRange,
-    onValueChange: (Int) -> Unit,
+    onStep: (Int) -> Unit,
     fewer: String,
     more: String,
     modifier: Modifier = Modifier,
     detail: String? = null
 ) {
     RowFrame(title, detail, modifier) {
-        IconButton(onClick = { onValueChange(value - 1) }, enabled = value > range.first) {
-            Icon(QuestlineIcons.Remove, contentDescription = fewer)
+        IconButton(onClick = { onStep(-1) }, enabled = value > range.first) {
+            Icon(QuestlineIcons.Remove, contentDescription = "$fewer, $title")
         }
         Text(
             text = value.toString(),
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.titleMedium
         )
-        IconButton(onClick = { onValueChange(value + 1) }, enabled = value < range.last) {
-            Icon(QuestlineIcons.Add, contentDescription = more)
+        IconButton(onClick = { onStep(1) }, enabled = value < range.last) {
+            Icon(QuestlineIcons.Add, contentDescription = "$more, $title")
         }
     }
 }
 
-/** The change is reported when the finger lets go. Until then only the number follows it. */
+/**
+ * The change is reported when the finger lets go. Until then only the number follows it. When
+ * [value] stays the same after that, nothing could be saved and the slider goes back.
+ */
 @Composable
 fun SliderRow(
     title: String,
@@ -129,6 +139,14 @@ fun SliderRow(
     text: (Int) -> String = Int::toString
 ) {
     var moving by remember(value) { mutableFloatStateOf(value.toFloat()) }
+    var asked by remember(value) { mutableStateOf<Int?>(null) }
+    if (asked != null) {
+        LaunchedEffect(asked) {
+            delay(SAVED_BY_NOW_MS)
+            moving = value.toFloat()
+            asked = null
+        }
+    }
     Column(modifier.fillMaxWidth().padding(horizontal = Spacing.l, vertical = Spacing.s)) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
             Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
@@ -137,8 +155,17 @@ fun SliderRow(
         Slider(
             value = moving,
             onValueChange = { moving = it },
-            modifier = Modifier.semantics { contentDescription = title },
-            onValueChangeFinished = { onValueChange(moving.roundToInt()) },
+            modifier = Modifier.semantics {
+                contentDescription = title
+                stateDescription = text(moving.roundToInt())
+            },
+            onValueChangeFinished = {
+                val chosen = moving.roundToInt()
+                if (chosen != value) {
+                    asked = chosen
+                    onValueChange(chosen)
+                }
+            },
             valueRange = range.first.toFloat()..range.last.toFloat()
         )
     }

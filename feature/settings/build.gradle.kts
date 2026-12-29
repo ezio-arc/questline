@@ -16,5 +16,8 @@ kotlin {
             implementation(project(":core:testing"))
             implementation(libs.ktor.client.mock)
         }
+        macosTest.dependencies {
+            implementation(libs.compose.ui.test)
+        }
     }
 }

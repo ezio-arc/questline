@@ -42,8 +42,7 @@ import io.github.ezio4518.questline.feature.components.TaskAction
 import io.github.ezio4518.questline.feature.components.theme.Spacing
 import io.github.ezio4518.questline.feature.details.DetailsRoute
 import io.github.ezio4518.questline.feature.inbox.InboxRoute
-import io.github.ezio4518.questline.feature.onboarding.IntroLogin
-import io.github.ezio4518.questline.feature.onboarding.OnboardingRoute
+import io.github.ezio4518.questline.feature.prompts.Message
 import io.github.ezio4518.questline.feature.prompts.MessageBar
 import io.github.ezio4518.questline.feature.prompts.Prompts
 import io.github.ezio4518.questline.feature.prompts.PromptsViewModel
@@ -52,12 +51,9 @@ import io.github.ezio4518.questline.feature.rituals.LockInRoute
 import io.github.ezio4518.questline.feature.rituals.MissedDays
 import io.github.ezio4518.questline.feature.rituals.OpenRitual
 import io.github.ezio4518.questline.feature.rituals.WrapUpRoute
-import io.github.ezio4518.questline.feature.settings.AccountState
-import io.github.ezio4518.questline.feature.settings.AccountViewModel
 import io.github.ezio4518.questline.feature.settings.ExportFormat
 import io.github.ezio4518.questline.feature.settings.GoogleLogin
 import io.github.ezio4518.questline.feature.settings.SettingsRoute
-import io.github.ezio4518.questline.feature.settings.text
 import io.github.ezio4518.questline.feature.today.TodayRoute
 import io.github.ezio4518.questline.feature.upcoming.UpcomingRoute
 import io.github.ezio4518.questline.feature.vault.VaultRoute
@@ -83,6 +79,19 @@ private sealed interface Screen {
 class ShellState(tab: Tab = Tab.TODAY) {
     var tab by mutableStateOf(tab)
 
+    /** Settings has yet to scroll to the panel. */
+    internal var asksForPanel by mutableStateOf(false)
+        private set
+
+    internal fun openPanelSettings() {
+        asksForPanel = true
+        tab = Tab.SETTINGS
+    }
+
+    internal fun panelIsShown() {
+        asksForPanel = false
+    }
+
     companion object {
         val Saver: Saver<ShellState, Tab> = Saver({ it.tab }, ::ShellState)
     }
@@ -97,6 +106,8 @@ class ShellState(tab: Tab = Tab.TODAY) {
  * @param offer stands on Today until [onOfferAnswer] gets the answer.
  * @param noticeProblem is shown on Today, and a tap on it calls [onNoticeFix].
  * @param updateStep is shown on Today, and a tap on it calls [onUpdate].
+ * @param onUpdatesAllow leads to the permission for updates. Null hides its row in the settings.
+ * @param atContent comes on the screen together with the tasks of Today, which ends a start.
  * @param hasKeyboard the device is used with a keyboard and a pointer, and not with fingers.
  */
 @Composable
@@ -114,6 +125,8 @@ fun QuestlineShell(
     onNoticeFix: (NoticeProblem) -> Unit = {},
     updateStep: UpdateStep? = null,
     onUpdate: () -> Unit = {},
+    onUpdatesAllow: (() -> Unit)? = null,
+    atContent: @Composable () -> Unit = {},
     hasKeyboard: Boolean = false,
     state: ShellState = rememberSaveable(saver = ShellState.Saver) { ShellState() },
     prompts: PromptsViewModel = koinViewModel(),
@@ -128,10 +141,11 @@ fun QuestlineShell(
     val message by prompts.message.collectAsStateWithLifecycle()
     val banners = listOfNotNull(
         noticeProblem?.let { Banner(NoticeTexts.problem(it)) { onNoticeFix(it) } },
-        panelProblem?.let(PanelTexts::problem)?.let { Banner(it) { state.tab = Tab.SETTINGS } },
+        panelProblem?.let(PanelTexts::problem)?.let { Banner(it, state::openPanelSettings) },
         updateStep?.let { Banner(UpdateTexts.step(it), onUpdate) }
     )
     val meetings = remember(calendar, prompts) { meetingActions(calendar, prompts) }
+    val undo: (Message) -> Unit = { prompts.undo(it, calendar::askAgain) }
     val screen = @Composable { screen: Screen ->
         RowCursorHost(hasKeyboard, isAsked = prompt != null) {
             ScreenContent(
@@ -144,13 +158,15 @@ fun QuestlineShell(
                 onNoticeFix = onNoticeFix,
                 onExport = onExport,
                 onLinkOpen = onLinkOpen,
-                onSettingsOpen = { state.tab = Tab.SETTINGS },
+                state = state,
+                onUpdatesAllow = onUpdatesAllow,
                 onTaskClose = prompts::closeTask,
                 onRitualOpen = rituals::show,
                 onRitualClose = rituals::close,
-                onCatchUpClose = missed::close
+                onCatchUpClose = missed::close,
+                atContent = atContent
             ) {
-                MessageBar(message, { prompts.undo(it, calendar::askAgain) }, prompts::forget)
+                MessageBar(message, undo, prompts::forget, isCovered = prompt != null)
             }
         }
     }
@@ -161,12 +177,10 @@ fun QuestlineShell(
     val tabs = Tab.entries.associateWith { entriesOf(Screen.OfTab(it), screen) }
     val ritual = entriesOf(openRitual?.let(Screen::OfRitual), screen)
     val catchUp = entriesOf(missedTasks?.let { Screen.CatchUp }, screen)
-    val details = entriesOf(openTask?.let(Screen::Details), screen)
-    val above = ritual + catchUp + details
-    val showsTabs = !showsIntro && above.isEmpty()
+    val above = ritual + catchUp + entriesOf(openTask?.let(Screen::Details), screen)
     LinkOpener(onLinkOpen) {
         CheerHost(prompts.cheers, modifier) {
-            TabFrame(tab, onTabChange = { state.tab = it }, showsTabs = showsTabs) {
+            TabFrame(tab, { state.tab = it }, showsTabs = !showsIntro && above.isEmpty()) {
                 NavDisplay(
                     // Today is below every other tab, so that Back leads there first and then out.
                     entries = intro.ifEmpty {
@@ -207,11 +221,13 @@ private fun ScreenContent(
     onNoticeFix: (NoticeProblem) -> Unit,
     onExport: (ExportFormat) -> Unit,
     onLinkOpen: (String) -> Unit,
-    onSettingsOpen: () -> Unit,
+    state: ShellState,
+    onUpdatesAllow: (() -> Unit)?,
     onTaskClose: () -> Unit,
     onRitualOpen: (Ritual) -> Unit,
     onRitualClose: () -> Unit,
     onCatchUpClose: () -> Unit,
+    atContent: @Composable () -> Unit,
     messageBar: @Composable () -> Unit
 ) = when (screen) {
     Screen.Intro -> IntroRoute(koinViewModel(), google, onNoticeFix, calendar::connect)
@@ -246,14 +262,21 @@ private fun ScreenContent(
             onEventOpen = calendar::open,
             onCalendarFix = calendar::fix,
             messageBar = messageBar,
-            banner = banner
+            banner = banner,
+            atContent = atContent
         )
 
         Tab.UPCOMING ->
             UpcomingRoute(koinViewModel(), onAction, meetings, calendar::fix, messageBar)
 
         Tab.VAULT -> VaultRoute(koinViewModel(), onAction, messageBar)
-        Tab.INBOX -> InboxRoute(koinViewModel(), onLinkOpen, onSettingsOpen, messageBar)
+        Tab.INBOX -> InboxRoute(
+            viewModel = koinViewModel(),
+            onLinkOpen = onLinkOpen,
+            onSettingsOpen = { state.tab = Tab.SETTINGS },
+            messageBar = messageBar
+        )
+
         Tab.SETTINGS ->
             SettingsRoute(
                 viewModel = koinViewModel(),
@@ -264,37 +287,12 @@ private fun ScreenContent(
                 onCalendarFix = calendar::fix,
                 onExport = onExport,
                 onLinkOpen = onLinkOpen,
-                messageBar = messageBar
+                messageBar = messageBar,
+                showsPanelFirst = state.asksForPanel,
+                onPanelShow = state::panelIsShown,
+                onUpdatesAllow = onUpdatesAllow
             )
     }
-}
-
-@Composable
-private fun IntroRoute(
-    account: AccountViewModel,
-    google: GoogleLogin,
-    onNoticeFix: (NoticeProblem) -> Unit,
-    onCalendarConnect: () -> Unit
-) {
-    val state by account.state.collectAsStateWithLifecycle()
-    OnboardingRoute(
-        viewModel = koinViewModel(),
-        login = state?.toIntroLogin() ?: IntroLogin(),
-        onSignIn = { account.signIn(google) },
-        onNoticeFix = onNoticeFix,
-        onCalendarConnect = onCalendarConnect
-    )
-}
-
-private fun AccountState.toIntroLogin(): IntroLogin {
-    val isSignedIn = backup.user != null
-    val hasTried = backup.syncedAt != null || backup.problem != null
-    return IntroLogin(
-        isSignedIn = isSignedIn,
-        isBusy = isBusy,
-        isReady = isSignedIn && !isBusy && !backup.isRunning && hasTried,
-        problem = problem?.text()
-    )
 }
 
 private fun meetingActions(calendar: CalendarActions, prompts: PromptsViewModel) = MeetingActions(

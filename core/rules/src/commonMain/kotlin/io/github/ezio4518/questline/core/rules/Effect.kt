@@ -61,6 +61,7 @@ data class Refuse(val reason: Refusal) : Effect.Show
 enum class Refusal {
     TITLE_BLANK,
     TITLE_TOO_LONG,
+    NOTES_TOO_LONG,
     ESTIMATE_OUT_OF_RANGE,
     DATE_IN_PAST,
     CHECKLIST_FULL

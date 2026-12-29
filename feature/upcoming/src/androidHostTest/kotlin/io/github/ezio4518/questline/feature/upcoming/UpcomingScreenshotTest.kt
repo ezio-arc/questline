@@ -37,7 +37,8 @@ class UpcomingScreenshotTest {
                 )
             ),
             Section(LocalDate(2026, 12, 26), emptyList()),
-            Section(LocalDate(2026, 12, 27), listOf(row("c", "Order protein", Tier.BONUS)))
+            Section(LocalDate(2026, 12, 27), listOf(row("c", "Order protein", Tier.BONUS))),
+            Section(LocalDate(2028, 1, 4), listOf(row("d", "Renew the passport", Tier.SIDE)))
         ),
         meetings = mapOf(
             LocalDate(2026, 12, 25) to listOf(
@@ -45,8 +46,11 @@ class UpcomingScreenshotTest {
                 meeting("Pay rent", "11:00 – 11:30 am").copy(asksForTask = true),
                 meeting("Design review", "2:00 – 2:45 pm"),
                 meeting("All hands", "5:00 – 6:00 pm · Optional", isOptional = true)
-            )
-        )
+            ),
+            LocalDate(2026, 12, 26) to emptyList(),
+            LocalDate(2026, 12, 27) to emptyList()
+        ),
+        lastRead = LocalDate(2026, 12, 31)
     )
 
     private fun meeting(title: String, detail: String, isOptional: Boolean = false): MeetingState {
@@ -77,7 +81,13 @@ class UpcomingScreenshotTest {
     @Test
     fun brokenCalendar() {
         val problem = CalendarProblem.NOT_ALLOWED
-        shoot(upcoming = upcoming.copy(meetings = emptyMap(), calendarProblem = problem))
+        shoot(
+            upcoming = upcoming.copy(
+                meetings = emptyMap(),
+                calendarProblem = problem,
+                lastRead = null
+            )
+        )
     }
 
     @Test

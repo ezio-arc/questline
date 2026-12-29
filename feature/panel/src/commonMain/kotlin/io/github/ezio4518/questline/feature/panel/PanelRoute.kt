@@ -63,7 +63,12 @@ fun PanelRoute(
             onSwipeBack = state::stay,
             onClose = state::close
         ) {
-            MessageBar(message, promptsViewModel::undo, promptsViewModel::forget)
+            MessageBar(
+                message = message,
+                onUndo = promptsViewModel::undo,
+                onTimeUp = promptsViewModel::forget,
+                isCovered = prompt != null
+            )
         }
     }
 }

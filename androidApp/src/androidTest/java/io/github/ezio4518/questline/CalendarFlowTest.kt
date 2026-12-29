@@ -8,9 +8,15 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.test.filters.SdkSuppress
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.Until
 import io.github.ezio4518.questline.core.data.SettingsRepository
 import io.github.ezio4518.questline.core.model.CalendarSettings
 import io.github.ezio4518.questline.core.model.PanelSettings
+import io.github.ezio4518.questline.system.mayReadCalendar
+import java.util.regex.Pattern
 import kotlinx.coroutines.runBlocking
 import org.junit.Before
 import org.junit.Rule
@@ -29,9 +35,13 @@ class CalendarFlowTest {
     @get:Rule(order = 2)
     val app = createAndroidComposeRule<MainActivity>()
 
+    private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
     /**
      * The offer of the calendar comes after the one of the panel. Other calendars on the phone can
      * have an earlier meeting, so only the one of the tests is chosen.
+     *
+     * Android asks only once per installation, so the first test goes the way of a new user.
      */
     @Before
     fun connect() {
@@ -41,6 +51,14 @@ class CalendarFlowTest {
         runBlocking { settings.update { it.copy(panel = answered, calendar = onlyOurs) } }
         app.waitForText("Connect")
         app.onNodeWithText("Connect").performClick()
+        if (!context.mayReadCalendar()) allow()
+    }
+
+    /** The app of the system that asks has another name on some phones. */
+    private fun allow() {
+        val button = By.res(Pattern.compile(".*:id/permission_allow_button"))
+        val device = UiDevice.getInstance(InstrumentationRegistry.getInstrumentation())
+        checkNotNull(device.wait(Until.findObject(button), WAIT_MS)) { "No question" }.click()
     }
 
     @Test
@@ -54,7 +72,7 @@ class CalendarFlowTest {
 
     @Test
     fun aMeetingOfAnotherDayGetsAPrepTask() {
-        phone.add("Design review", inMinutes = 2 * DAY_MINUTES)
+        phone.addAtNoon("Design review", inDays = 2)
         app.onNodeWithText("Upcoming").performClick()
         app.waitForText("Design review")
 
@@ -65,7 +83,7 @@ class CalendarFlowTest {
 
     @Test
     fun anEventThatSoundsLikeATaskBecomesOneAndAsksOnlyOnce() {
-        phone.add("Pay rent", inMinutes = 2 * DAY_MINUTES)
+        phone.addAtNoon("Pay rent", inDays = 2)
         app.onNodeWithText("Upcoming").performClick()
         app.waitForText("Turn into task?")
 
@@ -96,6 +114,5 @@ class CalendarFlowTest {
 
     private companion object {
         const val WAIT_MS = 5_000L
-        const val DAY_MINUTES = 24 * 60
     }
 }

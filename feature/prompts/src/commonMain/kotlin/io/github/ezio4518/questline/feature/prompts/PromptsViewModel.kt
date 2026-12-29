@@ -35,6 +35,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
@@ -60,6 +61,7 @@ class PromptsViewModel(
     worker: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
     private val preparing = mutableSetOf<EventLink>()
+    private val answered = mutableSetOf<EventLink>()
     private val mutableMessage = MutableStateFlow<Message?>(null)
 
     val message: StateFlow<Message?> = mutableMessage.asStateFlow()
@@ -89,6 +91,8 @@ class PromptsViewModel(
 
     init {
         viewModelScope.launch { quests.results.collect(::react) }
+        viewModelScope.launch { saved.closeOld(PICKING, Snapshot::pickDate) }
+        viewModelScope.launch { saved.closeOld(CONFIRMING, Snapshot::confirmPush) }
     }
 
     fun act(action: TaskAction) {
@@ -103,13 +107,13 @@ class PromptsViewModel(
                     quests.sendForToday(surface) { Command.PickDate(action.id, it) }
                 }
 
-            is TaskAction.PickDate -> when (val date = action.date) {
-                null -> saved[PICKING] = action.id.value
-                else -> send(Command.PickDate(action.id, date))
-            }
+            is TaskAction.PickDate -> saved[PICKING] = action.id.value
+            is TaskAction.PlanFor -> send(Command.PickDate(action.id, action.date))
 
             is TaskAction.SendToVault -> send(Command.SendToVault(action.id))
-            is TaskAction.Move -> send(Command.Move(action.id, action.tier, action.below))
+            is TaskAction.Move ->
+                send(Command.Move(action.id, action.tier, action.below, action.step != null))
+
             is TaskAction.Duplicate -> send(Command.Duplicate(action.id))
             is TaskAction.Delete -> send(Command.Delete(action.id))
         }
@@ -117,15 +121,17 @@ class PromptsViewModel(
 
     /** A task for the day of [meeting], to get ready for it or in its place. */
     fun addTask(meeting: MeetingState, isPrep: Boolean) {
+        // The question stays on the screen until the calendar was read again.
+        val taken = if (isPrep) preparing else answered
+        if (!taken.add(meeting.link)) return
         viewModelScope.launch {
             val title = if (isPrep) CalendarTexts.prep(meeting.title) else meeting.title
-            if (isPrep && !preparing.add(meeting.link)) return@launch
             if (isPrep && quests.snapshots.first().isPrepared(meeting, title)) {
                 preparing -= meeting.link
                 mutableMessage.value = Message(undo = null) { CalendarTexts.HAS_PREP }
                 return@launch
             }
-            quests.sendForToday(surface) { today ->
+            val result = quests.sendForToday(surface) { today ->
                 Command.Add(
                     NewTask(
                         details = TaskDetails(title.asTitle()),
@@ -135,7 +141,7 @@ class PromptsViewModel(
                     )
                 )
             }
-            preparing -= meeting.link
+            if (isPrep || result is CommandResult.Failed) taken -= meeting.link
         }
     }
 
@@ -166,8 +172,10 @@ class PromptsViewModel(
     fun undo(message: Message, onAskAgain: (EventId) -> Unit = {}) {
         val decision = message.undo ?: return
         forget(message)
+        val event = decision.answeredEvent
+        answered.removeAll { it.id == event }
         viewModelScope.launch {
-            if (quests.undo(decision, surface)) decision.answeredEvent?.let(onAskAgain)
+            if (quests.undo(decision, surface) && event != null) onAskAgain(event)
         }
     }
 
@@ -194,10 +202,23 @@ class PromptsViewModel(
         val undo = mutableMessage.value?.undo
         if (isOurs && news != null) {
             mutableMessage.value = news
-        } else if (decision != null && undo != null) {
+        } else if (decision != null && undo != null && decision.changesTasks()) {
             val now = decision.before.after(decision.effects)
             val stillFits = undoStillFits(undo.before, undo.effects, decision.effects, now)
             if (!stillFits) mutableMessage.value = null
+        }
+    }
+
+    /** Or the question would come up again as soon as its task is open again. */
+    private suspend fun SavedStateHandle.closeOld(
+        key: String,
+        question: Snapshot.(String?) -> Prompt?
+    ) {
+        getStateFlow<String?>(key, null).collectLatest { id ->
+            if (id != null) {
+                quests.snapshots.first { it.question(id) == null }
+                set(key, null)
+            }
         }
     }
 
@@ -223,6 +244,9 @@ private fun Snapshot.isPrepared(meeting: MeetingState, title: String): Boolean =
 
 private fun String.asTitle(): String = take(Task.MAX_TITLE_LENGTH)
 
+/** A task that is saved as it was changes nothing. */
+private fun Decision.changesTasks(): Boolean = before.after(effects) != before
+
 private fun notSaved() = Message(undo = null) { it.notSaved }
 
 private fun Snapshot.open(id: String?): Task? =
@@ -232,8 +256,10 @@ private fun Snapshot.pickDate(id: String?): Prompt? = open(id)?.let {
     Prompt.PickDate(it.id, planned = maxOf(it.plannedDate ?: now.today, now.today), now.today)
 }
 
+/** Only a task that is due can be pushed. */
 private fun Snapshot.confirmPush(id: String?): Prompt? =
-    open(id)?.let { Prompt.ConfirmPush(it.id, it.title) }
+    open(id)?.takeIf { task -> task.plannedDate?.let { it <= now.today } ?: false }
+        ?.let { Prompt.ConfirmPush(it.id, it.title) }
 
 private fun Snapshot.finalBoss(): Prompt? = state.tasks
     .filter { it.needsDecision && it.status == TaskStatus.Open }

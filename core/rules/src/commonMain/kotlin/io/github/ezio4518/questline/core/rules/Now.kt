@@ -26,6 +26,9 @@ data class Now(val instant: Instant, val zone: TimeZone, val dayBoundary: LocalT
         if (instant >= dayStart(date)) date else date.minus(1, DateTimeUnit.DAY)
     }
 
+    /** [today], for those who need its start too. */
+    val day: AppDay get() = AppDay(today, dayBoundary)
+
     val tomorrow: LocalDate
         get() = today.plus(1, DateTimeUnit.DAY)
 
@@ -37,14 +40,9 @@ data class Now(val instant: Instant, val zone: TimeZone, val dayBoundary: LocalT
     val nextDayStart: Instant
         get() = dayStart(tomorrow)
 
-    /**
-     * When [time] is on the app's day [date]. A time before the day boundary belongs to the night
-     * after it, as in "at 01:00" on Thursday.
-     */
-    fun instantAt(date: LocalDate, time: LocalTime): Instant {
-        val onDate = if (time < dayBoundary) date.plus(1, DateTimeUnit.DAY) else date
-        return onDate.atTime(time).toInstant(zone)
-    }
+    /** When [time] is on the app's day [date], which can be the night after it. */
+    fun instantAt(date: LocalDate, time: LocalTime): Instant =
+        AppDay(date, dayBoundary).dateAt(time).atTime(time).toInstant(zone)
 
     /**
      * When [today] ends for the user, going by [settings]. Somebody can go to bed after the day

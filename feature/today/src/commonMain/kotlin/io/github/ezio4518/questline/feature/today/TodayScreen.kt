@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.ezio4518.questline.core.model.Area
@@ -38,6 +39,7 @@ import io.github.ezio4518.questline.core.model.EventLink
 import io.github.ezio4518.questline.core.model.Ritual
 import io.github.ezio4518.questline.core.model.Tier
 import io.github.ezio4518.questline.core.rules.QuickAdd
+import io.github.ezio4518.questline.core.words.CalendarTexts
 import io.github.ezio4518.questline.core.words.freeTimeText
 import io.github.ezio4518.questline.core.words.longText
 import io.github.ezio4518.questline.feature.components.AreaFilter
@@ -65,7 +67,7 @@ import io.github.ezio4518.questline.feature.components.tierList
 fun TodayScreen(
     today: TodayState,
     onAction: (TaskAction) -> Unit,
-    onAdd: (QuickAdd) -> Unit,
+    onAdd: (typed: QuickAdd, onFail: () -> Unit) -> Unit,
     onRitualOpen: (Ritual) -> Unit,
     onEventOpen: (EventLink) -> Unit,
     onCalendarFix: (CalendarProblem) -> Unit,
@@ -86,7 +88,7 @@ fun TodayScreen(
     Scaffold(
         modifier = modifier,
         snackbarHost = messageBar,
-        bottomBar = { QuickAdder(today.date, onAdd, area = area) }
+        bottomBar = { QuickAdder(today.day, onAdd, area = area) }
     ) { insets ->
         val rows = shown.tiers.flatMap { it.tasks } + if (showDone) shown.done else emptyList()
         RowKeys(rows, listState, onAction, Modifier.padding(insets)) {
@@ -94,9 +96,12 @@ fun TodayScreen(
                 state = listState,
                 contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.l)
             ) {
-                if (banner != null) item(key = "banner", contentType = "banner") { banner() }
                 item(key = "header", contentType = "header") {
-                    TodayHeader(today, onEventOpen, onCalendarFix)
+                    // As an item of its own, a banner that comes later would be above the screen.
+                    Column {
+                        banner?.invoke()
+                        TodayHeader(today, onEventOpen, onCalendarFix)
+                    }
                 }
                 today.ritual?.let { ritual ->
                     item(key = "ritual", contentType = "ritual") {
@@ -130,13 +135,14 @@ private fun LazyListScope.tasks(
         return
     }
     for (tier in Tier.entries) {
-        if (tier == Tier.MAIN && today.isSwept) {
+        val isSwept = tier == Tier.MAIN && today.isSwept
+        if (isSwept) {
             item(key = "swept", contentType = "swept") {
                 CleanSweepCard(Modifier.animateItem().padding(top = Spacing.l))
             }
-        } else {
-            tierList(tier, drag, onAction)
         }
+        // A task that the finger brings here needs a row, or the drag would end.
+        if (!isSwept || !drag.isEmpty(tier)) tierList(tier, drag, onAction)
     }
 }
 
@@ -215,6 +221,8 @@ private fun DateLine(today: TodayState) {
     }
 }
 
+private const val MOST_ALL_DAY = 3
+
 @Composable
 private fun AllDayEvents(titles: List<String>) {
     val colors = MaterialTheme.colorScheme
@@ -222,7 +230,7 @@ private fun AllDayEvents(titles: List<String>) {
         horizontalArrangement = Arrangement.spacedBy(Spacing.s),
         verticalArrangement = Arrangement.spacedBy(Spacing.s)
     ) {
-        for (title in titles) {
+        for (title in titles.take(MOST_ALL_DAY)) {
             Row(
                 modifier = Modifier
                     .background(colors.surfaceContainerHigh, CircleShape)
@@ -236,8 +244,22 @@ private fun AllDayEvents(titles: List<String>) {
                     modifier = Modifier.size(20.dp),
                     tint = colors.primary
                 )
-                Text(title, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    text = title,
+                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 1,
+                    style = MaterialTheme.typography.bodySmall
+                )
             }
+        }
+        val hidden = titles.size - MOST_ALL_DAY
+        if (hidden > 0) {
+            Text(
+                text = CalendarTexts.more(hidden),
+                modifier = Modifier.padding(vertical = Spacing.xs),
+                color = colors.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
         }
     }
 }
@@ -283,6 +305,6 @@ private fun EmptyDay(modifier: Modifier = Modifier) {
 @Composable
 private fun TodayScreenPreview() {
     QuestlineTheme {
-        TodayScreen(sampleToday(), {}, {}, {}, {}, {})
+        TodayScreen(sampleToday(), {}, { _, _ -> }, {}, {}, {})
     }
 }

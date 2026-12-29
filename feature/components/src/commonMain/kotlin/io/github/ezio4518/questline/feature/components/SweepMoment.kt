@@ -1,8 +1,5 @@
 package io.github.ezio4518.questline.feature.components
 
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -16,9 +13,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -44,18 +39,14 @@ private const val RAIN = 90
 private const val SHADE = 0.92f
 private const val SWAYS = 8
 private val SWAY = 14.dp
+private const val RAIN_SPEED = 1.5f
+private const val RAIN_START = 0.3f
 
 /** The day is won. It goes by itself, and a tap skips it. The card in the list stays. */
 @Composable
 internal fun SweepMoment(onEnd: () -> Unit) {
-    var progress by remember { mutableFloatStateOf(0f) }
+    val progress by rememberProgress(SWEEP_MS, onEnd)
     val currentOnEnd by rememberUpdatedState(onEnd)
-    LaunchedEffect(Unit) {
-        animate(0f, 1f, animationSpec = tween(SWEEP_MS, easing = LinearEasing)) { value, _ ->
-            progress = value
-        }
-        currentOnEnd()
-    }
     SweepFrame(
         progress = { progress },
         modifier = Modifier.pointerInput(Unit) { detectTapGestures { currentOnEnd() } }
@@ -85,9 +76,8 @@ internal fun SweepFrame(
                 val time = progress()
                 for (piece in rain) {
                     val sway = sin(piece.angle + time * SWAYS) * SWAY.toPx()
-                    val y =
-                        size.height *
-                            ((time * 1.5f + 0.3f) * (0.5f + piece.reach) - piece.angle / 8)
+                    val fallen = (time * RAIN_SPEED + RAIN_START) * (0.5f + piece.reach)
+                    val y = size.height * (fallen - piece.angle / 8)
                     val spot = Offset(piece.across * size.width + sway, y)
                     drawPiece(piece, spot, piece.spin * 2 * time, confetti, alpha = 1f)
                 }

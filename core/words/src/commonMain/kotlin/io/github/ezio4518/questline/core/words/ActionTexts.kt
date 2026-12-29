@@ -14,27 +14,25 @@ fun Words.sendToVault(): String = "Move to $vault"
 
 fun Words.wasSentToVault(): String = "Moved to $vault"
 
+fun Words.wasMovedTo(tier: Tier): String = "Moved to ${tier(tier)}"
+
 fun Words.addedToVault(): String = "Added to $vault"
 
 fun movedTo(date: LocalDate, today: LocalDate): String = "Moved to ${date.inSentence(today)}"
 
 fun addedTo(date: LocalDate, today: LocalDate): String = "Added to ${date.inSentence(today)}"
 
-/** `↻2 Ghosting it 👀 · now in Main Quest`. */
-fun Words.wasPushed(count: Int, isPromoted: Boolean): String {
-    val badge = "↻$count ${pushBadge(count)}"
-    return if (isPromoted) "$badge · now in ${tier(Tier.MAIN)}" else badge
-}
+/** `It goes to tomorrow, in Main Quest`, or `It waits in The Vault` without a [date]. */
+fun Words.landsIn(date: LocalDate?, tier: Tier, today: LocalDate): String =
+    date?.let { "It goes to ${it.inSentence(today)}, in ${tier(tier)}" } ?: "It waits in $vault"
 
-/** `Pushed 3 times since Mon`. After a week the day alone could be any Monday. */
-fun Words.pushedSince(count: Int, since: LocalDate?, today: LocalDate): String {
-    val times = pushedTimes(count)
-    return since?.let { "$times since ${it.shortSeenFrom(today)}" } ?: times
-}
+/** `Now 2 of 5`. */
+fun placeText(place: Int, count: Int): String = "Now $place of $count"
 
 fun Words.refusal(reason: Refusal): String = when (reason) {
     Refusal.TITLE_BLANK -> "A title can't be empty"
     Refusal.TITLE_TOO_LONG -> titleTooLong
+    Refusal.NOTES_TOO_LONG -> DetailsTexts.NOTES_TOO_LONG
     Refusal.ESTIMATE_OUT_OF_RANGE ->
         "An estimate is ${Task.MIN_ESTIMATE_MIN} minutes to ${minutesText(Task.MAX_ESTIMATE_MIN)}"
 

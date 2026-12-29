@@ -1,9 +1,13 @@
 package io.github.ezio4518.questline.feature.rituals
 
 import io.github.ezio4518.questline.core.data.Quests
+import io.github.ezio4518.questline.core.data.Surface
 import io.github.ezio4518.questline.core.model.AppSettings
+import io.github.ezio4518.questline.core.model.Rank
 import io.github.ezio4518.questline.core.model.Settings
+import io.github.ezio4518.questline.core.model.Task
 import io.github.ezio4518.questline.core.model.TaskId
+import io.github.ezio4518.questline.core.model.Tier
 import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.rules.State
 import io.github.ezio4518.questline.core.rules.parseQuickAdd
@@ -95,6 +99,47 @@ class CatchUpViewModelTest {
     @Test
     fun oneMissedDayIsNothingSpecial() = runAfter(days = 2) {
         assertNull(missed.tasksByDay.value)
+    }
+
+    /** The rollover sent it to the Vault. */
+    @Test
+    fun anOldBonusTaskAloneOpensNothing() = runTest(main) {
+        val bonus = Task(
+            id = TaskId("bonus"),
+            title = "Sort photos",
+            tier = Tier.BONUS,
+            rank = Rank("i"),
+            createdAt = clock.instant,
+            plannedDate = LocalDate(2026, 12, 24),
+            untouchedDays = 2
+        )
+        val tasks = InMemoryTaskRepository(State(tasks = listOf(bonus)))
+        quests = testQuests(tasks, backgroundScope, clock)
+        missed = MissedDays(quests)
+        missed.startIn(backgroundScope)
+        quests.send(Command.OpenApp)
+        clock.instant += 5.days
+        quests.send(Command.OpenApp)
+        runCurrent()
+
+        assertNull(tasks.state.value.tasks.single().plannedDate)
+        assertNull(missed.tasksByDay.value)
+    }
+
+    @Test
+    fun whatWasSortedOutInThePanelOpensNothing() = runAfter(days = 5) {
+        assertNotNull(missed.tasksByDay.value)
+        for (task in tasks()) quests.send(Command.SendToVault(task.id), Surface.PANEL)
+        runCurrent()
+        assertNull(missed.tasksByDay.value)
+    }
+
+    @Test
+    fun onTheScreenItStaysUntilTheUserClosesIt() = runAfter(days = 5) {
+        open().shown()
+        for (task in tasks()) quests.send(Command.SendToVault(task.id))
+        runCurrent()
+        assertNotNull(missed.tasksByDay.value)
     }
 
     @Test

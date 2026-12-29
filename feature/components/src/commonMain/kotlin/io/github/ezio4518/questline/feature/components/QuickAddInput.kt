@@ -39,6 +39,9 @@ data class QuickAddInput(
     fun without(token: QuickAdd.Token): QuickAddInput =
         copy(ignored = ignored.plusElement(token.range), untitled = null)
 
+    fun without(tokens: List<QuickAdd.Token>): QuickAddInput =
+        tokens.fold(this) { input, token -> input.without(token) }
+
     /** The same input in [area]. A `#work` leaves the text, or it would still count more. */
     fun inArea(area: Area?, today: LocalDate): QuickAddInput {
         var input = this
@@ -82,7 +85,7 @@ data class QuickAddInput(
             while (true) {
                 val tokens = input.read(today).tokens
                 if (tokens.isEmpty()) return input
-                input = tokens.fold(input, QuickAddInput::without)
+                input = input.without(tokens)
             }
         }
 
@@ -134,3 +137,8 @@ internal val QuickAdd.hasTooLongNotes: Boolean
 
 internal val QuickAdd.canBeAdded: Boolean
     get() = title.isNotEmpty() && !isTooLong && !hasTooLongNotes
+
+/** A text without line breaks, for a field of one line. A pasted text can bring some. */
+fun String.onOneLine(): String = replace(LINE_BREAKS, " ")
+
+private val LINE_BREAKS = Regex("""\s*[\r\n]+\s*""")

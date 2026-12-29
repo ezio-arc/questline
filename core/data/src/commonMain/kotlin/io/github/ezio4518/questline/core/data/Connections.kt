@@ -205,8 +205,13 @@ class Connections(
     }
 }
 
-/** Takes everything off this device. The tokens go first, or the next look would fill the inbox. */
-fun eraser(connections: Connections, storage: Storage): suspend () -> Unit = {
-    connections.disconnectAll()
-    storage.erase()
+/**
+ * What leaves this device when somebody signs out and wants nothing to stay.
+ *
+ * @property eraseTasks says no, and does nothing, while something isn't on the server yet.
+ * @property disconnect comes after that. It also removes what a last look put into the inbox.
+ */
+class DeviceEraser(val eraseTasks: suspend () -> Boolean, val disconnect: suspend () -> Unit) {
+    constructor(connections: Connections, storage: Storage) :
+        this(storage::erase, connections::disconnectAll)
 }

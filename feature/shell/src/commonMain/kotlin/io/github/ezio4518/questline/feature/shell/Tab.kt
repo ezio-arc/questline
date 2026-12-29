@@ -2,8 +2,8 @@ package io.github.ezio4518.questline.feature.shell
 
 import androidx.compose.ui.graphics.vector.ImageVector
 import io.github.ezio4518.questline.core.words.InboxTexts
+import io.github.ezio4518.questline.core.words.SettingsTexts
 import io.github.ezio4518.questline.core.words.Words
-import io.github.ezio4518.questline.core.words.settings
 import io.github.ezio4518.questline.feature.components.QuestlineIcons
 
 /** The places that the bar leads to, from left to right. The app starts at the first one. */
@@ -29,5 +29,5 @@ internal fun Words.label(tab: Tab): String = when (tab) {
     Tab.UPCOMING -> upcoming
     Tab.VAULT -> vault
     Tab.INBOX -> InboxTexts.TITLE
-    Tab.SETTINGS -> settings.title
+    Tab.SETTINGS -> SettingsTexts.TITLE
 }

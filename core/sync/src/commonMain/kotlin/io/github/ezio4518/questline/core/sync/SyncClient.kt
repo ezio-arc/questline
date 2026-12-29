@@ -62,4 +62,7 @@ class SyncException(
     val problem: SyncProblem,
     cause: Throwable? = null,
     val about: Enum<*>? = null
-) : Exception("Sync failed: $problem", cause)
+) : Exception("Sync failed: $problem", cause) {
+    /** The HTTP status with which the server said no, for the log. */
+    val status: Int? get() = (cause as? RefusedException)?.status
+}

@@ -3,6 +3,7 @@ package io.github.ezio4518.questline.feature.onboarding
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -39,26 +41,27 @@ import io.github.ezio4518.questline.feature.components.TriageChoice
 import io.github.ezio4518.questline.feature.components.TriageRow
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.Spacing
-import io.github.ezio4518.questline.feature.components.theme.brandColorScheme
 import io.github.ezio4518.questline.feature.components.theme.mainRow
 
 private const val PUSHES = 3
 
-internal val IntroStep.hasPicture: Boolean get() = this <= IntroStep.PUSHES
+internal val IntroStep.hasPicture: Boolean get() = this == IntroStep.WELCOME || isTour
 
 /** The app itself in small. It takes no touch, and TalkBack reads the text below it. */
 @Composable
-internal fun StepPicture(step: IntroStep) = when (step) {
-    IntroStep.WELCOME -> Mark()
+internal fun StepPicture(step: IntroStep, hasNotch: Boolean) = when (step) {
+    IntroStep.WELCOME -> Mark(Modifier.padding(top = Spacing.xl).size(120.dp))
     IntroStep.TIERS -> Picture { TierRows() }
     IntroStep.PANEL -> Picture { PhoneWithPanel() }
-    IntroStep.NOTCH -> Picture { MacWithNotch() }
+    IntroStep.NOTCH -> Picture { if (hasNotch) MacWithNotch() else MacWithMenuBar() }
     IntroStep.PUSHES -> Picture { PushedTask() }
     IntroStep.RHYTHM, IntroStep.PHONE, IntroStep.FIRST_TASK -> Unit
 }
 
 @Composable
-private fun Picture(content: @Composable () -> Unit) = Box(Modifier.clearAndSetSemantics {}) {
+private fun Picture(content: @Composable () -> Unit) = Box(
+    Modifier.clearAndSetSemantics {}.keepsFocusOut()
+) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -73,6 +76,10 @@ private fun Picture(content: @Composable () -> Unit) = Box(Modifier.clearAndSetS
     }
     Box(Modifier.matchParentSize().pointerInput(Unit) {})
 }
+
+/** A keyboard goes on to what comes after it. Without the group, only the outer targets refuse. */
+private fun Modifier.keepsFocusOut(): Modifier =
+    focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()
 
 @Composable
 private fun TierRows() {
@@ -139,37 +146,7 @@ private fun PhoneWithPanel() {
 }
 
 @Composable
-private fun MacWithNotch() {
-    val colors = MaterialTheme.colorScheme
-    val frame = RoundedCornerShape(12.dp)
-    Box(
-        modifier = Modifier
-            .size(width = 272.dp, height = 176.dp)
-            .clip(frame)
-            .background(colors.surfaceContainerHighest)
-            .border(2.dp, colors.outlineVariant, frame),
-        contentAlignment = Alignment.TopCenter
-    ) {
-        Column(
-            modifier = Modifier
-                .width(176.dp)
-                .background(
-                    Color.Black,
-                    RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
-                )
-                .padding(start = Spacing.m, top = Spacing.xl, end = Spacing.m, bottom = Spacing.m),
-            verticalArrangement = Arrangement.spacedBy(Spacing.s)
-        ) {
-            val dark = brandColorScheme(dark = true)
-            Line(dark.mainRow)
-            Line(dark.mainRow)
-            Line(dark.surfaceContainerHighest)
-        }
-    }
-}
-
-@Composable
-private fun Line(color: Color) =
+internal fun Line(color: Color) =
     Box(Modifier.fillMaxWidth().height(20.dp).background(color, MaterialTheme.shapes.extraSmall))
 
 // The app icon, in degrees and in parts of its size.
@@ -183,10 +160,10 @@ private const val LINE_WIDTH = 0.16f
 
 /** A day that fills up, and the handle of the panel as the tail of a Q. */
 @Composable
-private fun Mark() {
+internal fun Mark(modifier: Modifier = Modifier) {
     val ring = MaterialTheme.colorScheme.onBackground
     val tail = MaterialTheme.colorScheme.primary
-    Canvas(Modifier.padding(top = Spacing.xl).size(120.dp).clearAndSetSemantics {}) {
+    Canvas(modifier.clearAndSetSemantics {}) {
         val width = LINE_WIDTH * size.width
         val corner = Offset(size.width, size.height)
         drawArc(

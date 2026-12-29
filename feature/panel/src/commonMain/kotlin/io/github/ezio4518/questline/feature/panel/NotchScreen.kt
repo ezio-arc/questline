@@ -126,7 +126,7 @@ fun NotchScreen(
                         if (draft != null) {
                             PanelQuickAdd(
                                 draft = draft,
-                                today = today.date,
+                                today = today.day,
                                 onDraftChange = onDraftChange,
                                 onAdd = onAdd,
                                 onLeave = onDraftLeave,

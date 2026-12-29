@@ -7,4 +7,9 @@ data class RepeatRule(val days: Set<DayOfWeek>) {
     init {
         require(days.isNotEmpty()) { "A repeat needs at least one day" }
     }
+
+    companion object {
+        val WEEKDAYS: Set<DayOfWeek> =
+            DayOfWeek.entries.toSet() - setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
+    }
 }

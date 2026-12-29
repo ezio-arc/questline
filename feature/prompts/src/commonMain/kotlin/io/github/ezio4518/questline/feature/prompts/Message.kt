@@ -12,23 +12,24 @@ import io.github.ezio4518.questline.core.rules.Effect
 import io.github.ezio4518.questline.core.rules.Refuse
 import io.github.ezio4518.questline.core.rules.SaveTask
 import io.github.ezio4518.questline.core.words.Words
-import io.github.ezio4518.questline.core.words.addedTo
-import io.github.ezio4518.questline.core.words.addedToVault
-import io.github.ezio4518.questline.core.words.movedTo
 import io.github.ezio4518.questline.core.words.refusal
-import io.github.ezio4518.questline.core.words.wasPushed
-import io.github.ezio4518.questline.core.words.wasSentToVault
+import io.github.ezio4518.questline.core.words.wasPushedAloud
 import io.github.ezio4518.questline.feature.components.Cheer
-import kotlinx.datetime.LocalDate
 
 /**
  * One line at the bottom of the screen.
  *
  * @property undo what the Undo button takes back, or null without one.
  * @property finished the title of the task when this celebrates one, or null.
+ * @property aloud what TalkBack says in place of [text], or null for the same.
  */
 @Immutable
-class Message(val undo: Decision?, val finished: String? = null, val text: (Words) -> String)
+class Message(
+    val undo: Decision?,
+    val finished: String? = null,
+    val aloud: ((Words) -> String)? = null,
+    val text: (Words) -> String
+)
 
 /** What to say about a decision. Null when the screen shows it already, or nothing changed. */
 internal fun Decision.message(): Message? {
@@ -36,54 +37,32 @@ internal fun Decision.message(): Message? {
     return when {
         refused != null -> Message(undo = null) { it.refusal(refused.reason) }
         effects.none { it is Effect.Change } -> null
-        else -> textAfter(command)?.let { Message(undo = this, finishedTitle(), it) }
+        else -> textAfter(command)?.let {
+            Message(undo = this, finishedTitle(), aloudAfter(command), it)
+        }
     }
 }
 
 /** What the screen celebrates, or null. */
-internal fun Decision.cheer(): Cheer? = celebration?.let { done ->
-    Cheer(done.outcome, isSweep = effects.any { it is CelebrateCleanSweep })
-}
+internal fun Decision.cheer(): Cheer? = celebration?.let { Cheer(it.id, it.outcome, isSweep) }
+
+internal val Decision.isSweep: Boolean get() = effects.any { it is CelebrateCleanSweep }
 
 private fun Decision.finishedTitle(): String? =
     celebration?.let { done -> before.tasks.find { it.id == done.id }?.title }
 
-private val Decision.celebration: CelebrateDone?
+internal val Decision.celebration: CelebrateDone?
     get() = effects.firstNotNullOfOrNull { it as? CelebrateDone }
 
-private fun Decision.textAfter(command: Command): ((Words) -> String)? = when (command) {
-    is Command.Add -> textAfterAdd(command.task.plannedDate)
-    is Command.Complete -> celebration?.let { done -> { it.win(done.outcome, done.doneToday) } }
-
-    is Command.Push -> textAfterPush(command.id)
-    is Command.PickDate -> { _ -> movedTo(command.date, today) }
-    is Command.MoveAllToToday -> { _ -> movedTo(today, today) }
-    is Command.SendToVault, is Command.SendAllToVault -> { words -> words.wasSentToVault() }
-    is Command.LetGo -> { words -> words.wasLetGo }
-    is Command.Delete -> { words -> words.wasDeleted }
-    is Command.RemoveItem -> { words -> words.stepWasRemoved }
-    is Command.Duplicate -> { words -> words.wasDuplicated }
-    else -> null
-}
-
-private fun Decision.textAfterAdd(date: LocalDate?): (Words) -> String = when (date) {
-    null -> { words -> words.addedToVault() }
-    else -> { _ -> addedTo(date, today) }
-}
-
-private fun Decision.textAfterPush(id: TaskId): ((Words) -> String)? {
+private fun Decision.aloudAfter(command: Command): ((Words) -> String)? {
+    val id = (command as? Command.Push)?.id
     val old = before.tasks.find { it.id == id }
-    val new = effects.firstNotNullOfOrNull { (it as? SaveTask)?.task?.takeIf { it.id == id } }
-    val date = new?.plannedDate
-    return when {
-        // The third push doesn't move the task. The Final Boss sheet opens instead.
-        old == null || new == null || date == null || new.needsDecision -> null
-        new.pushCount > old.pushCount -> { words ->
-            words.wasPushed(new.pushCount, isPromoted = new.isPromotedFrom(old))
-        }
-
-        else -> { _ -> movedTo(date, today) }
-    }
+    val new = id?.let(::savedTask)
+    if (old == null || new == null || new.pushCount == old.pushCount) return null
+    return { words -> words.wasPushedAloud(new.pushCount, new.isPromotedFrom(old)) }
 }
 
-private fun Task.isPromotedFrom(old: Task) = tier == Tier.MAIN && old.tier != Tier.MAIN
+internal fun Decision.savedTask(id: TaskId): Task? =
+    effects.firstNotNullOfOrNull { (it as? SaveTask)?.task?.takeIf { it.id == id } }
+
+internal fun Task.isPromotedFrom(old: Task) = tier == Tier.MAIN && old.tier != Tier.MAIN

@@ -1,11 +1,8 @@
 package io.github.ezio4518.questline.feature.upcoming
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -13,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -20,6 +18,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import io.github.ezio4518.questline.core.model.CalendarProblem
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.Tier
+import io.github.ezio4518.questline.core.words.CalendarTexts
 import io.github.ezio4518.questline.core.words.dayNameSeenFrom
 import io.github.ezio4518.questline.core.words.shortText
 import io.github.ezio4518.questline.feature.components.CalendarNotice
@@ -50,9 +49,10 @@ fun UpcomingScreen(
     val words = QuestlineTheme.words
     val listState = rememberLazyListState()
     // Inside a day the order comes from the tiers, so only another day counts.
-    val drag = rememberSectionDrag(upcoming.days, listState) { task, date, _ ->
-        val isOther = upcoming.days.none { it.key == date && task in it.tasks }
-        if (isOther) onAction(TaskAction.PickDate(task.id, date))
+    val days = remember(upcoming) { upcoming.sections() }
+    val drag = rememberSectionDrag(days, listState) { task, date, _ ->
+        val isOther = days.none { it.key == date && task in it.tasks }
+        if (isOther) onAction(TaskAction.PlanFor(task.id, date))
         isOther
     }
     Scaffold(modifier = modifier, snackbarHost = messageBar) { insets ->
@@ -70,22 +70,33 @@ fun UpcomingScreen(
                         CalendarNotice(it, { onCalendarFix(it) }, Modifier.padding(top = Spacing.l))
                     }
                 }
-                for (day in upcoming.days) {
-                    val meetings = upcoming.meetings[day.key].orEmpty()
+                for (day in days) {
+                    val meetings = upcoming.meetings[day.key]
                     section(
                         key = day.key,
                         drag = drag,
                         onAction = onAction,
                         heading = { (date), modifier ->
-                            Column(modifier) {
-                                DayHeading(date, upcoming.today)
-                                for (meeting in meetings) MeetingRow(meeting, meetingActions)
-                                if (meetings.isNotEmpty()) Spacer(Modifier.height(Spacing.s))
+                            DayHeading(date, upcoming.today, modifier)
+                        },
+                        // Nobody knows whether a day is empty before its meetings are known.
+                        empty = {
+                            if (meetings?.isEmpty() ==
+                                true
+                            ) {
+                                Quiet(words.nothingPlanned, it)
                             }
                         },
-                        empty = {
-                            // Without the calendar nobody knows whether the day is free.
-                            if (meetings.isEmpty() && upcoming.calendarProblem == null) FreeDay(it)
+                        lineAbove = { index ->
+                            val meeting = meetings?.getOrNull(index)
+                            if (meeting == null) {
+                                Quiet(
+                                    CalendarTexts.NOT_READ_YET,
+                                    Modifier.padding(bottom = Spacing.s)
+                                )
+                            } else {
+                                MeetingRow(meeting, meetingActions)
+                            }
                         }
                     )
                 }
@@ -94,10 +105,17 @@ fun UpcomingScreen(
     }
 }
 
+/** The days with their meetings between the heading and the tasks. */
+private fun UpcomingState.sections(): List<Section<LocalDate>> = days.map { day ->
+    val isTooFar = lastRead != null && day.key > lastRead
+    val lines = if (isTooFar) listOf("too far") else meetings[day.key].orEmpty().map { it.link }
+    day.copy(linesAbove = lines.map { "${day.key} $it" })
+}
+
 @Composable
-private fun FreeDay(modifier: Modifier = Modifier) {
+private fun Quiet(text: String, modifier: Modifier = Modifier) {
     Text(
-        text = QuestlineTheme.words.freeDay,
+        text = text,
         modifier = modifier,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         style = MaterialTheme.typography.bodySmall
@@ -118,7 +136,7 @@ private fun DayHeading(date: LocalDate, today: LocalDate, modifier: Modifier = M
             style = MaterialTheme.typography.titleMedium
         )
         Text(
-            text = date.shortText(),
+            text = date.shortText(today),
             modifier = Modifier.alignByBaseline(),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall

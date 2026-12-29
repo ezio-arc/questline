@@ -7,6 +7,13 @@ import java.net.URL
 
 private const val TIMEOUT_MS = 20_000
 
+/** The server answered, but with something else than a release. */
+internal class BadAnswer(val code: Int) : IOException("The server answered $code") {
+    /** The release itself is wrong, so another try gets the same answer. */
+    val isFinal: Boolean
+        get() = code == HttpURLConnection.HTTP_OK || code == HttpURLConnection.HTTP_NOT_FOUND
+}
+
 /**
  * The releases of the app, as `tools/release.sh` publishes them.
  *
@@ -16,17 +23,20 @@ class ReleaseFeed(private val url: String) {
     /** @throws IOException also when the answer is no version, such as the page of a hotel's Wi-Fi. */
     internal fun newest(): Int = open("$url/latest/download/version.txt") { connection ->
         connection.inputStream.bufferedReader().use { it.readLine() }?.trim()?.toIntOrNull()
-    } ?: throw IOException("The answer is no version")
+    } ?: throw BadAnswer(HttpURLConnection.HTTP_OK)
 
     /** [target] is there only when all of it is. */
     internal fun download(version: Int, target: File) {
         val part = File(target.path + ".part")
-        open("$url/download/v$version/questline.apk") { connection ->
-            val size = connection.contentLengthLong
-            connection.inputStream.use { from -> part.outputStream().use(from::copyTo) }
-            if (size >= 0 && part.length() != size) throw IOException("The download broke off")
+        try {
+            open("$url/download/v$version/questline.apk") { connection ->
+                // Throws when less comes than the server promised.
+                connection.inputStream.use { from -> part.outputStream().use(from::copyTo) }
+            }
+            if (!part.renameTo(target)) throw IOException("The download can't be kept")
+        } finally {
+            part.delete()
         }
-        if (!part.renameTo(target)) throw IOException("The download can't be kept")
     }
 
     private fun <T> open(address: String, read: (HttpURLConnection) -> T): T {
@@ -35,7 +45,7 @@ class ReleaseFeed(private val url: String) {
         connection.readTimeout = TIMEOUT_MS
         try {
             if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                throw IOException("The server answered ${connection.responseCode}")
+                throw BadAnswer(connection.responseCode)
             }
             return read(connection)
         } finally {

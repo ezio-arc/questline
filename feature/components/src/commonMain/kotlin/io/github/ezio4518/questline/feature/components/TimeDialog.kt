@@ -1,5 +1,7 @@
 package io.github.ezio4518.questline.feature.components
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -15,12 +17,14 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
+import io.github.ezio4518.questline.feature.components.theme.Spacing
 import kotlinx.datetime.LocalTime
 
 /**
  * A clock to pick a time of the day. All times in the app are written with am and pm.
  *
  * @param onRemove for a time that can also be none.
+ * @param message says which times are not possible.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -30,7 +34,8 @@ fun TimeDialog(
     onPick: (LocalTime) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    onRemove: (() -> Unit)? = null
+    onRemove: (() -> Unit)? = null,
+    message: String? = null
 ) {
     val words = QuestlineTheme.words
     val picker = rememberTimePickerState(time.hour, time.minute, is24Hour = false)
@@ -45,8 +50,13 @@ fun TimeDialog(
         dismissButton = { DismissButtons(onDismiss, onRemove) },
         title = { Text(title) },
         text = {
-            val scrolling = Modifier.verticalScroll(rememberScrollState())
-            if (hasRoomForClock()) TimePicker(picker, scrolling) else TimeInput(picker, scrolling)
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(Spacing.l)
+            ) {
+                message?.let { Text(it) }
+                if (hasRoomForClock()) TimePicker(picker) else TimeInput(picker)
+            }
         }
     )
 }

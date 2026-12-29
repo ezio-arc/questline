@@ -1,6 +1,7 @@
 package io.github.ezio4518.questline.feature.panel
 
 import androidx.compose.runtime.BroadcastFrameClock
+import io.github.ezio4518.questline.core.data.Surface
 import io.github.ezio4518.questline.core.model.CalendarSnapshot
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.testing.FakeClock
@@ -179,7 +180,7 @@ class PanelStateTest {
         Dispatchers.setMain(main)
         val repository = InMemoryTaskRepository()
         val quests = testQuests(repository, backgroundScope, FakeClock(Instant.fromEpochSeconds(0)))
-        val today = TodayViewModel(quests, flowOf(CalendarSnapshot.Off), worker = main)
+        val today = TodayViewModel(quests, flowOf(CalendarSnapshot.Off), Surface.PANEL, main)
 
         repository.beforeSaving = { error("The disk is full") }
         panel.draft = TYPED

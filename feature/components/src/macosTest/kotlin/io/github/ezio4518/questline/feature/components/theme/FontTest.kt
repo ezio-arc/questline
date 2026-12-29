@@ -13,8 +13,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.sp
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
-import kotlin.test.assertTrue
 
 class FontTest {
     private val measurer =
@@ -27,9 +27,8 @@ class FontTest {
 
     @Test
     fun aHeavierTextHasMoreInk() {
-        val ink = listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold)
-            .map { inkOf(measure(questlineFont, it)) }
-        assertTrue(ink[0] < ink[1] && ink[1] < ink[2], "$ink")
+        val ink = FONT_WEIGHTS.map { inkOf(measure(questlineFont, it)) }
+        assertEquals(ink.distinct().sorted(), ink)
     }
 
     private fun measure(font: FontFamily, weight: FontWeight = FontWeight.Normal) =

@@ -1,5 +1,7 @@
 package io.github.ezio4518.questline.core.model
 
+import kotlinx.datetime.LocalDate
+
 /** Everything that the user can set. The defaults are the ones in the product spec. */
 data class AppSettings(
     val rules: Settings = Settings(),
@@ -13,7 +15,9 @@ data class AppSettings(
     val notch: NotchSettings = NotchSettings(),
     val calendar: CalendarSettings = CalendarSettings(),
     val mutedNotices: Set<NoticeKind> = NoticeKind.OFF_AT_FIRST,
-    val intro: Intro = Intro.UNKNOWN
+    val intro: Intro = Intro.UNKNOWN,
+    /** The last day on which the usage numbers heard that the user opened the app here. */
+    val openingCountedOn: LocalDate? = null
 ) {
     /** Whether the user wants to hear of a meeting before it starts. */
     val saysEvents: Boolean

@@ -40,10 +40,12 @@ import androidx.compose.ui.unit.dp
 import io.github.ezio4518.questline.core.model.PushEvent
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.Tier
+import io.github.ezio4518.questline.core.rules.AppDay
 import io.github.ezio4518.questline.core.rules.TaskDetails
 import io.github.ezio4518.questline.core.words.DetailsTexts
 import io.github.ezio4518.questline.core.words.minutesText
 import io.github.ezio4518.questline.core.words.text
+import io.github.ezio4518.questline.core.words.textOn
 import io.github.ezio4518.questline.core.words.textSeenFrom
 import io.github.ezio4518.questline.feature.components.Place
 import io.github.ezio4518.questline.feature.components.QuestlineIcons
@@ -58,13 +60,14 @@ import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.Spacing
 import io.github.ezio4518.questline.feature.components.withLinks
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 
 /** All of one task. A done task only shows, until it is taken back. */
 @Composable
 fun DetailsScreen(
     state: DetailsState.Shown,
     onAction: (TaskAction) -> Unit,
-    onEdit: ((TaskDetails) -> TaskDetails) -> Unit,
+    onEdit: (onSaved: () -> Unit, change: (TaskDetails) -> TaskDetails) -> Unit,
     steps: StepActions,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -102,10 +105,7 @@ fun DetailsScreen(
             field = field,
             details = state.details,
             today = state.today,
-            onEdit = {
-                editing = null
-                onEdit(it)
-            },
+            onEdit = { change -> onEdit({ editing = null }, change) },
             onDismiss = { editing = null }
         )
     }
@@ -129,29 +129,30 @@ private fun TopBar(task: TaskRowState, onAction: (TaskAction) -> Unit, onBack: (
 @Composable
 private fun Title(task: TaskRowState, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
+    val words = QuestlineTheme.words
+    // A task has no tier in the Vault. It starts in Side Quest when it leaves.
+    val isInVault = task.place == Place.VAULT
+    val isMain = task.tier == Tier.MAIN && !isInVault
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
         Text(
-            // A task has no tier in the Vault. It starts in Side Quest when it leaves.
-            text = with(QuestlineTheme.words) {
-                if (task.place == Place.VAULT) vault else tier(task.tier)
-            },
-            color = if (task.tier == Tier.MAIN &&
-                task.place != Place.VAULT
-            ) {
-                colors.primary
-            } else {
-                colors.onSurfaceVariant
-            },
+            text = if (isInVault) words.vault else words.tier(task.tier),
+            color = if (isMain) colors.primary else colors.onSurfaceVariant,
             style = MaterialTheme.typography.titleSmall
         )
-        Text(
-            text = withLinks(task.title),
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(!task.isDone, role = Role.Button, onClick = onClick)
-                .semantics { heading() },
-            style = MaterialTheme.typography.headlineMedium
-        )
+        Row(
+            modifier = Modifier.clickable(!task.isDone, role = Role.Button, onClick = onClick),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = withLinks(task.title),
+                modifier = Modifier.weight(1f).semantics { heading() },
+                style = MaterialTheme.typography.headlineMedium
+            )
+            if (!task.isDone) {
+                Icon(QuestlineIcons.Edit, contentDescription = null, tint = colors.primary)
+            }
+        }
         if (!task.isDone && hasLinks(task.title)) {
             TextButton(onClick) { Text(DetailsTexts.EDIT_TITLE) }
         }
@@ -168,10 +169,20 @@ private fun Fields(
     val words = QuestlineTheme.words
     val details = state.details
     val canEdit = !state.task.isDone
+    // Without a day a reminder never rings and a repeat never comes.
+    val waitsForDay = canEdit && state.plannedDate == null
 
     @Composable
-    fun FieldRow(field: Field, title: String, value: String?) =
-        ValueRow(title, value ?: DetailsTexts.NONE, { onOpen(field) }, enabled = canEdit)
+    fun FieldRow(field: Field, title: String, value: String?, needsDay: Boolean = false) {
+        val isOff = needsDay && waitsForDay
+        ValueRow(
+            title = title,
+            value = value ?: DetailsTexts.NONE,
+            onClick = { onOpen(field) },
+            detail = DetailsTexts.NEEDS_DAY.takeIf { isOff },
+            enabled = canEdit && !isOff
+        )
+    }
 
     RowGroup(DetailsTexts.DETAILS) {
         ValueRow(
@@ -181,9 +192,14 @@ private fun Fields(
             enabled = canEdit
         )
         FieldRow(Field.DUE, DetailsTexts.DUE_DATE, details.dueDate?.textSeenFrom(state.today))
-        FieldRow(Field.REMINDER, DetailsTexts.REMINDER, details.reminderTime?.text())
+        FieldRow(
+            Field.REMINDER,
+            DetailsTexts.REMINDER,
+            details.reminderTime?.textOn(state.plannedDay),
+            needsDay = true
+        )
         FieldRow(Field.ESTIMATE, DetailsTexts.ESTIMATE, details.estimateMin?.let(::minutesText))
-        FieldRow(Field.REPEAT, DetailsTexts.REPEAT, details.repeatRule?.text())
+        FieldRow(Field.REPEAT, DetailsTexts.REPEAT, details.repeatRule?.text(), needsDay = true)
         FieldRow(Field.AREA, DetailsTexts.AREA, details.area?.text)
     }
 }
@@ -259,14 +275,14 @@ private fun DetailsPreview() {
     QuestlineTheme {
         DetailsScreen(
             state = DetailsState.Shown(
-                today = today,
+                day = AppDay(today, startsAt = LocalTime(4, 0)),
                 task = TaskRowState(TaskId("a"), "Submit visa form", Tier.MAIN, overdue = true),
                 details = TaskDetails("Submit visa form", notes = "The photo is in the folder"),
                 plannedDate = today
             ),
             onAction = {},
-            onEdit = {},
-            steps = StepActions({}, { _, _ -> }, {}),
+            onEdit = { _, _ -> },
+            steps = StepActions({ _, _ -> }, { _, _ -> }, {}),
             onBack = {}
         )
     }

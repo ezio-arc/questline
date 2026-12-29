@@ -17,6 +17,7 @@ import io.github.ezio4518.questline.core.model.PanelHealth
 import io.github.ezio4518.questline.feature.components.asScreenState
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -38,9 +39,9 @@ enum class SettingsGroup { BACKUP, CALENDAR, NOTICES, EDGE_PANEL, NOTCH, USAGE }
 data class AboutApp(
     val version: String,
     val hasWallpaperColors: Boolean,
-    val handleCanHide: Boolean = true,
-    val alarmsNeedPermission: Boolean = true,
-    val recordsScreens: Boolean = true,
+    val handleCanHide: Boolean,
+    val alarmsNeedPermission: Boolean,
+    val recordsScreens: Boolean,
     val groups: Set<SettingsGroup> = SettingsGroup.entries.toSet() - SettingsGroup.NOTCH
 ) {
     internal val noticeKinds: List<NoticeKind>
@@ -49,7 +50,10 @@ data class AboutApp(
         }
 }
 
-/** @property notSaved the last change got lost, for example because the phone's storage is full. */
+/**
+ * @property notSaved the last change got lost, for example because the phone's storage is full.
+ * @property hasNotch whether a display with a notch is connected to this Mac.
+ */
 @Immutable
 data class SettingsState(
     val settings: AppSettings,
@@ -58,21 +62,24 @@ data class SettingsState(
     val panelHealth: PanelHealth = PanelHealth(),
     val noticeHealth: NoticeHealth = NoticeHealth(),
     val calendar: CalendarState = CalendarState(CalendarSnapshot.Off),
-    val startsAtLogin: Boolean = false
+    val startsAtLogin: Boolean = false,
+    val hasNotch: Boolean = false
 )
 
 /**
  * A change is stored at once. There is no save button.
  *
  * @param loginItem only a Mac has one.
+ * @param hasNotch only a Mac can have one, and it goes away while the lid is closed.
  */
 class SettingsViewModel(
     private val repository: SettingsRepository,
     private val panelCare: PanelCare,
     private val noticeCare: NoticeCare,
-    private val calendar: CalendarFeed,
+    calendar: CalendarFeed,
     about: AboutApp,
     private val loginItem: LoginItem? = null,
+    hasNotch: Flow<Boolean> = flowOf(false),
     worker: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
     private val notSaved = MutableStateFlow(false)
@@ -88,9 +95,16 @@ class SettingsViewModel(
             SettingsState(settings, about, notSaved, panel, notices, calendar)
         }.combine(loginItem?.isOn ?: flowOf(false)) { state, startsAtLogin ->
             state.copy(startsAtLogin = startsAtLogin)
+        }.combine(hasNotch) { state, hasNotch ->
+            state.copy(hasNotch = hasNotch)
         }.asScreenState(viewModelScope, worker)
 
     fun askForPanel() = panelCare.askToShow()
+
+    fun turnPanel(isOn: Boolean) {
+        change { it.copy(panel = it.panel.answered(isOn)) }
+        if (isOn && !panelCare.health.value.isAllowed) askForPanel()
+    }
 
     fun openBatterySettings() = panelCare.openBatterySettings()
 
@@ -105,7 +119,6 @@ class SettingsViewModel(
     fun checkDevice() {
         panelCare.check()
         noticeCare.check()
-        calendar.check()
         loginItem?.check()
     }
 

@@ -86,5 +86,4 @@ private fun matchOf(word: String, range: IntRange, today: LocalDate): LineMatch?
         ?: AREA_WORDS[word]?.let { LineMatch(range, QuickAdd.Kind.AREA, it) }
 
 private val EVERY_DAY = RepeatRule(DayOfWeek.entries.toSet())
-private val WEEKDAYS =
-    RepeatRule(DayOfWeek.entries.toSet() - setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY))
+private val WEEKDAYS = RepeatRule(RepeatRule.WEEKDAYS)

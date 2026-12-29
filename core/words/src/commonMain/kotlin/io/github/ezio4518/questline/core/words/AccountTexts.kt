@@ -12,6 +12,8 @@ object AccountTexts {
     const val SIGN_IN = "Sign in with Google"
     const val SIGN_IN_AGAIN = "Sign in"
     const val SIGNING_IN = "Signing in…"
+    const val SIGNING_OUT = "Signing out…"
+    const val DELETING = "Deleting…"
     const val BACK_UP = "Back up now"
     const val RUNNING = "Backing up…"
     const val NOT_YET = "Not backed up yet"
@@ -37,13 +39,26 @@ object AccountTexts {
     const val NOT_REMOVED =
         "Nothing was removed, and you are still signed in, because the last changes couldn't be " +
             "backed up."
-    const val NOT_DELETED = "The account couldn't be deleted. Please try again when you are online."
+    const val DELETE_OFFLINE =
+        "The account couldn't be deleted. Please try again when you are online."
+    const val NOT_DELETED = "The account couldn't be deleted. Please try again later."
 
     const val SIGN_OUT = "Sign out"
     const val SIGN_OUT_QUESTION =
         "What about the tasks on this device? The backup stays either way."
     const val KEEP = "Keep them"
     const val REMOVE = "Remove them"
+    const val SIGN_OUT_AFTER_THE_END =
+        "The tasks stay on this device, because the last changes may not be in the backup. To " +
+            "remove them, sign in again first."
+
+    const val OTHER_ACCOUNT = "Another account"
+    const val USE_OTHER_ACCOUNT = "Use this account"
+
+    /** @param name null for an account without an address. */
+    fun otherAccountQuestion(name: String?): String =
+        "The tasks on this device belong to another account. If you go on, they also go into " +
+            "${name ?: "the one that you chose now"}, and the backup continues there."
 
     const val DELETE = "Delete account"
     const val DELETE_DETAIL = "Removes the backup from the server"

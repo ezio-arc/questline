@@ -10,6 +10,7 @@ import io.github.ezio4518.questline.core.model.EventTime
 import io.github.ezio4518.questline.core.model.Ritual
 import io.github.ezio4518.questline.core.model.Tier
 import io.github.ezio4518.questline.core.model.problem
+import io.github.ezio4518.questline.core.rules.AppDay
 import io.github.ezio4518.questline.core.rules.Now
 import io.github.ezio4518.questline.core.rules.State
 import io.github.ezio4518.questline.core.rules.allDayEvents
@@ -18,8 +19,8 @@ import io.github.ezio4518.questline.core.rules.doneToday
 import io.github.ezio4518.questline.core.rules.freeTime
 import io.github.ezio4518.questline.core.rules.mainQuestIsStacked
 import io.github.ezio4518.questline.core.rules.meetingsToday
-import io.github.ezio4518.questline.core.rules.openIn
 import io.github.ezio4518.questline.core.rules.openToday
+import io.github.ezio4518.questline.core.rules.openTomorrow
 import io.github.ezio4518.questline.core.rules.ritualFor
 import io.github.ezio4518.questline.core.rules.streak
 import io.github.ezio4518.questline.core.rules.upNext
@@ -27,11 +28,11 @@ import io.github.ezio4518.questline.core.rules.visibleStreak
 import io.github.ezio4518.questline.feature.components.Section
 import io.github.ezio4518.questline.feature.components.TaskRowState
 import io.github.ezio4518.questline.feature.components.UpNextState
+import io.github.ezio4518.questline.feature.components.detailOn
 import io.github.ezio4518.questline.feature.components.shownTitle
 import io.github.ezio4518.questline.feature.components.toRowState
 import kotlin.time.Duration
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.toLocalDateTime
 
 /**
  * Everything the Today screen shows, worked out already. The screen only draws it.
@@ -47,7 +48,7 @@ import kotlinx.datetime.toLocalDateTime
  */
 @Immutable
 data class TodayState(
-    val date: LocalDate,
+    val day: AppDay,
     val name: String?,
     val streak: Int?,
     val allDay: List<String>,
@@ -63,6 +64,8 @@ data class TodayState(
     val meetings: Int = 0,
     val tomorrow: List<TaskRowState> = emptyList()
 ) {
+    val date: LocalDate get() = day.date
+
     val isSwept: Boolean get() = mainTotal > 0 && mainDone == mainTotal
 
     /** The same day with the tasks of [area] alone, or with all of them for null. */
@@ -86,7 +89,7 @@ fun todayState(state: State, calendar: CalendarSnapshot, now: Now, name: String?
     val events = (calendar as? CalendarSnapshot.Connected)?.events
     val isStacked = mainQuestIsStacked(state.tasks, today, state.settings)
     return TodayState(
-        date = today,
+        day = now.day,
         name = name,
         streak = visibleStreak(streak(state.records, record)),
         allDay = allDayEvents(events.orEmpty(), today).map { it.shownTitle }.distinct(),
@@ -102,8 +105,7 @@ fun todayState(state: State, calendar: CalendarSnapshot, now: Now, name: String?
         done = state.tasks.doneToday(now).map { it.toRowState(today) },
         ritual = ritualFor(state, now),
         meetings = calendar.meetingsToday(now),
-        tomorrow = Tier.entries.flatMap { state.tasks.openIn(it, now.tomorrow) }
-            .map { it.toRowState(today) }
+        tomorrow = state.tasks.openTomorrow(now).map { it.toRowState(today) }
     )
 }
 
@@ -111,8 +113,8 @@ private fun EventItem.toUpNextState(now: Now): UpNextState? = (time as? EventTim
     UpNextState(
         link = EventLink(id, it.start, it.end),
         title = shownTitle,
-        start = it.start.toLocalDateTime(now.zone).time,
-        end = it.end.toLocalDateTime(now.zone).time,
-        untilStart = it.start - now.instant
+        detail = detailOn(now.today, now.zone),
+        untilStart = it.start - now.instant,
+        isOptional = optional
     )
 }

@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import io.github.ezio4518.questline.core.model.CalendarProblem
 import io.github.ezio4518.questline.core.model.Ritual
@@ -34,7 +35,7 @@ import io.github.ezio4518.questline.feature.components.tierList
 fun LockInScreen(
     state: LockInState,
     onAction: (TaskAction) -> Unit,
-    onAdd: (QuickAdd) -> Unit,
+    onAdd: (typed: QuickAdd, onFail: () -> Unit) -> Unit,
     onKeep: (TaskId) -> Unit,
     onFinish: () -> Unit,
     onClose: () -> Unit,
@@ -52,7 +53,7 @@ fun LockInScreen(
     val planned = plannedTimeText(state.plannedMin).takeIf { state.plannedMin > 0 }
     RitualFrame(
         title = words.rituals.name(Ritual.LOCK_IN),
-        detail = listOfNotNull(state.date.longText(), planned, state.free?.let(::freeTimeText))
+        detail = listOfNotNull(state.day.date.longText(), planned, state.free?.let(::freeTimeText))
             .joinToString(" · "),
         finish = words.rituals.lockInDone,
         onFinish = onFinish,
@@ -62,8 +63,10 @@ fun LockInScreen(
         listState = listState,
         aboveFinish = {
             // As wide as the button below it.
-            QuickAdder(state.date, onAdd, Modifier.padding(horizontal = Spacing.xl - Spacing.l))
-        }
+            QuickAdder(state.day, onAdd, Modifier.padding(horizontal = Spacing.xl - Spacing.l))
+        },
+        rows = remember(state) { state.tiers.flatMap { it.tasks } },
+        onAction = onAction
     ) {
         state.stackedCap?.let {
             item(key = "stacked", contentType = "stacked") {

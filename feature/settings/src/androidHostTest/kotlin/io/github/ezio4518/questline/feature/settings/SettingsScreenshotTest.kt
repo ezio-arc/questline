@@ -34,24 +34,33 @@ class SettingsScreenshotTest {
         notices: NoticeHealth = NoticeHealth(),
         calendar: CalendarState = CalendarState(CalendarSnapshot.Off),
         account: AccountState = AccountState(),
-        groups: Set<SettingsGroup> = AboutApp("", false).groups
+        about: AboutApp = ON_ANDROID,
+        updatesAreOff: Boolean = false,
+        hasNotch: Boolean = false
     ) = paparazzi.snapshot {
         QuestlineTheme(
             dark = settings.theme != ThemeMode.LIGHT,
             words = settings.wording.words
         ) {
-            val about = AboutApp("1.0", hasWallpaperColors = true, groups = groups)
-            val state = SettingsState(settings, about, notSaved, health, notices, calendar)
+            val state = SettingsState(
+                settings = settings,
+                about = about,
+                notSaved = notSaved,
+                panelHealth = health,
+                noticeHealth = notices,
+                calendar = calendar,
+                hasNotch = hasNotch
+            )
             SettingsScreen(
                 state = state,
                 onChange = {},
-                onPanelAsk = {},
-                onBatteryOpen = {},
+                panelActions = PanelActions(),
                 onNoticesOpen = {},
                 onAlarmsOpen = {},
                 onCalendarConnect = {},
                 onCalendarFix = {},
-                account = account
+                account = account,
+                onUpdatesAllow = {}.takeIf { updatesAreOff }
             )
         }
     }
@@ -69,6 +78,10 @@ class SettingsScreenshotTest {
         notSaved = true,
         notices = NoticeHealth(isAllowed = false, isExact = false)
     )
+
+    /** Without the groups in between, because the last one is below the end of the picture. */
+    @Test
+    fun updatesAreOff() = shoot(about = ON_ANDROID.copy(groups = emptySet()), updatesAreOff = true)
 
     @Test
     fun withTheHandle() {
@@ -106,9 +119,13 @@ class SettingsScreenshotTest {
 
     @Test
     fun onAMac() {
-        paparazzi.unsafeUpdateConfig(TALL.copy(screenHeight = 5000))
-        shoot(groups = SettingsGroup.entries.toSet() - SettingsGroup.EDGE_PANEL)
+        paparazzi.unsafeUpdateConfig(TALL.copy(screenHeight = 6200))
+        shoot(about = ON_A_MAC, hasNotch = true)
     }
+
+    /** Without the groups in between, so that the one of the Mac is in the picture. */
+    @Test
+    fun onAMacWithoutANotch() = shoot(about = ON_A_MAC.copy(groups = setOf(SettingsGroup.NOTCH)))
 
     @Test
     fun panelAndBackupArePaused() {
@@ -141,7 +158,29 @@ class SettingsScreenshotTest {
         shoot()
     }
 
+    @Test
+    fun handleWithTheLargestFont() {
+        paparazzi.unsafeUpdateConfig(TALL.copy(screenHeight = 12_000, fontScale = 2f))
+        shoot(AppSettings(panel = PanelSettings(isOn = true)), health = PanelHealth())
+    }
+
     private companion object {
+        val ON_ANDROID = AboutApp(
+            version = "1.0",
+            hasWallpaperColors = true,
+            handleCanHide = true,
+            alarmsNeedPermission = true,
+            recordsScreens = true
+        )
+        val ON_A_MAC = AboutApp(
+            version = "1.0",
+            hasWallpaperColors = false,
+            handleCanHide = false,
+            alarmsNeedPermission = false,
+            recordsScreens = false,
+            groups = SettingsGroup.entries.toSet() - SettingsGroup.EDGE_PANEL
+        )
+
         /** High enough for the whole list. */
         val TALL = DeviceConfig.PIXEL_6A.copy(screenHeight = 4900)
     }

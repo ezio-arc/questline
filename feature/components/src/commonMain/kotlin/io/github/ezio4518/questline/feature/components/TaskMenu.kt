@@ -11,6 +11,7 @@ import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
  *
  * @param description the one of [RowMenu].
  * @param offersDetails for a row that a tap may not open.
+ * @param moves the steps inside its tier.
  */
 @Composable
 fun TaskMenu(
@@ -19,11 +20,12 @@ fun TaskMenu(
     modifier: Modifier = Modifier,
     description: String? = null,
     state: RowMenuState = remember { RowMenuState() },
-    offersDetails: Boolean = false
+    offersDetails: Boolean = false,
+    moves: List<TaskAction.Move> = emptyList()
 ) {
     val words = QuestlineTheme.words
     val details = listOfNotNull(TaskAction.Open(task.id).takeIf { offersDetails })
-    val items = (details + task.menu).map { action ->
+    val items = (details + task.menu(moves)).map { action ->
         RowMenuItem(words.label(action), action.icon) { onAction(action) }
     }
     RowMenu(items, description, modifier, state)
@@ -35,9 +37,14 @@ private val TaskAction.icon: ImageVector
         is TaskAction.ChangeDone -> QuestlineIcons.Check
         is TaskAction.Push -> QuestlineIcons.Forward
         is TaskAction.PlanToday -> QuestlineIcons.Bolt
-        is TaskAction.PickDate -> QuestlineIcons.Event
+        is TaskAction.PickDate, is TaskAction.PlanFor -> QuestlineIcons.Event
         is TaskAction.SendToVault -> QuestlineIcons.Vault
-        is TaskAction.Move -> QuestlineIcons.Swap
+        is TaskAction.Move -> when (step) {
+            null -> QuestlineIcons.Swap
+            Direction.UP -> QuestlineIcons.Up
+            Direction.DOWN -> QuestlineIcons.Down
+        }
+
         is TaskAction.Duplicate -> QuestlineIcons.Copy
         is TaskAction.Delete -> QuestlineIcons.Delete
     }

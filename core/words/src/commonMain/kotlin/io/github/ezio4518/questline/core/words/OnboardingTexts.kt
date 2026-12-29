@@ -34,18 +34,19 @@ class OnboardingTexts internal constructor(private val words: Words) {
         Tier.BONUS to "Sort old photos"
     )
 
-    fun title(step: IntroStep): String = when (step) {
+    /** @param hasNotch without one, the panel of a Mac is a card below its menu bar. */
+    fun title(step: IntroStep, hasNotch: Boolean): String = when (step) {
         IntroStep.WELCOME -> "Questline"
         IntroStep.TIERS -> "What matters, on top"
         IntroStep.PANEL -> "One swipe away"
-        IntroStep.NOTCH -> "One look away"
+        IntroStep.NOTCH -> if (hasNotch) "One look away" else "One shortcut away"
         IntroStep.PUSHES -> "Nothing gets lost"
         IntroStep.RHYTHM -> "Your day"
         IntroStep.PHONE -> "What your device should allow"
         IntroStep.FIRST_TASK -> "What's the one thing you need to do today?"
     }
 
-    fun detail(step: IntroStep, isPhone: Boolean): String = when (step) {
+    fun detail(step: IntroStep, isPhone: Boolean, hasNotch: Boolean): String = when (step) {
         IntroStep.WELCOME -> {
             val place = if (isPhone) "one swipe away from any app" else "right beside any app"
             "A short list of what matters today, $place. Sign in to keep it safe, and the same " +
@@ -61,9 +62,13 @@ class OnboardingTexts internal constructor(private val words: Words) {
             "A thin handle sits at the edge of the screen, above any app. Swipe it in, tick " +
                 "something off, and go on."
 
-        IntroStep.NOTCH ->
+        IntroStep.NOTCH -> if (hasNotch) {
             "Your day lives in the notch. Move the pointer there, tick something off, and go on. " +
                 "⌃⌥Q opens it on every display."
+        } else {
+            "Press ⌃⌥Q in any app, and your day opens below the menu bar. Tick something off, " +
+                "and go on. The Q in the menu bar leads there too."
+        }
 
         IntroStep.PUSHES ->
             "Not today? Push it to tomorrow. The task counts every push, and after the third one " +

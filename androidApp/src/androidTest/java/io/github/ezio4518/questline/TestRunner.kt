@@ -1,0 +1,39 @@
+package io.github.ezio4518.questline
+
+import android.app.Application
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.SharedPreferences
+import androidx.test.runner.AndroidJUnitRunner
+import java.io.File
+
+private const val OF_THE_TESTS = "tests"
+
+/**
+ * Starts the app on files of its own. The tests delete every task, and on a phone where somebody
+ * uses the debug app, the login would even carry that to the other devices.
+ */
+class TestRunner : AndroidJUnitRunner() {
+    override fun newApplication(
+        loader: ClassLoader,
+        className: String,
+        context: Context
+    ): Application = super.newApplication(loader, className, FilesOfTheTests(context))
+}
+
+private class FilesOfTheTests(app: Context) : ContextWrapper(app) {
+    private fun ownName(name: String) = "$OF_THE_TESTS-$name"
+
+    private fun ownFolder(parent: File) = File(parent, OF_THE_TESTS).apply { mkdirs() }
+
+    override fun getFilesDir(): File = ownFolder(super.getFilesDir())
+
+    override fun getNoBackupFilesDir(): File = ownFolder(super.getNoBackupFilesDir())
+
+    override fun getDatabasePath(name: String): File = super.getDatabasePath(ownName(name))
+
+    override fun deleteDatabase(name: String): Boolean = super.deleteDatabase(ownName(name))
+
+    override fun getSharedPreferences(name: String, mode: Int): SharedPreferences =
+        super.getSharedPreferences(ownName(name), mode)
+}

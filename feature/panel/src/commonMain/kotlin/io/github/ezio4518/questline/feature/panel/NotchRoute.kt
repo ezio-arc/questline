@@ -74,7 +74,8 @@ fun NotchRoute(
                 message = message,
                 onUndo = promptsViewModel::undo,
                 onTimeUp = promptsViewModel::forget,
-                sideSpace = 0.dp
+                sideSpace = 0.dp,
+                isCovered = prompt != null
             )
         }
     }

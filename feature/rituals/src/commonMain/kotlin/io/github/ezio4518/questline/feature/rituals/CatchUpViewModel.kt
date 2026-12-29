@@ -5,10 +5,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.ezio4518.questline.core.data.CommandResult
 import io.github.ezio4518.questline.core.data.Quests
-import io.github.ezio4518.questline.core.data.Snapshot
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.TaskStatus
 import io.github.ezio4518.questline.core.rules.Command
+import io.github.ezio4518.questline.core.rules.State
 import io.github.ezio4518.questline.feature.components.Section
 import io.github.ezio4518.questline.feature.components.asScreenState
 import io.github.ezio4518.questline.feature.components.toRowState
@@ -32,11 +32,11 @@ data class CatchUpState(val today: LocalDate, val days: List<Section<LocalDate>>
 
 /** A task that went to another day, to the Vault or away is decided on. A done one stays to see. */
 internal fun catchUpState(
-    snapshot: Snapshot,
+    state: State,
+    today: LocalDate,
     tasksByDay: Map<LocalDate, List<TaskId>>
 ): CatchUpState {
-    val today = snapshot.now.today
-    val tasks = snapshot.state.tasks.associateBy { it.id }
+    val tasks = state.tasks.associateBy { it.id }
     val days = tasksByDay.map { (day, ids) ->
         val left = ids.mapNotNull(tasks::get).filter { task ->
             val isHere = task.plannedDate?.let { it <= today } ?: false
@@ -61,8 +61,8 @@ class CatchUpViewModel(
 
     /** On its way out, the page keeps the tasks that it had last. */
     val state: StateFlow<CatchUpState?> =
-        combine(quests.snapshots, missed.tasksByDay, isLeaving) { snapshot, tasksByDay, isLeaving ->
-            tasksByDay?.takeUnless { isLeaving }?.let { catchUpState(snapshot, it) }
+        combine(quests.snapshots, missed.tasksByDay, isLeaving) { (state, now), tasks, isLeaving ->
+            tasks?.takeUnless { isLeaving }?.let { catchUpState(state, now.today, it) }
         }.filterNotNull().asScreenState(viewModelScope, worker)
 
     /** To be called when the tasks are on the screen, also again. */

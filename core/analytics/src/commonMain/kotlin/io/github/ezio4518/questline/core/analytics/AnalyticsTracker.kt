@@ -2,6 +2,7 @@ package io.github.ezio4518.questline.core.analytics
 
 import io.github.ezio4518.questline.core.data.CalendarState
 import io.github.ezio4518.questline.core.data.CommandResult
+import io.github.ezio4518.questline.core.data.Decision
 import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.data.SettingsRepository
 import io.github.ezio4518.questline.core.model.CalendarProblem
@@ -11,6 +12,7 @@ import io.github.ezio4518.questline.core.model.IntroStep
 import io.github.ezio4518.questline.core.model.NoticeKind
 import io.github.ezio4518.questline.core.model.PanelProblem
 import io.github.ezio4518.questline.core.model.PhoneBrand
+import io.github.ezio4518.questline.core.rules.Command
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.flow.Flow
@@ -37,7 +39,10 @@ class AnalyticsTracker(
     fun startIn(scope: CoroutineScope) {
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             quests.results.collect { result ->
-                if (result is CommandResult.Saved) track(result.decision.events(result.surface))
+                if (result is CommandResult.Saved) {
+                    val opening = listOfNotNull(settings.firstOpening(result.decision))
+                    track(opening + result.decision.events(result.surface))
+                }
             }
         }
         scope.launch {
@@ -131,6 +136,18 @@ class AnalyticsTracker(
             events.forEach(analytics::track)
         }
     }
+}
+
+/**
+ * Only the first one of a day on this device. The day state of the rules can't tell which one that
+ * is, because it follows the user to other devices.
+ */
+private suspend fun SettingsRepository.firstOpening(decision: Decision): AnalyticsEvent? {
+    val now = settings.first()
+    val isCounted = !now.shareUsage || now.openingCountedOn == decision.today
+    if (decision.command != Command.OpenApp || isCounted) return null
+    val isNoted = update { it.copy(openingCountedOn = decision.today) }
+    return if (isNoted) AnalyticsEvent(EventName.APP_OPENED) else null
 }
 
 private val CalendarState.connection: Connection?

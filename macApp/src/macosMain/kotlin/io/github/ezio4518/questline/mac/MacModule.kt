@@ -15,6 +15,7 @@ import io.github.ezio4518.questline.core.connect.Web
 import io.github.ezio4518.questline.core.data.Backup
 import io.github.ezio4518.questline.core.data.CalendarFeed
 import io.github.ezio4518.questline.core.data.Connections
+import io.github.ezio4518.questline.core.data.DeviceEraser
 import io.github.ezio4518.questline.core.data.LoginItem
 import io.github.ezio4518.questline.core.data.NoticeCare
 import io.github.ezio4518.questline.core.data.OwnChanges
@@ -23,7 +24,7 @@ import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.data.RemoteStops
 import io.github.ezio4518.questline.core.data.StopSource
 import io.github.ezio4518.questline.core.data.Storage
-import io.github.ezio4518.questline.core.data.eraser
+import io.github.ezio4518.questline.core.data.Surface
 import io.github.ezio4518.questline.core.data.openSettingsRepository
 import io.github.ezio4518.questline.core.data.openStorage
 import io.github.ezio4518.questline.core.logging.Logger
@@ -130,7 +131,8 @@ internal val macModule = module {
     single { NoticesOnMac(get(), get(), get(), get(), get()) }
     single<LoginItem> { LoginItemOnMac(get()) }
     single { MissedDays(get()) }
-    viewModel { TodayViewModel(get(), get<CalendarFeed>().snapshots) }
+    single { Displays() }
+    viewModel { TodayViewModel(get(), get<CalendarFeed>().snapshots, Surface.APP) }
     viewModel { UpcomingViewModel(get(), get<CalendarFeed>().snapshots) }
     viewModel { VaultViewModel(get()) }
     viewModel { (id: TaskId) -> DetailsViewModel(id, get()) }
@@ -138,7 +140,8 @@ internal val macModule = module {
     viewModel { WrapUpViewModel(get()) }
     viewModel { CatchUpViewModel(get(), get(), get<AnalyticsTracker>()::catchUpShown) }
     viewModel { OpenRitual(get(), get()) }
-    viewModel { AccountViewModel(get(), get(), eraser(get(), get()), get()) }
+    single { DeviceEraser(get<Connections>(), get()) }
+    viewModel { AccountViewModel(get(), get(), get(), get(), get(), get()) }
     viewModel { ConnectionsViewModel(get()) }
     viewModel { InboxViewModel(get(), get(), get()) }
     viewModel {
@@ -148,15 +151,27 @@ internal val macModule = module {
             care = PhoneCare(NoEdgePanel, get()),
             saved = get(),
             onLeave = get<AnalyticsTracker>()::introStepLeft,
-            pages = IntroStep.ON_MAC
+            pages = IntroStep.ON_MAC,
+            hasNotch = get<Displays>().hasNotch
         )
     }
-    viewModel { SettingsViewModel(get(), NoEdgePanel, get(), get(), aboutApp(), get()) }
+    viewModel {
+        SettingsViewModel(
+            repository = get(),
+            panelCare = NoEdgePanel,
+            noticeCare = get(),
+            calendar = get(),
+            about = aboutApp(),
+            loginItem = get(),
+            hasNotch = get<Displays>().hasNotch
+        )
+    }
 }
 
 private fun aboutApp() = AboutApp(
     version = version,
     hasWallpaperColors = false,
+    handleCanHide = false,
     alarmsNeedPermission = false,
     recordsScreens = false,
     groups = SettingsGroup.entries.toSet() - SettingsGroup.EDGE_PANEL

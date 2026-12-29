@@ -14,8 +14,10 @@ import io.github.ezio4518.questline.core.words.text
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import kotlinx.datetime.LocalTime
 
+private val CAPS = Settings.MIN_MAIN_QUEST_CAP..Settings.MAX_MAIN_QUEST_CAP
+
 /** The times of the day that can be set. */
-private enum class DayTime { BOUNDARY, WAKE, SLEEP }
+internal enum class DayTime { BOUNDARY, WAKE, SLEEP }
 
 /** The times that the day is made of, and how much fits into its first tier. */
 @Composable
@@ -39,8 +41,8 @@ fun DayRows(
         NumberRow(
             title = texts.mainCap,
             value = settings.mainQuestCap,
-            range = Settings.MIN_MAIN_QUEST_CAP..Settings.MAX_MAIN_QUEST_CAP,
-            onValueChange = { cap -> onChange { it.copy(mainQuestCap = cap) } },
+            range = CAPS,
+            onStep = { step -> onChange { it.withCap(it.mainQuestCap + step) } },
             fewer = texts.fewer,
             more = texts.more,
             detail = texts.mainCapDetail
@@ -54,7 +56,8 @@ fun DayRows(
                 editing = null
                 onChange { it.with(time, picked) }
             },
-            onDismiss = { editing = null }
+            onDismiss = { editing = null },
+            message = texts.dayBoundaryLimit.takeIf { time == DayTime.BOUNDARY }
         )
     }
 }
@@ -71,8 +74,11 @@ private fun Settings.of(time: DayTime) = when (time) {
     DayTime.SLEEP -> sleep
 }
 
-private fun Settings.with(time: DayTime, value: LocalTime) = when (time) {
-    DayTime.BOUNDARY -> copy(dayBoundary = minOf(value, Settings.LATEST_DAY_BOUNDARY))
-    DayTime.WAKE -> copy(wake = value)
+private fun Settings.withCap(cap: Int) = copy(mainQuestCap = cap.coerceIn(CAPS))
+
+/** With the start of the day after the wake-up, the morning would still count as yesterday. */
+internal fun Settings.with(time: DayTime, value: LocalTime) = when (time) {
+    DayTime.BOUNDARY -> copy(dayBoundary = minOf(value, wake, Settings.LATEST_DAY_BOUNDARY))
+    DayTime.WAKE -> copy(wake = value, dayBoundary = minOf(dayBoundary, value))
     DayTime.SLEEP -> copy(sleep = value)
 }

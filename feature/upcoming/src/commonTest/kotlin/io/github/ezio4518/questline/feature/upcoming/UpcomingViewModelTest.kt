@@ -8,6 +8,8 @@ import io.github.ezio4518.questline.core.model.EventResponse
 import io.github.ezio4518.questline.core.model.EventTime
 import io.github.ezio4518.questline.core.model.EventType
 import io.github.ezio4518.questline.core.rules.Command
+import io.github.ezio4518.questline.core.rules.NewTask
+import io.github.ezio4518.questline.core.rules.TaskDetails
 import io.github.ezio4518.questline.core.rules.parseQuickAdd
 import io.github.ezio4518.questline.core.rules.toNewTask
 import io.github.ezio4518.questline.core.testing.FakeClock
@@ -17,6 +19,7 @@ import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
@@ -73,6 +76,40 @@ class UpcomingViewModelTest {
         val meetings = assertNotNull(viewModel.state.value).meetings
         val busy = meetings.filterValues { it.isNotEmpty() }.keys
         assertEquals(setOf(LocalDate(2026, 12, 25), LocalDate(2026, 12, 26)), busy)
+    }
+
+    @Test
+    fun aDayNeverLooksEmptyWhileNobodyKnows() = runTest(main) {
+        val clock = FakeClock(Instant.parse("2026-12-24T10:00:00Z"))
+        val quests = testQuests(InMemoryTaskRepository(), backgroundScope, clock)
+        val farAway = LocalDate(2027, 1, 10)
+        quests.send(Command.Add(NewTask(TaskDetails("Pay rent"), farAway)))
+        val calendar = MutableStateFlow<CalendarSnapshot>(CalendarSnapshot.Reading)
+        val viewModel = UpcomingViewModel(quests, calendar, main)
+        backgroundScope.launch { viewModel.state.collect() }
+        runCurrent()
+        assertEquals(emptyMap(), assertNotNull(viewModel.state.value).meetings)
+
+        calendar.value = CalendarSnapshot.Connected(emptyList())
+        runCurrent()
+        val read = assertNotNull(viewModel.state.value)
+        assertEquals(LocalDate(2026, 12, 31), read.lastRead)
+        assertEquals(read.days.map { it.key } - farAway, read.meetings.keys.toList())
+    }
+
+    @Test
+    fun oneMeetingInTwoCalendarsIsThereOnce() = runTest(main) {
+        val clock = FakeClock(Instant.parse("2026-12-24T10:00:00Z"))
+        val quests = testQuests(InMemoryTaskRepository(), backgroundScope, clock)
+        val mine = event("Call mum", "2026-12-25T10:00:00Z", "2026-12-25T11:00:00Z")
+        val copy = mine.copy(id = EventId("2"), calendarId = CalendarId("work"))
+        val calendar = flowOf(CalendarSnapshot.Connected(listOf(mine, copy), setOf(copy.id)))
+        val viewModel = UpcomingViewModel(quests, calendar, main)
+        backgroundScope.launch { viewModel.state.collect() }
+        runCurrent()
+
+        val meeting = assertNotNull(viewModel.state.value).meetings.values.flatten().single()
+        assertFalse(meeting.asksForTask)
     }
 
     @Test

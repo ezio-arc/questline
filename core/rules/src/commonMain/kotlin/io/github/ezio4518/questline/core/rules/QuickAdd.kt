@@ -27,11 +27,6 @@ data class QuickAdd(
     data class Token(val range: IntRange, val kind: Kind)
 
     enum class Kind { DATE, TIME, TIER, REPEAT, ESTIMATE, AREA }
-
-    companion object {
-        /** The tier that [marks] ask for, such as `!` or `??`. */
-        fun tierOf(marks: String): Tier = if ('!' in marks) Tier.MAIN else Tier.BONUS
-    }
 }
 
 /**
@@ -100,8 +95,10 @@ private fun splitMarks(range: IntRange, text: String): Pair<List<LineMatch>, Lin
     return ends.map { tierMatch(it, text) } to word
 }
 
-private fun tierMatch(range: IntRange, text: String): LineMatch =
-    LineMatch(range, QuickAdd.Kind.TIER, QuickAdd.tierOf(text.substring(range)))
+private fun tierMatch(range: IntRange, text: String): LineMatch {
+    val tier = if ('!' in text.substring(range)) Tier.MAIN else Tier.BONUS
+    return LineMatch(range, QuickAdd.Kind.TIER, tier)
+}
 
 private fun String.without(ranges: List<IntRange>): String =
     filterIndexed { index, _ -> ranges.none { index in it } }

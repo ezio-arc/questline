@@ -46,7 +46,7 @@ class RitualScreenshotTest {
     ) = LockInScreen(
         state = lockInState(day, kept = emptySet(), calendar),
         onAction = {},
-        onAdd = {},
+        onAdd = { _, _ -> },
         onKeep = {},
         onFinish = {},
         onClose = {},
@@ -111,10 +111,12 @@ class RitualScreenshotTest {
     @Composable
     private fun CatchUp() {
         val ids = day.state.tasks.map { it.id }
-        val before = day.now.today.minus(3, DateTimeUnit.DAY)
+        val today = day.now.today
+        val before = today.minus(3, DateTimeUnit.DAY)
         val later = before.plus(1, DateTimeUnit.DAY)
+        val tasksByDay = mapOf(before to ids.take(2), later to ids.subList(2, 5))
         CatchUpScreen(
-            state = catchUpState(day, mapOf(before to ids.take(2), later to ids.subList(2, 5))),
+            state = catchUpState(day.state, today, tasksByDay),
             onAction = {},
             onMoveAll = {},
             onVaultAll = {},
@@ -136,9 +138,10 @@ class RitualScreenshotTest {
 
     @Test
     fun catchUpWithNothingLeftToDecide() = shoot {
+        val today = day.now.today
         val done = day.state.tasks.filter { it.status is TaskStatus.Done }.map { it.id }
         CatchUpScreen(
-            state = catchUpState(day, mapOf(day.now.today.minus(3, DateTimeUnit.DAY) to done)),
+            state = catchUpState(day.state, today, mapOf(today.minus(3, DateTimeUnit.DAY) to done)),
             onAction = {},
             onMoveAll = {},
             onVaultAll = {},

@@ -31,7 +31,6 @@ private val fromPostHog = setOf(
     "\$screen_height",
     "\$screen_density",
     "\$is_emulator",
-    "\$session_id",
     "\$lib",
     "\$lib_version",
     "\$process_person_profile",

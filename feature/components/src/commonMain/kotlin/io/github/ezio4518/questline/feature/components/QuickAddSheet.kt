@@ -22,8 +22,11 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -33,33 +36,42 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.ezio4518.questline.core.model.Area
+import io.github.ezio4518.questline.core.rules.AppDay
 import io.github.ezio4518.questline.core.rules.QuickAdd
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.Spacing
-import kotlinx.datetime.LocalDate
+import kotlinx.coroutines.launch
 
 /**
  * The bar at the bottom of a screen, and the sheet that it opens.
  *
- * @param hint says where a task goes when no day is typed.
+ * @param onAdd gets what to do when nothing could be saved: the sheet is back with the same text.
+ * @param isForVault where a task goes when no day is typed.
  * @param area chosen in the form at first.
  */
 @Composable
 fun QuickAdder(
-    today: LocalDate,
-    onAdd: (QuickAdd) -> Unit,
+    today: AppDay,
+    onAdd: (typed: QuickAdd, onFail: () -> Unit) -> Unit,
     modifier: Modifier = Modifier,
-    hint: String = QuestlineTheme.words.quickAddDefault,
+    isForVault: Boolean = false,
     area: Area? = null
 ) {
     var isAdding by rememberSaveable { mutableStateOf(false) }
+    var input by rememberSaveable(stateSaver = QuickAddInput.Saver) {
+        mutableStateOf(QuickAddInput())
+    }
+    var failures by remember { mutableIntStateOf(0) }
     val cursor = LocalRowCursor.current
     fun close() {
         isAdding = false
         cursor?.listen()
     }
     QuickAddBar(
-        onClick = { isAdding = true },
+        onClick = {
+            input = QuickAddInput(area = area)
+            isAdding = true
+        },
         modifier = modifier
             .background(MaterialTheme.colorScheme.background)
             .windowInsetsPadding(
@@ -69,16 +81,23 @@ fun QuickAdder(
             .padding(horizontal = Spacing.l, vertical = Spacing.m)
     )
     if (isAdding) {
-        QuickAddSheet(
-            today = today,
-            hint = hint,
-            onAdd = {
-                close()
-                onAdd(it)
-            },
-            onDismiss = ::close,
-            start = QuickAddInput(area = area)
-        )
+        // The sheet that slid out stays out, so each failure needs a new one.
+        key(failures) {
+            InputSheet(
+                input = input,
+                onInputChange = { input = it },
+                today = today,
+                onAdd = {
+                    close()
+                    onAdd(it) {
+                        failures++
+                        isAdding = true
+                    }
+                },
+                onDismiss = ::close,
+                isForVault = isForVault
+            )
+        }
     }
 }
 
@@ -113,33 +132,55 @@ fun QuickAddBar(onClick: () -> Unit, modifier: Modifier = Modifier) {
  *
  * @param start stands in the field at first.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuickAddSheet(
-    today: LocalDate,
+    today: AppDay,
     onAdd: (QuickAdd) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    hint: String = QuestlineTheme.words.quickAddDefault,
     start: QuickAddInput = QuickAddInput()
 ) {
     var input by rememberSaveable(stateSaver = QuickAddInput.Saver) {
         mutableStateOf(start)
     }
+    InputSheet(input, { input = it }, today, onAdd, onDismiss, modifier)
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun InputSheet(
+    input: QuickAddInput,
+    onInputChange: (QuickAddInput) -> Unit,
+    today: AppDay,
+    onAdd: (QuickAdd) -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    isForVault: Boolean = false
+) {
     val focus = remember { FocusRequester() }
+    val scope = rememberCoroutineScope()
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var isClosing by remember { mutableStateOf(false) }
+
+    // It slides out first, and [then] also comes when the screen goes away during that.
+    fun close(then: () -> Unit) {
+        if (isClosing) return
+        isClosing = true
+        scope.launch { sheet.hide() }.invokeOnCompletion { then() }
+    }
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         modifier = modifier,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        sheetState = sheet,
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
     ) {
         QuickAddForm(
             input = input,
             today = today,
-            onInputChange = { input = it },
-            onAdd = onAdd,
-            onCancel = onDismiss,
-            hint = hint,
+            onInputChange = onInputChange,
+            onAdd = { typed -> close { onAdd(typed) } },
+            onCancel = { close(onDismiss) },
+            isForVault = isForVault,
             modifier = Modifier.padding(bottom = Spacing.l),
             fieldModifier = Modifier.focusRequester(focus)
         )

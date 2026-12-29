@@ -10,12 +10,13 @@ import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.Tier
 import io.github.ezio4518.questline.core.model.events
 import io.github.ezio4518.questline.core.model.problem
+import io.github.ezio4518.questline.core.rules.AppDay
 import io.github.ezio4518.questline.core.rules.carriedOver
 import io.github.ezio4518.questline.core.rules.doneToday
 import io.github.ezio4518.questline.core.rules.freeTime
 import io.github.ezio4518.questline.core.rules.mainQuestIsStacked
-import io.github.ezio4518.questline.core.rules.openIn
 import io.github.ezio4518.questline.core.rules.openToday
+import io.github.ezio4518.questline.core.rules.openTomorrow
 import io.github.ezio4518.questline.core.rules.pushLeadsToMain
 import io.github.ezio4518.questline.core.rules.unfinishedToday
 import io.github.ezio4518.questline.feature.components.MeetingState
@@ -38,7 +39,7 @@ import kotlinx.datetime.LocalDate
  */
 @Immutable
 data class LockInState(
-    val date: LocalDate,
+    val day: AppDay,
     val carried: List<TaskRowState>,
     val tiers: List<Section<Tier>>,
     val plannedMin: Int,
@@ -73,7 +74,7 @@ internal fun lockInState(
     val tasks = state.tasks
     val carried = tasks.carriedOver(today).filterNot { it.id in kept }
     return LockInState(
-        date = today,
+        day = now.day,
         carried = carried.toRows(today),
         tiers = listOf(Tier.MAIN, Tier.SIDE).map { tier ->
             Section(tier, (tasks.openToday(tier, today) - carried.toSet()).toRows(today))
@@ -107,7 +108,7 @@ internal fun wrapUpState(snapshot: Snapshot): WrapUpState {
         date = now.today,
         done = tasks.doneToday(now).toRows(now.today),
         open = open.toRows(now.today),
-        tomorrow = Tier.entries.flatMap { tasks.openIn(it, now.tomorrow) }.toRows(now.today),
+        tomorrow = tasks.openTomorrow(now).toRows(now.today),
         onTheWayToMain = open.filter { pushLeadsToMain(it, snapshot.state) }.map { it.id }.toSet()
     )
 }

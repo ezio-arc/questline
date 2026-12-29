@@ -5,6 +5,8 @@ import io.github.ezio4518.questline.core.data.Snapshot
 import io.github.ezio4518.questline.core.model.ChecklistItem
 import io.github.ezio4518.questline.core.model.PushEvent
 import io.github.ezio4518.questline.core.model.TaskId
+import io.github.ezio4518.questline.core.model.TaskStatus
+import io.github.ezio4518.questline.core.rules.AppDay
 import io.github.ezio4518.questline.core.rules.TaskDetails
 import io.github.ezio4518.questline.core.rules.details
 import io.github.ezio4518.questline.core.rules.of
@@ -14,7 +16,7 @@ import kotlinx.datetime.LocalDate
 
 @Immutable
 sealed interface DetailsState {
-    /** The task was deleted. */
+    /** The task was deleted or let go. */
     data object Gone : DetailsState
 
     /**
@@ -22,20 +24,25 @@ sealed interface DetailsState {
      * @property pushes the latest one first.
      */
     data class Shown(
-        val today: LocalDate,
+        val day: AppDay,
         val task: TaskRowState,
         val details: TaskDetails,
         val plannedDate: LocalDate?,
         val steps: List<ChecklistItem> = emptyList(),
         val pushes: List<PushEvent> = emptyList()
-    ) : DetailsState
+    ) : DetailsState {
+        val today: LocalDate get() = day.date
+
+        val plannedDay: AppDay? get() = plannedDate?.let { day.copy(date = it) }
+    }
 }
 
 internal fun detailsState(id: TaskId, snapshot: Snapshot, pushes: List<PushEvent>): DetailsState {
     val (state, now) = snapshot
-    val task = state.tasks.find { it.id == id } ?: return DetailsState.Gone
+    val task = state.tasks.find { it.id == id }?.takeIf { it.status !is TaskStatus.Dropped }
+        ?: return DetailsState.Gone
     return DetailsState.Shown(
-        today = now.today,
+        day = now.day,
         task = task.toRowState(now.today),
         details = task.details,
         plannedDate = task.plannedDate,

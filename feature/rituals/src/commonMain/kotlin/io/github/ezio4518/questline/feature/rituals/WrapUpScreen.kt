@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import io.github.ezio4518.questline.core.model.Ritual
 import io.github.ezio4518.questline.core.model.Tier
@@ -35,7 +36,9 @@ fun WrapUpScreen(
         onFinish = onFinish,
         onClose = onClose,
         messageBar = messageBar,
-        modifier = modifier
+        modifier = modifier,
+        rows = remember(state) { state.done + state.open + state.tomorrow },
+        onAction = onAction.withoutMoves()
     ) {
         if (state.done.isNotEmpty()) {
             heading("done", "${words.doneToday} · ${state.done.size}")

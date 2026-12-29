@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import io.github.ezio4518.questline.core.data.CalendarState
+import io.github.ezio4518.questline.core.model.CalendarId
 import io.github.ezio4518.questline.core.model.CalendarProblem
+import io.github.ezio4518.questline.core.model.CalendarSettings
 import io.github.ezio4518.questline.core.model.CalendarSnapshot
 import io.github.ezio4518.questline.core.words.CalendarTexts
 import io.github.ezio4518.questline.feature.components.CalendarNotice
@@ -57,10 +59,20 @@ private fun Calendars(calendar: CalendarState, onChange: OnChange) {
             title = info.name,
             checked = info.id in calendar.chosen,
             onCheckedChange = { on ->
-                val ids = if (on) calendar.chosen + info.id else calendar.chosen - info.id
-                onChange { it.copy(calendar = it.calendar.choose(ids)) }
+                onChange { it.copy(calendar = it.calendar.turn(info.id, on, calendar)) }
             },
             detail = info.account.takeIf { it != info.name }
         )
     }
+}
+
+/** The user can tap again before the screen shows the last tap, so the stored choice comes first. */
+internal fun CalendarSettings.turn(
+    id: CalendarId,
+    isOn: Boolean,
+    calendar: CalendarState
+): CalendarSettings {
+    val known = calendar.calendars.map { it.id }.toSet()
+    val picked = chosen.orEmpty().intersect(known).ifEmpty { calendar.chosen }
+    return choose(if (isOn) picked + id else picked - id)
 }

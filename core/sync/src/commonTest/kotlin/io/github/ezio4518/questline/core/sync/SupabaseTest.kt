@@ -13,6 +13,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Clock
@@ -218,12 +219,41 @@ class SupabaseTest {
         signIn()
         auth = { throw IOException("no network") }
 
-        account.signOut()
-
+        val ended = assertNotNull(account.signOut())
         assertNull(memory.saved)
+        account.logOut(ended)
+
         assertNull(account.session.first())
         assertEquals("/auth/v1/logout?scope=local", asked.last().url.encodedPathAndQuery)
         assertEquals(SyncProblem.SIGNED_OUT, problem { client.pull(0) })
+    }
+
+    @Test
+    fun theLoginStaysWhenTheDeviceIsNotReadyToLeave() = runTest {
+        signIn()
+        assertNull(account.signOut(leave = { false }))
+        assertEquals("me", account.session.first()?.userId)
+    }
+
+    @Test
+    fun anotherAccountTakesThePlaceOfTheOldOneOnlyWhenItIsWanted() = runTest {
+        signIn()
+        val old = memory.saved
+        auth = { respond(login("other").replace(""""id":"me"""", """"id":"you"""")) }
+        val asksFor = mutableListOf<String>()
+        suspend fun signInAs(isWanted: Boolean) =
+            account.signIn(GoogleProof.Token("google-token", "nonce")) { user ->
+                asksFor += user.id
+                isWanted
+            }
+
+        assertNull(signInAs(isWanted = false))
+        assertEquals(old, memory.saved)
+        assertEquals("/auth/v1/logout?scope=local", asked.last().url.encodedPathAndQuery)
+
+        assertEquals("you", signInAs(isWanted = true)?.id)
+        assertEquals("you", memory.saved?.userId)
+        assertEquals(listOf("you", "you"), asksFor)
     }
 
     /** The server refuses the old token, and the login would live on there. */
@@ -232,7 +262,7 @@ class SupabaseTest {
         signIn()
         now += 2.hours
 
-        account.signOut()
+        account.logOut(assertNotNull(account.signOut()))
 
         assertEquals("/auth/v1/logout?scope=local", asked.last().url.encodedPathAndQuery)
         assertEquals("access2", asked.last().token)

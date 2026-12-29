@@ -20,6 +20,9 @@ private const val SOON = "update-check-soon"
 private const val EVERY_HOURS = 6L
 private const val RETRY_MINUTES = 10L
 
+/** After these, the next regular check has to do. */
+private const val MAX_TRIES = 5
+
 /** Who only looks something up in another app is back before this. */
 private const val AFTER_LEAVING_MINUTES = 1L
 
@@ -29,8 +32,10 @@ class UpdateCheck(context: Context, parameters: WorkerParameters) :
     KoinComponent {
     private val updates: Updates by inject()
 
-    override suspend fun doWork(): Result =
-        if (updates.download() && updates.installQuietly()) Result.success() else Result.retry()
+    override suspend fun doWork(): Result {
+        val isDone = updates.download() && updates.installQuietly()
+        return if (isDone || runAttemptCount >= MAX_TRIES) Result.success() else Result.retry()
+    }
 
     /** Both read from disk, so not on the main thread. */
     companion object {

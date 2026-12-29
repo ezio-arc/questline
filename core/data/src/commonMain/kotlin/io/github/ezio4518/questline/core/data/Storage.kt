@@ -34,6 +34,8 @@ class Storage internal constructor(
     val sync: SyncStore = RoomSyncStore(database, settings, clock)
     private val tables = syncedTables(database, settings, clock)
 
+    fun close() = database.close()
+
     /**
      * Every task that isn't deleted, the finished ones of long ago too. Day by day in the user's own
      * order, and the Vault last.
@@ -63,8 +65,13 @@ class Storage internal constructor(
         return prettyJson.encodeToString(JsonObject(about + rows))
     }
 
-    /** Removes every task and every item of the inbox from this phone. The settings stay. */
-    suspend fun erase() = database.withWriteTransaction {
+    /**
+     * Removes every task and every item of the inbox from this phone. The settings stay.
+     *
+     * @return false when the server doesn't have all of it yet. Then nothing was removed.
+     */
+    suspend fun erase(): Boolean = database.withWriteTransaction {
+        if (sync.changes().any { it.key.kind != SETTINGS }) return@withWriteTransaction false
         database.syncDao().deleteBases()
         with(database.eraseDao()) {
             // Children first, because of the foreign keys.
@@ -76,5 +83,6 @@ class Storage internal constructor(
             eraseDay()
             eraseState()
         }
+        true
     }
 }

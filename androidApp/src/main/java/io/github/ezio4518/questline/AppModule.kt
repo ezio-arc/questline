@@ -12,6 +12,7 @@ import io.github.ezio4518.questline.core.connect.Web
 import io.github.ezio4518.questline.core.data.Backup
 import io.github.ezio4518.questline.core.data.CalendarFeed
 import io.github.ezio4518.questline.core.data.Connections
+import io.github.ezio4518.questline.core.data.DeviceEraser
 import io.github.ezio4518.questline.core.data.NoticeCare
 import io.github.ezio4518.questline.core.data.OwnChanges
 import io.github.ezio4518.questline.core.data.PanelCare
@@ -21,7 +22,6 @@ import io.github.ezio4518.questline.core.data.RemoteStops
 import io.github.ezio4518.questline.core.data.StopSource
 import io.github.ezio4518.questline.core.data.Storage
 import io.github.ezio4518.questline.core.data.Surface
-import io.github.ezio4518.questline.core.data.eraser
 import io.github.ezio4518.questline.core.data.openSettingsRepository
 import io.github.ezio4518.questline.core.data.openStorage
 import io.github.ezio4518.questline.core.logging.Logger
@@ -82,7 +82,7 @@ import io.github.ezio4518.questline.system.SystemAlarm
 import io.github.ezio4518.questline.system.TimeInSleep
 import io.github.ezio4518.questline.system.TitlesOnPhone
 import io.github.ezio4518.questline.update.ReleaseFeed
-import io.github.ezio4518.questline.update.Updates
+import io.github.ezio4518.questline.update.updatesOnAndroid
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -141,7 +141,14 @@ val appModule = module {
     single { RemoteStops(get(), get(), TimeInSleep) }
     single {
         val context = androidContext()
-        Updates(context, ReleaseFeed(RELEASES), context.versionCode(), get(), PanelService::isOpen)
+        updatesOnAndroid(
+            context = context,
+            feed = ReleaseFeed(RELEASES),
+            installed = context.versionCode(),
+            logger = get(),
+            answers = get(),
+            isPanelInUse = PanelService::isInUse
+        )
     }
     single { AnalyticsTracker(get(), get(), get()) }
     single { ScreenRecording(get(), get()) }
@@ -160,7 +167,7 @@ val appModule = module {
     single { NoticeEngine(get(), get(), get<CalendarFeed>().snapshots, get(), get(), get()) }
     single { MissedDays(get()) }
     single { aboutApp(androidContext()) }
-    viewModel { TodayViewModel(get(), get<CalendarFeed>().snapshots) }
+    viewModel { TodayViewModel(get(), get<CalendarFeed>().snapshots, Surface.APP) }
     viewModel { UpcomingViewModel(get(), get<CalendarFeed>().snapshots) }
     viewModel { VaultViewModel(get()) }
     viewModel { (id: TaskId) -> DetailsViewModel(id, get()) }
@@ -169,7 +176,8 @@ val appModule = module {
     viewModel { CatchUpViewModel(get(), get(), get<AnalyticsTracker>()::catchUpShown) }
     viewModel { OpenRitual(get(), get()) }
     viewModel { PromptsViewModel(get(), get(), Surface.APP) }
-    viewModel { AccountViewModel(get(), get(), eraser(get(), get()), get()) }
+    single { DeviceEraser(get<Connections>(), get()) }
+    viewModel { AccountViewModel(get(), get(), get(), get(), get(), get()) }
     viewModel { ConnectionsViewModel(get()) }
     viewModel { InboxViewModel(get(), get(), get()) }
     viewModel {
@@ -188,5 +196,6 @@ private fun aboutApp(context: Context) = AboutApp(
     version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty(),
     hasWallpaperColors = hasWallpaperColors,
     handleCanHide = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R,
-    alarmsNeedPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    alarmsNeedPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+    recordsScreens = true
 )

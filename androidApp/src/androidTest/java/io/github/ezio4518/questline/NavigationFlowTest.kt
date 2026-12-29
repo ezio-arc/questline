@@ -1,5 +1,6 @@
 package io.github.ezio4518.questline
 
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -64,11 +65,10 @@ class NavigationFlowTest {
     fun aLowerLimitWarnsOnToday() {
         open("Settings")
         app.waitForText("Main Quest limit")
-        repeat(3) {
-            app.onNode(hasContentDescription("Fewer")).performClick()
-            app.waitForIdle()
+        for (limit in listOf("4", "3")) {
+            app.onNode(hasContentDescription("Fewer, Main Quest limit")).performClick()
+            app.waitForText(limit)
         }
-        app.waitForText("3")
         data.changeTo("Order protein") { copy(tier = Tier.MAIN) }
 
         open("Today")
@@ -101,12 +101,25 @@ class NavigationFlowTest {
     @Test
     fun aNewTimeShowsUp() {
         open("Settings")
-        app.waitForText("Day starts at")
-        app.onNodeWithText("Day starts at").performClick()
-        app.onNodeWithText("PM").performClick()
+        app.waitForText("Sleep")
+        app.onNodeWithText("Sleep").performClick()
+        app.onNodeWithText("AM").performClick()
         app.onNodeWithText("Done").performClick()
 
-        app.waitForText("4:00 pm")
+        app.waitForText("11:30 am")
+    }
+
+    @Test
+    fun aTimeCanBeSavedWithThePhoneTurned() {
+        open("Settings")
+        app.waitForText("Day starts at")
+        app.onNodeWithText("Day starts at").performClick()
+        app.waitForText("Done")
+
+        app.turnThePhone()
+
+        app.onNodeWithText("Done").assertIsDisplayed().performClick()
+        app.onNodeWithText("Done").assertDoesNotExist()
     }
 
     @Test

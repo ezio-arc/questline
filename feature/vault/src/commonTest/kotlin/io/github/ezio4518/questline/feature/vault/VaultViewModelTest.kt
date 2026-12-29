@@ -1,5 +1,6 @@
 package io.github.ezio4518.questline.feature.vault
 
+import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.rules.parseQuickAdd
 import io.github.ezio4518.questline.core.testing.FakeClock
 import io.github.ezio4518.questline.core.testing.InMemoryTaskRepository
@@ -35,8 +36,8 @@ class VaultViewModelTest {
     @Test
     fun aTaskWithoutADayStaysHereAndCanBeFound() = runTest(main) {
         val clock = FakeClock(Instant.parse("2026-12-24T10:00:00Z"))
-        val viewModel =
-            VaultViewModel(testQuests(InMemoryTaskRepository(), backgroundScope, clock), main)
+        val quests = testQuests(InMemoryTaskRepository(), backgroundScope, clock)
+        val viewModel = VaultViewModel(quests, main)
         backgroundScope.launch { viewModel.state.collect() }
 
         for (typed in listOf("Learn Kannada", "Pay rent tmrw", "Backup photos")) {
@@ -50,5 +51,11 @@ class VaultViewModelTest {
         assertEquals(listOf("Learn Kannada"), vault.matching(" kann ").map { it.title })
         assertEquals(vault.tasks, vault.matching("  "))
         assertEquals(emptyList(), vault.matching("rent"))
+
+        val id = vault.tasks.last().id
+        quests.send(Command.Edit(id) { it.copy(notes = "The book with the audio files") })
+        runCurrent()
+        val found = assertNotNull(viewModel.state.value).matching("AUDIO")
+        assertEquals(listOf("Learn Kannada"), found.map { it.title })
     }
 }

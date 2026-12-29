@@ -16,5 +16,8 @@ kotlin {
         commonTest.dependencies {
             implementation(project(":core:testing"))
         }
+        macosTest.dependencies {
+            implementation(libs.compose.ui.test)
+        }
     }
 }
