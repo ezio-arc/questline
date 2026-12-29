@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.retryWhen
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import okio.Path.Companion.toPath
 
@@ -156,7 +157,8 @@ private fun MutablePreferences.put(key: Preferences.Key<*>, value: Any?) {
 private fun AppSettings.toPreferences(): Map<Preferences.Key<*>, Any> =
     mutablePreferencesOf().also { it.save(this) }.asMap()
 
-private val ON_THIS_DEVICE: Set<Preferences.Key<*>> = setOf(Keys.intro, CalendarKeys.asked)
+private val ON_THIS_DEVICE: Set<Preferences.Key<*>> =
+    setOf(Keys.intro, Keys.openingCountedOn, CalendarKeys.asked)
 
 private object Keys {
     val dayBoundary = stringPreferencesKey("day_boundary")
@@ -170,6 +172,7 @@ private object Keys {
     val wording = stringPreferencesKey("wording")
     val shareUsage = booleanPreferencesKey("share_usage")
     val intro = stringPreferencesKey("intro")
+    val openingCountedOn = stringPreferencesKey("opening_counted_on")
 }
 
 /** A value that this version doesn't know, for example from a newer one, becomes the default. */
@@ -194,7 +197,8 @@ private fun Preferences.toModel(): AppSettings {
         notch = toNotchSettings(),
         calendar = toCalendarSettings(),
         mutedNotices = toMutedNotices(),
-        intro = Intro.entries.find { it.name == this[Keys.intro] } ?: default.intro
+        intro = Intro.entries.find { it.name == this[Keys.intro] } ?: default.intro,
+        openingCountedOn = this[Keys.openingCountedOn]?.let(LocalDate.Formats.ISO::parseOrNull)
     )
 }
 
@@ -213,6 +217,7 @@ private fun MutablePreferences.save(settings: AppSettings) {
     this[Keys.wording] = settings.wording.name
     this[Keys.shareUsage] = settings.shareUsage
     this[Keys.intro] = settings.intro.name
+    settings.openingCountedOn?.let { this[Keys.openingCountedOn] = it.toString() }
     saveMuted(settings.mutedNotices)
     savePanel(settings.panel)
     saveNotch(settings.notch)

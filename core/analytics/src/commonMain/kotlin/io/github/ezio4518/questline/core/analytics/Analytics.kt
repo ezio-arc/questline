@@ -20,6 +20,7 @@ class AnalyticsEvent internal constructor(name: EventName, properties: Propertie
 
 /** The names of section 10 of the product spec, and a few more that `docs/observability.md` lists. */
 internal enum class EventName {
+    APP_OPENED,
     TASK_CREATED,
     TASK_COMPLETED,
     TASK_PUSHED,

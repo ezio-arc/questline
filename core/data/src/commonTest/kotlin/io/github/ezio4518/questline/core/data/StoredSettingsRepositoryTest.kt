@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import okio.FileSystem
 import okio.Path
@@ -68,6 +69,7 @@ private val CHANGED = AppSettings(
     wording = WordingMode.CLASSIC,
     shareUsage = false,
     intro = Intro.OPEN,
+    openingCountedOn = LocalDate(2026, 12, 24),
     notch = NotchSettings(showsDay = false, opensInFullScreen = true),
     panel = PanelSettings(
         isOn = true,
@@ -187,7 +189,7 @@ class StoredSettingsRepositoryTest {
         start { it.update { CHANGED } }
 
         val keys = edit(device).asMap().keys.map { it.name }.toSet()
-        assertEquals(setOf("intro", "calendar_asked_events"), keys)
+        assertEquals(setOf("intro", "opening_counted_on", "calendar_asked_events"), keys)
         assertEquals(emptySet(), edit(shared).asMap().keys.map { it.name }.intersect(keys))
     }
 
