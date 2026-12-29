@@ -2,7 +2,6 @@ package io.github.ezio4518.questline
 
 import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.data.SettingsRepository
-import io.github.ezio4518.questline.core.data.Storage
 import io.github.ezio4518.questline.core.data.TaskRepository
 import io.github.ezio4518.questline.core.model.AppSettings
 import io.github.ezio4518.questline.core.model.Intro
@@ -30,7 +29,7 @@ class SampleTasks(private val isNewUser: Boolean = false) : ExternalResource() {
         GlobalContext.get().get<SettingsRepository>().update {
             AppSettings(intro = if (isNewUser) Intro.UNKNOWN else Intro.DONE)
         }
-        GlobalContext.get().get<Storage>().erase()
+        for (task in quests.snapshots.first().state.tasks) quests.send(Command.Delete(task.id))
         quests.send(Command.OpenApp)
         // The rule draws nothing new until the activity is open, which waits for its first content.
         GlobalContext.get().get<FirstLook>().settings.first { it != null }
