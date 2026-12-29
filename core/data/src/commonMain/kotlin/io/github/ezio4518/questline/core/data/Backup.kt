@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** How often to [Backup.follow] while the user looks at the list. */
@@ -29,6 +30,9 @@ val WHILE_LOOKING = 10.seconds
 
 /** A user who opens the app offline must not wait for long. */
 private val LONGEST_WAIT = 3.seconds
+
+/** The answer comes from another service, which can be slow or blocked while our server is not. */
+private val LONGEST_WAIT_FOR_STOPS = 1.seconds
 
 /** A problem that the next look won't solve, such as an app that is too old. */
 private val AFTER_A_PROBLEM = 5.minutes
@@ -127,12 +131,18 @@ class Backup(
         }
     }
 
+    /** An answer that comes too late for this sync counts for the next one. */
+    private suspend fun askForStops() {
+        val question = scope.launch { stops.refresh() }
+        withTimeoutOrNull(LONGEST_WAIT_FOR_STOPS) { question.join() }
+    }
+
     private suspend fun run(): SyncOutcome? {
         val userId = account.session.first()?.userId ?: return null
         progress.update { it.copy(running = it.running + 1) }
         var outcome: SyncOutcome? = null
         try {
-            stops.refresh()
+            askForStops()
             outcome = if (stops.isStopped(Stoppable.SYNC)) {
                 SyncOutcome.Failed(SyncProblem.PAUSED)
             } else {

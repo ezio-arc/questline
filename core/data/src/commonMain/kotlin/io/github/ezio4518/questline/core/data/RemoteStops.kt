@@ -2,6 +2,7 @@ package io.github.ezio4518.questline.core.data
 
 import kotlin.concurrent.Volatile
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.TimeMark
 import kotlin.time.TimeSource
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -14,6 +15,9 @@ import kotlinx.coroutines.flow.map
 
 /** The free plan of the source counts the questions, and the panel would ask all day. */
 private val BETWEEN_QUESTIONS = 1.hours
+
+/** An ad blocker can keep the source away for good, and each question then takes until its timeout. */
+private val AFTER_NO_ANSWER = 1.minutes
 
 /** What we can turn off without an update. [key] is the name of its flag, see `docs/flags.md`. */
 enum class Stoppable(val key: String) {
@@ -41,7 +45,7 @@ class RemoteStops(
     private val time: TimeSource = TimeSource.Monotonic
 ) {
     @Volatile
-    private var answered: TimeMark? = null
+    private var nextQuestion: TimeMark? = null
 
     private val isAllowed = settings.settings.map { it.shareUsage }.distinctUntilChanged()
 
@@ -54,7 +58,8 @@ class RemoteStops(
 
     /** To be called often. It asks only when the last answer is old. */
     suspend fun refresh() {
-        val isFresh = answered?.let { it.elapsedNow() < BETWEEN_QUESTIONS } == true
-        if (!isFresh && isAllowed.first() && source.refresh()) answered = time.markNow()
+        if (nextQuestion?.hasNotPassedNow() == true || !isAllowed.first()) return
+        val pause = if (source.refresh()) BETWEEN_QUESTIONS else AFTER_NO_ANSWER
+        nextQuestion = time.markNow() + pause
     }
 }

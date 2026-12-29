@@ -262,6 +262,23 @@ class BackupTest {
     }
 
     @Test
+    fun aSyncDoesNotWaitForASourceOfStopsThatNeverAnswers() = runTest {
+        val phone = Phone(backgroundScope)
+        phone.add("Visa")
+        val answer = CompletableDeferred<Unit>()
+        phone.source.onRefresh = {
+            answer.await()
+            phone.source.stopped.value = setOf(Stoppable.SYNC)
+        }
+
+        assertTrue(phone.backup.sync() is SyncOutcome.Done)
+        assertEquals(1, server.rows.keys.count { it.kind == TASK })
+
+        answer.complete(Unit)
+        assertEquals(SyncOutcome.Failed(SyncProblem.PAUSED), phone.backup.sync())
+    }
+
+    @Test
     fun theDayWaitsForTheServerButNotForLong() = runTest {
         val phone = Phone(backgroundScope)
         phone.add("Visa")

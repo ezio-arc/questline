@@ -11,7 +11,7 @@ class FakeStopSource : StopSource {
         private set
 
     /** What the answer to the next question changes. */
-    var onRefresh: () -> Unit = {}
+    var onRefresh: suspend () -> Unit = {}
 
     override suspend fun refresh(): Boolean {
         questions++
