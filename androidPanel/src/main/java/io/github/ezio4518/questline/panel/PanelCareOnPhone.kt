@@ -46,12 +46,11 @@ class PanelCareOnPhone(
     }
 
     override fun check() {
-        val power = context.getSystemService(PowerManager::class.java)
         val accessibility = context.getSystemService(AccessibilityManager::class.java)
         val health = current.updateAndGet {
             it.copy(
                 isAllowed = context.canShowPanel(),
-                isSpared = power.isIgnoringBatteryOptimizations(context.packageName),
+                isSpared = isSpared(),
                 isFoundByTouch = accessibility.isTouchExplorationEnabled
             )
         }
@@ -60,16 +59,19 @@ class PanelCareOnPhone(
     }
 
     override fun askToShow() {
-        answers.asked(Permission.OVERLAY)
+        if (!context.canShowPanel()) answers.asked(Permission.OVERLAY)
         open(Settings.ACTION_MANAGE_OVERLAY_PERMISSION)
     }
 
     /** The page of the app. Its battery setting is there on every brand, unlike a page of its own. */
     override fun openBatterySettings() {
         current.update { it.copy(wasStopped = false, isBeingFixed = true) }
-        answers.asked(Permission.BATTERY)
+        if (!isSpared()) answers.asked(Permission.BATTERY)
         open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
     }
+
+    private fun isSpared() = context.getSystemService(PowerManager::class.java)
+        .isIgnoringBatteryOptimizations(context.packageName)
 
     internal fun phoneStoppedIt() = current.update { it.copy(wasStopped = true) }
 

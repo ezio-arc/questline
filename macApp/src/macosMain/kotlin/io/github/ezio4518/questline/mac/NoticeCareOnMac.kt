@@ -27,10 +27,8 @@ internal class NoticeCareOnMac(
     override val health: StateFlow<NoticeHealth> = current.asStateFlow()
 
     override fun check() = look { status ->
-        val isAllowed = status == UNAuthorizationStatusAuthorized ||
-            status == UNAuthorizationStatusProvisional
-        current.value = NoticeHealth(isAllowed = isAllowed)
-        answers.found(Permission.NOTIFICATIONS, isAllowed)
+        current.value = NoticeHealth(isAllowed = status.isAllowed)
+        answers.found(Permission.NOTIFICATIONS, status.isAllowed)
     }
 
     /** macOS asks the user only once. After that, only its settings are left. */
@@ -38,7 +36,7 @@ internal class NoticeCareOnMac(
         if (status == UNAuthorizationStatusNotDetermined) {
             ask()
         } else {
-            answers.asked(Permission.NOTIFICATIONS)
+            if (!status.isAllowed) answers.asked(Permission.NOTIFICATIONS)
             openOnMac(SETTINGS + NSBundle.mainBundle.bundleIdentifier)
         }
     }
@@ -58,3 +56,6 @@ internal class NoticeCareOnMac(
             settings?.let { use(it.authorizationStatus) }
         }
 }
+
+private val UNAuthorizationStatus.isAllowed: Boolean
+    get() = this == UNAuthorizationStatusAuthorized || this == UNAuthorizationStatusProvisional

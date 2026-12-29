@@ -34,9 +34,8 @@ class NoticeCareOnPhone(
     override fun check() {
         scope.launch(Dispatchers.IO) {
             val health = NoticeHealth(
-                isAllowed = context.getSystemService(NotificationManager::class.java)
-                    .areNotificationsEnabled(),
-                isExact = context.getSystemService(AlarmManager::class.java).isExact,
+                isAllowed = areNoticesAllowed(),
+                isExact = areAlarmsExact(),
                 knowsLate = prefs.getBoolean(KNOWS_LATE, false)
             )
             current.value = health
@@ -46,7 +45,7 @@ class NoticeCareOnPhone(
     }
 
     override fun openNotificationSettings() {
-        answers.asked(Permission.NOTIFICATIONS)
+        if (!areNoticesAllowed()) answers.asked(Permission.NOTIFICATIONS)
         open(
             Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
@@ -56,7 +55,7 @@ class NoticeCareOnPhone(
     /** One look at that screen is enough. Who leaves it off is not asked again. */
     override fun openAlarmSettings() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-        answers.asked(Permission.EXACT_ALARM)
+        if (!areAlarmsExact()) answers.asked(Permission.EXACT_ALARM)
         scope.launch(Dispatchers.IO) { prefs.edit { putBoolean(KNOWS_LATE, true) } }
         open(
             Intent(
@@ -65,6 +64,11 @@ class NoticeCareOnPhone(
             )
         )
     }
+
+    private fun areNoticesAllowed() =
+        context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+
+    private fun areAlarmsExact() = context.getSystemService(AlarmManager::class.java).isExact
 
     private fun open(screen: Intent) =
         context.startActivity(screen.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
