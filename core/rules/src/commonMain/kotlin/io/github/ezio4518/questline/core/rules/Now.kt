@@ -40,6 +40,10 @@ data class Now(val instant: Instant, val zone: TimeZone, val dayBoundary: LocalT
     val nextDayStart: Instant
         get() = dayStart(tomorrow)
 
+    /** The app's day of [past]. It is [today] for null, and never later than that. */
+    internal fun dayOf(past: Instant?): LocalDate =
+        copy(instant = minOf(past ?: instant, instant)).today
+
     /** When [time] is on the app's day [date], which can be the night after it. */
     fun instantAt(date: LocalDate, time: LocalTime): Instant =
         AppDay(date, dayBoundary).dateAt(time).atTime(time).toInstant(zone)

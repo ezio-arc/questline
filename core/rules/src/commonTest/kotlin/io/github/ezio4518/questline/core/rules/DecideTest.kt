@@ -16,7 +16,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Instant
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
@@ -88,6 +90,26 @@ class DecideTest {
 
         assertEquals(emptyList(), decide(after, Command.FinishedOutside(a), context()))
         assertEquals(emptyList(), decide(after, Command.FinishedOutside(TaskId("x")), context()))
+    }
+
+    @Test
+    fun whatWasFinishedOutsideInTimeIsNotLate() {
+        val state = state(task("a").copy(dueDate = day(-1)))
+        fun outcomeFor(at: Instant?): TaskStatus =
+            state.after(decide(state, Command.FinishedOutside(a, at), context())).task("a").status
+
+        val now = context().now.instant
+        assertEquals(TaskStatus.Done(now, Outcome.ON_TIME), outcomeFor(now - 1.days))
+        assertEquals(TaskStatus.Done(now, Outcome.LATE), outcomeFor(now))
+        assertEquals(TaskStatus.Done(now, Outcome.LATE), outcomeFor(now + 9.days))
+        assertEquals(TaskStatus.Done(now, Outcome.LATE), outcomeFor(null))
+    }
+
+    @Test
+    fun aTaskCanBringItsId() {
+        val effects =
+            decide(state(), Command.Add(NewTask(TaskDetails("Gym"), TODAY, id = a)), context())
+        assertEquals(listOf(a), effects.filterIsInstance<SaveTask>().map { it.task.id })
     }
 
     @Test

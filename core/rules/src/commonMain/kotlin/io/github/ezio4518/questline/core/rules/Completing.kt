@@ -13,9 +13,14 @@ fun outcome(dueDate: LocalDate?, today: LocalDate): Outcome = when {
     else -> Outcome.LATE
 }
 
-/** Closes [task] as done, and leaves its next repeat. */
-internal fun finish(task: Task, state: State, context: RuleContext): List<Effect> {
-    val outcome = outcome(task.dueDate, context.now.today)
+/** Closes [task] as done, and leaves its next repeat. Only the outcome goes by [doneOn]. */
+internal fun finish(
+    task: Task,
+    state: State,
+    context: RuleContext,
+    doneOn: LocalDate = context.now.today
+): List<Effect> {
+    val outcome = outcome(task.dueDate, doneOn)
     val done = SaveTask(task.closed(TaskStatus.Done(context.now.instant, outcome)))
     val repeated = nextRepeat(task, state, context)?.let {
         listOf(SaveTask(it)) + state.freshChecklist(task.id, it.id) { item ->
