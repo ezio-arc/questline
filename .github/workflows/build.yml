@@ -8,7 +8,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: build-${{ github.ref }}
+  # Every commit on main keeps its own build. On a branch, only the newest one counts.
+  group: build-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -28,23 +29,54 @@ jobs:
           distribution: temurin
           java-version: 25
           cache: gradle
+          # A branch can read only the caches of itself and of main, so another copy would push main's out.
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       - name: Check style and lint
         run: ./gradlew ktlintCheck detekt lint --continue --stacktrace
 
+      # Only an error of lint stops the build. The warnings are in here.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: lint-reports
+          path: "**/build/reports/lint-results-*.html"
+          retention-days: 7
+
+      - name: Look for the address of the server
+        run: .github/ping-server.sh --check
+
+      # Without the secret, every run makes a key of its own, and then no debug app installs over an
+      # older one. It must not be the key of the releases.
+      - name: Take the debug key
+        run: |
+          [ -n "$DEBUG_KEYSTORE" ] || exit 0
+          mkdir -p ~/.android
+          echo "$DEBUG_KEYSTORE" | base64 --decode > ~/.android/debug.keystore
+        env:
+          DEBUG_KEYSTORE: ${{ secrets.DEBUG_KEYSTORE }}
+
+      # A mistake in the style shouldn't hide whether the code works.
       - name: Build the debug app and run unit tests
+        if: ${{ !cancelled() }}
         run: ./gradlew :androidApp:assembleDebug testDebugUnitTest testAndroidHostTest --stacktrace
 
-      # Only the release build runs R8, so a broken R8 setting can't show up in the debug app.
+      # These run by hand on a phone or an emulator. Here they only have to compile.
+      - name: Build the app tests and the speed test
+        run: ./gradlew :androidApp:assembleDebugAndroidTest :benchmark:assemble --stacktrace
+
+      # Only the release build runs R8, so a broken R8 setting can't show up in the debug app. Nobody
+      # opens this app here, so green doesn't mean that it starts.
       - name: Build the release app
         run: ./gradlew :androidApp:assembleRelease --stacktrace
 
-      # Linux can compile for iOS but not run it. Running these tests needs a Mac.
+      # Linux can compile for iOS but not run it. There is no iOS app yet, and the job `mac` already
+      # runs the same tests as Apple code. They can run for iOS too once the app exists.
       - name: Compile the shared code and its tests for iOS
         run: ./gradlew compileKotlinIosArm64 compileTestKotlinIosArm64 --stacktrace
 
-      - name: Report how much of the rules the tests cover
-        run: ./gradlew :core:rules:koverLog :core:rules:koverHtmlReport --stacktrace
+      - name: Check how much of the rules the tests cover
+        run: ./gradlew :core:rules:koverLog :core:rules:koverHtmlReport :core:rules:koverVerify --stacktrace
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -95,18 +127,31 @@ jobs:
           distribution: temurin
           java-version: 25
           cache: gradle
+          # A branch can read only the caches of itself and of main, so another copy would push main's out.
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Look up the version of Kotlin
+        id: kotlin
+        run: sed -n 's/^kotlin = "\(.*\)"/version=\1/p' gradle/libs.versions.toml >> "$GITHUB_OUTPUT"
 
       # Kotlin's compiler for Apple's systems. Gradle's cache above doesn't hold it.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: konan
         with:
           path: ~/.konan
-          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          key: konan-${{ runner.os }}-${{ steps.kotlin.outputs.version }}
 
       - name: Run the shared tests on the Mac
         run: ./gradlew macosArm64Test --continue --stacktrace
 
       - name: Build the Mac app
         run: ./gradlew :macApp:bundleApp --stacktrace
+
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.ref == 'refs/heads/main' && steps.konan.outputs.cache-hit != 'true'
+        with:
+          path: ~/.konan
+          key: ${{ steps.konan.outputs.cache-primary-key }}
 
   # The tables on the server and who may read them, on the Postgres version that Supabase runs.
   database:
@@ -115,7 +160,7 @@ jobs:
     timeout-minutes: 10
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:
