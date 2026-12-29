@@ -127,6 +127,7 @@ internal val macModule = module {
     single { NoticesOnMac(get(), get(), get(), get(), get()) }
     single<LoginItem> { LoginItemOnMac(get()) }
     single { MissedDays(get()) }
+    single { Displays() }
     viewModel { TodayViewModel(get(), get<CalendarFeed>().snapshots, Surface.APP) }
     viewModel { UpcomingViewModel(get(), get<CalendarFeed>().snapshots) }
     viewModel { VaultViewModel(get()) }
@@ -146,10 +147,21 @@ internal val macModule = module {
             care = PhoneCare(NoEdgePanel, get()),
             saved = get(),
             onLeave = get<AnalyticsTracker>()::introStepLeft,
-            pages = IntroStep.ON_MAC
+            pages = IntroStep.ON_MAC,
+            hasNotch = get<Displays>().hasNotch
         )
     }
-    viewModel { SettingsViewModel(get(), NoEdgePanel, get(), get(), aboutApp(), get()) }
+    viewModel {
+        SettingsViewModel(
+            repository = get(),
+            panelCare = NoEdgePanel,
+            noticeCare = get(),
+            calendar = get(),
+            about = aboutApp(),
+            loginItem = get(),
+            hasNotch = get<Displays>().hasNotch
+        )
+    }
 }
 
 private fun aboutApp() = AboutApp(

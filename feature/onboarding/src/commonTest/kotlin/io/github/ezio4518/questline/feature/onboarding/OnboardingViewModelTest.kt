@@ -28,6 +28,7 @@ import kotlin.test.assertNotNull
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -46,6 +47,7 @@ class OnboardingViewModelTest {
     private val settings = InMemorySettingsRepository(AppSettings(intro = Intro.OPEN))
     private val panel = FakePanelCare()
     private val saved = SavedStateHandle()
+    private val hasNotch = MutableStateFlow(false)
     private val left = mutableListOf<Pair<IntroStep, Boolean>>()
     private lateinit var quests: Quests
 
@@ -68,6 +70,7 @@ class OnboardingViewModelTest {
             saved = saved,
             onLeave = { step, isDone -> left += step to isDone },
             pages = pages,
+            hasNotch = hasNotch,
             worker = main
         )
         backgroundScope.launch { viewModel.state.collect() }
@@ -191,6 +194,13 @@ class OnboardingViewModelTest {
         after { signIn(pages) }
 
         assertEquals(IntroStep.NOTCH, pages.now.step)
+    }
+
+    @Test
+    fun aPageThatIsOpenFollowsTheLidOfTheMac() = runPages { pages ->
+        assertEquals(false, pages.now.hasNotch)
+        after { hasNotch.value = true }
+        assertEquals(true, pages.now.hasNotch)
     }
 
     @Test

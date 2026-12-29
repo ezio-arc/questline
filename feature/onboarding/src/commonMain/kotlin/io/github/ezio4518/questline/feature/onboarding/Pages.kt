@@ -51,7 +51,7 @@ internal fun Page(
     onFirstTaskChange: (String) -> Unit,
     actions: OnboardingActions
 ) {
-    Intro(step, state.isPhone)
+    Intro(step, state)
     when (step) {
         IntroStep.WELCOME -> LoginStatus(login)
         IntroStep.TIERS, IntroStep.PANEL, IntroStep.NOTCH, IntroStep.PUSHES -> Unit
@@ -64,29 +64,31 @@ internal fun Page(
 
 /** The picture and the text, side by side when a turned phone has no room for both. */
 @Composable
-private fun Intro(step: IntroStep, isPhone: Boolean) {
+private fun Intro(step: IntroStep, state: OnboardingState) {
     val window = LocalWindowInfo.current.containerSize
     if (window.width > window.height && step.hasPicture) {
         Row(
             horizontalArrangement = Arrangement.spacedBy(Spacing.xl),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { StepPicture(step) }
-            StepText(step, isPhone, Modifier.weight(1f))
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                StepPicture(step, state.hasNotch)
+            }
+            StepText(step, state, Modifier.weight(1f))
         }
     } else {
-        StepPicture(step)
-        StepText(step, isPhone)
+        StepPicture(step, state.hasNotch)
+        StepText(step, state)
     }
 }
 
 @Composable
-private fun StepText(step: IntroStep, isPhone: Boolean, modifier: Modifier = Modifier) {
+private fun StepText(step: IntroStep, state: OnboardingState, modifier: Modifier = Modifier) {
     val texts = QuestlineTheme.words.onboarding
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        ScreenHeader(texts.title(step))
+        ScreenHeader(texts.title(step, state.hasNotch))
         Text(
-            text = texts.detail(step, isPhone),
+            text = texts.detail(step, state.isPhone, state.hasNotch),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium
         )

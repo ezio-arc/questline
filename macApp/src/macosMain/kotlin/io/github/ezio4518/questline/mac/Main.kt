@@ -87,6 +87,7 @@ private class QuestlineOnMac(private val koin: Koin) {
     private val analytics: AnalyticsTracker = koin.get()
     private val noticeProblem = noticeCare.problems(quests, repository)
 
+    private val displays: Displays = koin.get()
     private val notchDay =
         TodayViewModel(quests, koin.get<CalendarFeed>().snapshots, Sender.PANEL)
     private val notchPrompts = PromptsViewModel(quests, SavedStateHandle(), Sender.PANEL)
@@ -96,6 +97,7 @@ private class QuestlineOnMac(private val koin: Koin) {
 
     private val notch = NotchController(
         scope = scope,
+        displays = displays,
         isAsked = { notchPrompts.prompt.value != null },
         isAsking = { notchPrompts.prompt.value.let { it != null && it !is Prompt.FinalBoss } },
         stopAsking = { notchPrompts.answer(PromptAnswer.Close) },
@@ -147,6 +149,7 @@ private class QuestlineOnMac(private val koin: Koin) {
         scope.launch {
             repository.settings.collect { notch.opensInFullScreen = it.notch.opensInFullScreen }
         }
+        scope.launch { displays.hasNotch.collect(menuBarItem::follow) }
     }
 
     /** The user is back, maybe from the System Settings. */

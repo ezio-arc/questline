@@ -95,7 +95,7 @@ fun OnboardingScreen(
         ) { step ->
             Column(
                 modifier = Modifier
-                    .semantics { paneTitle = words.onboarding.title(step) }
+                    .semantics { paneTitle = words.onboarding.title(step, state.hasNotch) }
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = Spacing.xl, vertical = Spacing.l),
                 verticalArrangement = Arrangement.spacedBy(Spacing.xl)

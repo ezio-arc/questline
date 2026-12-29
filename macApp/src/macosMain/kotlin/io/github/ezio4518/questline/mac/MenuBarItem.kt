@@ -40,19 +40,25 @@ class MenuBarItem(
     private val onSettingsOpen: () -> Unit
 ) : NSObject() {
     private val item = NSStatusBar.systemStatusBar.statusItemWithLength(NSSquareStatusItemLength)
+    private val panelEntry = entry(title = "", "openNotch", "q").withHotKey()
 
     init {
         item.button?.image = icon()
         item.button?.toolTip = "Questline"
         item.menu = NSMenu().apply {
             // They only show the shortcuts. The keys work through registerHotKeys.
-            addItem(entry(MacTexts.OPEN_NOTCH, "openNotch", "q").withHotKey())
+            addItem(panelEntry)
             addItem(entry(MacTexts.ADD_COPIED, "addCopied", "v").withHotKey())
             addItem(entry(MacTexts.OPEN, "openApp", ""))
             addItem(entry(MacTexts.SETTINGS, "openSettings", ""))
             addItem(NSMenuItem.separatorItem())
             addItem(entry(MacTexts.QUIT, "quit", ""))
         }
+    }
+
+    /** The panel is no notch on a Mac that has none. */
+    fun follow(hasNotch: Boolean) {
+        panelEntry.title = MacTexts.openPanel(hasNotch)
     }
 
     private fun entry(title: String, action: String, key: String) =

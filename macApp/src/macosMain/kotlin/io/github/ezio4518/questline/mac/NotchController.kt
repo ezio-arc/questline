@@ -38,6 +38,7 @@ private const val EDGE = 10.0
  */
 class NotchController(
     private val scope: CoroutineScope,
+    private val displays: Displays,
     private val isAsked: () -> Boolean,
     private val isAsking: () -> Boolean,
     private val stopAsking: () -> Unit,
@@ -60,7 +61,6 @@ class NotchController(
     private var intent: NotchIntent = NotchIntent.Closed()
     private var nextLook: Job? = null
 
-    private val displays = Displays(scope)
     private val window = NotchWindow(::onKey) { content(this, it) }
 
     fun start() {
@@ -74,6 +74,7 @@ class NotchController(
             event
         }
         displays.watch(
+            scope = scope,
             onChange = ::close,
             onSpaceChange = { if (state.openness == 0f) rest() }
         )

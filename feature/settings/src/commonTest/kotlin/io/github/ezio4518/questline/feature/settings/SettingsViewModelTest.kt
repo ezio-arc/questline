@@ -38,6 +38,7 @@ class SettingsViewModelTest {
 
     private val repository = InMemorySettingsRepository()
     private val panel = FakePanelCare()
+    private val hasNotch = MutableStateFlow(false)
     private val about = AboutApp(
         version = "1.0",
         hasWallpaperColors = false,
@@ -54,6 +55,7 @@ class SettingsViewModelTest {
             CalendarFeed(FakePhoneCalendar(), repository, backgroundScope),
             about,
             loginItem,
+            hasNotch,
             worker = main
         )
         backgroundScope.launch { viewModel.state.collect() }
@@ -135,6 +137,16 @@ class SettingsViewModelTest {
         runCurrent()
 
         assertEquals(false, viewModel.state.value?.startsAtLogin)
+    }
+
+    @Test
+    fun theNotchComesBackWithTheLidOfTheMac() = runTest(main) {
+        val viewModel = viewModel()
+        assertEquals(false, viewModel.state.value?.hasNotch)
+
+        hasNotch.value = true
+        runCurrent()
+        assertEquals(true, viewModel.state.value?.hasNotch)
     }
 
     private class FakeLoginItem : LoginItem {

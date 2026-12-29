@@ -25,7 +25,8 @@ class OnboardingScreenshotTest {
         login: IntroLogin = IntroLogin(),
         dark: Boolean = true,
         steps: List<IntroStep> = IntroStep.ON_PHONE,
-        notSaved: Boolean = false
+        notSaved: Boolean = false,
+        hasNotch: Boolean = false
     ) = paparazzi.snapshot {
         QuestlineTheme(dark = dark, words = settings.wording.words) {
             OnboardingScreen(
@@ -35,7 +36,8 @@ class OnboardingScreenshotTest {
                     settings = settings,
                     panel = PanelHealth(isAllowed = settings.panel.isOn, isSpared = false),
                     notices = NoticeHealth(isAllowed = true, isExact = false),
-                    notSaved = notSaved
+                    notSaved = notSaved,
+                    hasNotch = hasNotch
                 ),
                 login = login,
                 actions = OnboardingActions()
@@ -66,7 +68,13 @@ class OnboardingScreenshotTest {
     fun panelLight() = shoot(IntroStep.PANEL, dark = false)
 
     @Test
-    fun notch() = shoot(IntroStep.NOTCH, steps = IntroStep.ON_MAC)
+    fun notch() = shoot(IntroStep.NOTCH, steps = IntroStep.ON_MAC, hasNotch = true)
+
+    @Test
+    fun macWithoutANotch() = shoot(IntroStep.NOTCH, steps = IntroStep.ON_MAC)
+
+    @Test
+    fun macWithoutANotchLight() = shoot(IntroStep.NOTCH, steps = IntroStep.ON_MAC, dark = false)
 
     @Test
     fun pushes() = shoot(IntroStep.PUSHES)

@@ -35,13 +35,22 @@ class SettingsScreenshotTest {
         calendar: CalendarState = CalendarState(CalendarSnapshot.Off),
         account: AccountState = AccountState(),
         about: AboutApp = ON_ANDROID,
-        updatesAreOff: Boolean = false
+        updatesAreOff: Boolean = false,
+        hasNotch: Boolean = false
     ) = paparazzi.snapshot {
         QuestlineTheme(
             dark = settings.theme != ThemeMode.LIGHT,
             words = settings.wording.words
         ) {
-            val state = SettingsState(settings, about, notSaved, health, notices, calendar)
+            val state = SettingsState(
+                settings = settings,
+                about = about,
+                notSaved = notSaved,
+                panelHealth = health,
+                noticeHealth = notices,
+                calendar = calendar,
+                hasNotch = hasNotch
+            )
             SettingsScreen(
                 state = state,
                 onChange = {},
@@ -111,8 +120,12 @@ class SettingsScreenshotTest {
     @Test
     fun onAMac() {
         paparazzi.unsafeUpdateConfig(TALL.copy(screenHeight = 6200))
-        shoot(about = ON_A_MAC)
+        shoot(about = ON_A_MAC, hasNotch = true)
     }
+
+    /** Without the groups in between, so that the one of the Mac is in the picture. */
+    @Test
+    fun onAMacWithoutANotch() = shoot(about = ON_A_MAC.copy(groups = setOf(SettingsGroup.NOTCH)))
 
     @Test
     fun panelAndBackupArePaused() {

@@ -9,6 +9,7 @@ import io.github.ezio4518.questline.core.model.PanelHealth
 
 /**
  * @property steps the pages for this user. Who has tasks already needs no first one.
+ * @property hasNotch whether a display with a notch is connected to this Mac.
  * @property notSaved the last button did nothing, for example because the storage is full.
  */
 @Immutable
@@ -18,7 +19,8 @@ data class OnboardingState(
     val settings: AppSettings,
     val panel: PanelHealth = PanelHealth(),
     val notices: NoticeHealth = NoticeHealth(),
-    val notSaved: Boolean = false
+    val notSaved: Boolean = false,
+    val hasNotch: Boolean = false
 ) {
     val isFirst: Boolean get() = step == steps.first()
 

@@ -20,11 +20,13 @@ import io.github.ezio4518.questline.feature.components.asScreenState
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -41,6 +43,7 @@ class PhoneCare(val panel: PanelCare, val notices: NoticeCare)
 
 /**
  * @param pages all that this device has.
+ * @param hasNotch only a Mac can have one, and it goes away while the lid is closed.
  * @param onLeave hears whether the user did what a page is for, or skipped it.
  */
 class OnboardingViewModel(
@@ -50,6 +53,7 @@ class OnboardingViewModel(
     private val saved: SavedStateHandle,
     private val onLeave: suspend (IntroStep, isDone: Boolean) -> Unit,
     private val pages: List<IntroStep> = IntroStep.ON_PHONE,
+    hasNotch: Flow<Boolean> = flowOf(false),
     worker: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
     private val way = Way(saved, pages)
@@ -66,6 +70,7 @@ class OnboardingViewModel(
         OnboardingState(step, way.steps(isKnown, step), settings, panel, notices)
     }
         .combine(notSaved) { state, notSaved -> state.copy(notSaved = notSaved) }
+        .combine(hasNotch) { state, hasNotch -> state.copy(hasNotch = hasNotch) }
         .asScreenState(viewModelScope, worker)
 
     fun change(change: (AppSettings) -> AppSettings) {

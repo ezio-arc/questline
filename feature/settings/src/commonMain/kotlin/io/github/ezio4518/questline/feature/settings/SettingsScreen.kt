@@ -105,7 +105,7 @@ fun SettingsScreen(
                 PanelRows(state, onChange, panelActions, comesFirst = showsPanelFirst)
             }
             if (SettingsGroup.NOTCH in groups) {
-                NotchRows(state.settings.notch, state.startsAtLogin, onChange, onStartAtLoginChange)
+                NotchRows(state, onChange, onStartAtLoginChange)
             }
             Appearance(state.settings, state.about.hasWallpaperColors, texts, onChange)
             DataRows(
