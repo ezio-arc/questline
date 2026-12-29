@@ -11,7 +11,10 @@ interface PhoneCalendar {
     /** Something in the calendars is new. It says nothing while the app may not read them. */
     fun changes(): Flow<Unit>
 
-    /** Null while the app may not read them. */
+    /** The user can give and take this permission at any time. */
+    val mayRead: Boolean
+
+    /** Null when they couldn't be read, which can also happen while [mayRead] is true. */
     suspend fun calendars(): List<CalendarInfo>?
 
     /** Every event that touches the time between [from] and [to]. Null as in [calendars]. */

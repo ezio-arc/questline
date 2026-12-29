@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -61,7 +62,7 @@ class CalendarFeed(
         combine(settings.settings.map { it.calendar }.distinctUntilChanged(), checks, ::Pair)
             .flatMapLatest { (calendar) ->
                 if (calendar.isOn) {
-                    merge(phone.changes(), everyHour()).conflate().map { read(calendar) }
+                    merge(phone.changes(), everyHour()).conflate().mapNotNull { read(calendar) }
                 } else {
                     flowOf(CalendarState(CalendarSnapshot.Off))
                 }
@@ -72,13 +73,15 @@ class CalendarFeed(
     /** Android doesn't say when the user gave the permission, so this is for every return. */
     fun check() = checks.update { it + 1 }
 
-    private suspend fun read(settings: CalendarSettings): CalendarState {
+    /** Null after a failure that says nothing about the calendars. The last events then stay. */
+    private suspend fun read(settings: CalendarSettings): CalendarState? {
         val calendars = phone.calendars()
         val chosen = calendars.orEmpty().choose(settings.chosen)
         val now = clock.now()
         val events = calendars?.let { phone.events(chosen, from = now - BACK, to = now + AHEAD) }
         return when {
-            calendars == null || events == null -> broken(CalendarProblem.NOT_ALLOWED)
+            !phone.mayRead -> broken(CalendarProblem.NOT_ALLOWED)
+            calendars == null || events == null -> null
             calendars.isEmpty() -> broken(CalendarProblem.NO_CALENDAR)
             else -> CalendarState(
                 CalendarSnapshot.Connected(events, settings.asked),

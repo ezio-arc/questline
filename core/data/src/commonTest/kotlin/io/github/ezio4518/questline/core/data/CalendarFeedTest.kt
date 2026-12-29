@@ -1,6 +1,5 @@
-package io.github.ezio4518.questline.core.testing
+package io.github.ezio4518.questline.core.data
 
-import io.github.ezio4518.questline.core.data.CalendarFeed
 import io.github.ezio4518.questline.core.model.AppSettings
 import io.github.ezio4518.questline.core.model.CalendarId
 import io.github.ezio4518.questline.core.model.CalendarInfo
@@ -12,6 +11,9 @@ import io.github.ezio4518.questline.core.model.EventItem
 import io.github.ezio4518.questline.core.model.EventResponse
 import io.github.ezio4518.questline.core.model.EventTime
 import io.github.ezio4518.questline.core.model.EventType
+import io.github.ezio4518.questline.core.testing.FakeClock
+import io.github.ezio4518.questline.core.testing.FakePhoneCalendar
+import io.github.ezio4518.questline.core.testing.InMemorySettingsRepository
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration
@@ -122,6 +124,16 @@ class CalendarFeedTest {
         phone.isAllowed = true
         feed.check()
         runCurrent()
+        assertEquals(listOf("Design review"), feed.titles)
+    }
+
+    @Test
+    fun theLastEventsStayWhenTheCalendarGivesNoAnswer() = runTest {
+        val feed = open()
+        phone.isBroken = true
+        phone.changed()
+        runCurrent()
+
         assertEquals(listOf("Design review"), feed.titles)
     }
 
