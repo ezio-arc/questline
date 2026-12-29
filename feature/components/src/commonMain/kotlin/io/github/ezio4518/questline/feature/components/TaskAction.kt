@@ -23,8 +23,10 @@ sealed interface TaskAction {
 
     data class PlanToday(override val id: TaskId) : TaskAction
 
-    /** Without a [date] it opens the calendar to pick from. */
-    data class PickDate(override val id: TaskId, val date: LocalDate? = null) : TaskAction
+    /** Opens the calendar to pick from. */
+    data class PickDate(override val id: TaskId) : TaskAction
+
+    data class PlanFor(override val id: TaskId, val date: LocalDate) : TaskAction
 
     data class SendToVault(override val id: TaskId) : TaskAction
 
@@ -50,14 +52,19 @@ enum class Direction { UP, DOWN }
 /** Where a task is, which decides what can be done to it. */
 enum class Place { TODAY, UPCOMING, VAULT, DONE }
 
-/** The menu of a task, from top to bottom. */
-internal val TaskRowState.menu: List<TaskAction>
-    get() = buildList {
+/**
+ * The menu of a task, from top to bottom.
+ *
+ * @param moves the steps inside its tier, for everybody who can't drag it.
+ */
+internal fun TaskRowState.menu(moves: List<TaskAction.Move> = emptyList()): List<TaskAction> =
+    buildList {
         if (place == Place.TODAY) add(TaskAction.Push(id))
         if (place == Place.UPCOMING || place == Place.VAULT) add(TaskAction.PlanToday(id))
         if (place != Place.DONE) add(TaskAction.PickDate(id))
+        if (place == Place.TODAY || place == Place.UPCOMING) add(TaskAction.SendToVault(id))
+        addAll(moves)
         if (place == Place.TODAY || place == Place.UPCOMING) {
-            add(TaskAction.SendToVault(id))
             Tier.entries.filter { it != tier }.forEach { add(TaskAction.Move(id, it)) }
         }
         add(TaskAction.Duplicate(id))
@@ -77,9 +84,9 @@ internal val TaskRowState.swipeLeft: TaskAction?
 internal fun Words.label(action: TaskAction): String = when (action) {
     is TaskAction.Open -> openDetails
     is TaskAction.ChangeDone -> done
-    is TaskAction.Push -> if (action.toMain) mainTomorrow else push
+    is TaskAction.Push -> push
     is TaskAction.PlanToday -> doItToday
-    is TaskAction.PickDate -> pickDate
+    is TaskAction.PickDate, is TaskAction.PlanFor -> pickDate
     is TaskAction.SendToVault -> sendToVault()
     is TaskAction.Move -> when (action.step) {
         null -> moveTo(action.tier)

@@ -28,7 +28,7 @@ fun freeTime(
 ): Duration? {
     if (events == null) return null
     val sleepDate =
-        if (settings.sleep > settings.wake) date else date.plus(1, DateTimeUnit.DAY)
+        if (settings.sleepsAfterMidnight) date.plus(1, DateTimeUnit.DAY) else date
     val wake = date.atTime(settings.wake).toInstant(zone)
     val sleep = sleepDate.atTime(settings.sleep).toInstant(zone)
 

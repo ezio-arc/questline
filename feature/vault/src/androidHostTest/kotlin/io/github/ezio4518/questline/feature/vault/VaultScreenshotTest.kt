@@ -28,7 +28,8 @@ class VaultScreenshotTest {
             estimateMin = 90,
             place = Place.VAULT
         ),
-        TaskRowState(TaskId("c"), "Read about index funds", Tier.BONUS, place = Place.VAULT)
+        TaskRowState(TaskId("c"), "Read about index funds", Tier.BONUS, place = Place.VAULT),
+        TaskRowState(TaskId("d"), "Renew the passport", Tier.MAIN, place = Place.VAULT)
     )
 
     private fun shoot(
@@ -37,7 +38,8 @@ class VaultScreenshotTest {
         dark: Boolean = true
     ) = paparazzi.snapshot {
         QuestlineTheme(dark = dark, words = words) {
-            VaultScreen(VaultState(LocalDate(2026, 12, 24), tasks), onAction = {}, onAdd = {})
+            VaultScreen(VaultState(LocalDate(2026, 12, 24), tasks), onAction = {
+            }, onAdd = { _, _ -> })
         }
     }
 

@@ -128,6 +128,42 @@ class QuickAddTest {
     )
 
     @Test
+    fun aRepeatCanHaveSeveralDays() {
+        val monThu = RepeatRule(setOf(DayOfWeek.MONDAY, DayOfWeek.THURSDAY))
+        check(
+            listOf(
+                Row("gym every mon and thu", "gym", TODAY, repeat = monThu),
+                Row("gym every mon, thu", "gym", TODAY, repeat = monThu),
+                Row("gym every mon,thu", "gym", TODAY, repeat = monThu),
+                Row("gym every mon & thu", "gym", TODAY, repeat = monThu),
+                Row("gym every mon thu", "gym", TODAY, repeat = monThu),
+                Row("gym every mon and swim", "gym and swim", day(4), repeat = mondays)
+            )
+        )
+    }
+
+    @Test
+    fun theLittleWordsGoAlong() = check(
+        listOf(
+            Row("call Asha at 7pm on fri", "call Asha", day(1), time = LocalTime(19, 0)),
+            Row("call Asha at 7 pm", "call Asha", time = LocalTime(19, 0)),
+            Row("meet at home on time", "meet at home on time"),
+            Row("work on 30m", "work on", estimate = 30)
+        )
+    )
+
+    @Test
+    fun readsEstimates() = check(
+        listOf(
+            Row("a 1h30m", "a", estimate = 90),
+            Row("a 1h 30m", "a", estimate = 90),
+            Row("a 90m", "a", estimate = 90),
+            Row("a 120min", "a", estimate = 120),
+            Row("swim 100m", "swim 100m")
+        )
+    )
+
+    @Test
     fun marksCountAtTheEndsOfAWord() = check(
         listOf(
             Row("!call mom", "call mom", tier = Tier.MAIN),
@@ -176,7 +212,8 @@ class QuickAddTest {
 
     @Test
     fun highlightsNeverOverlap() {
-        val words = listOf("a", "every", "!every", "every!", "mon", "mon!", "?mon", "9", "9!", "am")
+        val words =
+            listOf("a", "every", "!every", "every!", "mon", "mon!", "?mon", "9", "9!", "am", "!")
         val pairs = words.flatMap { first -> words.map { second -> "$first $second" } }
         for (text in pairs.flatMap { pair -> words.map { third -> "$pair $third" } }) {
             val ranges = parseQuickAdd(text, TODAY).tokens.map { it.range }

@@ -9,10 +9,12 @@ import io.github.ezio4518.questline.core.model.TaskId
 fun List<ChecklistItem>.of(taskId: TaskId): List<ChecklistItem> =
     filter { it.taskId == taskId }.sortedWith(compareBy({ it.rank }, { it.id.value }))
 
-internal fun addItem(task: Task, title: String, state: State, context: RuleContext): List<Effect> {
+internal fun addItem(task: Task, typed: String, state: State, context: RuleContext): List<Effect> {
+    val title = typed.readable()
     val items = state.checklist.of(task.id)
     return when {
         title.isBlank() -> listOf(Refuse(Refusal.TITLE_BLANK))
+        title.length > Task.MAX_TITLE_LENGTH -> listOf(Refuse(Refusal.TITLE_TOO_LONG))
         items.size >= ChecklistItem.MAX_PER_TASK -> listOf(Refuse(Refusal.CHECKLIST_FULL))
         else -> {
             val item = ChecklistItem(

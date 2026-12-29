@@ -50,8 +50,8 @@ private val LightBackground = Color(0xFFF6F7FB)
 private val LightText = Color(0xFF171B26)
 private val LightAccent = Color(0xFF4051C4)
 private val LightRed = Color(0xFFC8322F)
-private val LightGreen = Color(0xFF17693A)
-private val LightAmber = Color(0xFF7D5200)
+private val LightGreen = Color(0xFF125E32)
+private val LightAmber = Color(0xFF704900)
 
 /** The prototype has no light theme. These are the same roles, dark enough for a white row. */
 private val LightBrand = lightColorScheme(

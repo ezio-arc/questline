@@ -114,7 +114,7 @@ class ReminderFlowTest {
 
     private fun remindOf(title: String, action: NoticeAction) {
         data.changeTo(title) { copy(reminderTime = DAY_START) }
-        show(Notice.Reminder(task(title)), NoticeButton(action, action.name))
+        show(Notice.Reminder(task(title), pushAsks = false), NoticeButton(action, action.name))
     }
 
     private fun show(notice: Notice, vararg buttons: NoticeButton) {

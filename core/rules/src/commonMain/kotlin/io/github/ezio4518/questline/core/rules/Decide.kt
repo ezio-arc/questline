@@ -1,5 +1,6 @@
 package io.github.ezio4518.questline.core.rules
 
+import io.github.ezio4518.questline.core.model.ChecklistItem
 import io.github.ezio4518.questline.core.model.Task
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.TaskStatus
@@ -27,8 +28,7 @@ fun decide(state: State, command: Command, context: RuleContext): List<Effect> =
  */
 private fun userIsHere(state: State, today: LocalDate): List<Effect> {
     val day = state.day.seenOn(today)
-    val isOpen = state.day.lastRolloverDate?.let { it >= today } ?: false
-    return if (isOpen && day != state.day) listOf(SaveDay(day)) else emptyList()
+    return if (state.day.isOpenOn(today) && day != state.day) listOf(SaveDay(day)) else emptyList()
 }
 
 private fun decideFor(command: Command.ByUser, state: State, context: RuleContext): List<Effect> =
@@ -38,10 +38,10 @@ private fun decideFor(command: Command.ByUser, state: State, context: RuleContex
             state.openTasks(command.ids).filter { it.isLeftFromBefore(context.now.today) }
                 .placedAtBottom(context.now.today, state).map(::SaveTask)
 
-        is Command.SendAllToVault -> state.openTasks(command.ids).map { SaveTask(it.inVault()) }
+        is Command.SendAllToVault ->
+            state.openTasks(command.ids).placedInVault(state).map(::SaveTask)
 
-        is Command.FinishRitual ->
-            listOf(SaveDay(state.day.finished(command.ritual, context.now.today)))
+        is Command.FinishRitual -> finishRitual(command.ritual, state.day, context.now.today)
 
         is Command.OnOpenTask ->
             state.openTask(command.id)?.let { decideFor(it, command, state, context) }.orEmpty()
@@ -63,7 +63,7 @@ private fun decideFor(
     is Command.Complete -> complete(task, state, context)
     is Command.Push -> push(task, command.confirmed, state, context, command.toMain)
     is Command.PickDate -> pickDate(task, command.date, state, context)
-    is Command.SendToVault -> listOf(SaveTask(task.inVault()))
+    is Command.SendToVault -> listOf(task).placedInVault(state).map(::SaveTask)
     is Command.DoItToday -> doItToday(task, state, context)
     is Command.LetGo -> listOf(SaveTask(task.closed(TaskStatus.Dropped(context.now.instant))))
     is Command.Move -> move(task, command.tier, command.below, state)
@@ -94,23 +94,36 @@ fun undo(before: State, effects: List<Effect>): List<Effect.Change> =
     }
 
 /**
- * Whether [later] changed something that [undo] of [effects] would put back to an older state. The
- * later change would then be lost.
+ * Whether [undo] of [effects] still fits after [later], which led to the state [now]. It doesn't
+ * when it would put back something that changed since, delete a task that got a new step, or bring
+ * back a step for which there is no task or no room any more.
+ *
+ * @param before the state that [effects] were decided on.
  */
-fun undoWouldLose(later: List<Effect>, effects: List<Effect>): Boolean {
-    val restored = effects.mapNotNull { it.restores }.toSet()
-    return later.any { it.restores in restored }
+fun undoStillFits(before: State, effects: List<Effect>, later: List<Effect>, now: State): Boolean {
+    val undone = undo(before, effects)
+    val restored = effects.mapNotNull { (it as? Effect.Change)?.restores }.toSet()
+    val deleted = undone.mapNotNull { (it as? DeleteTask)?.id }.toSet()
+    val losesNothing = later.filterIsInstance<Effect.Change>().none { change ->
+        change.restores in restored || (change as? SaveItem)?.item?.taskId in deleted
+    }
+    val result = now.after(undone)
+    val stepsFit = undone.mapNotNull { (it as? SaveItem)?.item?.taskId }.all { id ->
+        result.find(id) != null && result.checklist.of(id).size <= ChecklistItem.MAX_PER_TASK
+    }
+    return losesNothing && stepsFit
 }
 
-/** What the undo of this effect writes as a whole. A push and a closed day are only ever added. */
-private val Effect.restores: Any?
+/** What the undo of this change writes as a whole. */
+private val Effect.Change.restores: Any?
     get() = when (this) {
         is SaveTask -> task.id
         is DeleteTask -> id
         is SaveItem -> item.id
         is DeleteItem -> id
         is SaveDay -> SaveDay::class
-        else -> null
+        // These are only ever added, so they never write over a later change.
+        is AddPush, is RemovePush, is CloseDay -> null
     }
 
 internal fun State.find(id: TaskId): Task? = tasks.find { it.id == id }

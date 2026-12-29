@@ -30,7 +30,10 @@ sealed interface Command {
 
     data class Add(val task: NewTask) : ByUser
 
-    /** Catch-up's "Move all to today". It is no push, because the rollover counted that already. */
+    /**
+     * Catch-up's "Move all to today", for a user who has the rollover off. The user plans these
+     * tasks anew, so it is no push.
+     */
     data class MoveAllToToday(val ids: List<TaskId>) : ByUser
 
     /** Catch-up's "Send all to Vault". */
@@ -66,8 +69,17 @@ sealed interface Command {
     /** Final Boss: "Let it go". */
     data class LetGo(override val id: TaskId) : OnOpenTask
 
-    /** A drag inside one day. The task lands below [below], or on top when that is null. */
-    data class Move(override val id: TaskId, val tier: Tier, val below: TaskId?) : OnOpenTask
+    /**
+     * A drag inside one day. The task lands below [below], or on top when that is null.
+     *
+     * @property isStep one step without a drag, so somebody may not see it. No rule looks at it.
+     */
+    data class Move(
+        override val id: TaskId,
+        val tier: Tier,
+        val below: TaskId?,
+        val isStep: Boolean = false
+    ) : OnOpenTask
 
     /**
      * @property change gets the newest details, so it can't take back what another surface changed.
@@ -108,6 +120,7 @@ data class TaskDetails(
     internal fun problem(): Refusal? = when {
         title.isBlank() -> Refusal.TITLE_BLANK
         title.length > Task.MAX_TITLE_LENGTH -> Refusal.TITLE_TOO_LONG
+        notes.orEmpty().length > Task.MAX_NOTES_LENGTH -> Refusal.NOTES_TOO_LONG
         estimateMin != null && estimateMin !in Task.MIN_ESTIMATE_MIN..Task.MAX_ESTIMATE_MIN ->
             Refusal.ESTIMATE_OUT_OF_RANGE
 
@@ -115,19 +128,24 @@ data class TaskDetails(
     }
 }
 
+/** The backup refuses some characters, wherever the user pasted them. */
+internal fun TaskDetails.readable(): TaskDetails =
+    copy(title = title.readable(), notes = notes?.readable())
+
 val Task.details: TaskDetails
     get() = TaskDetails(title, notes, dueDate, reminderTime, estimateMin, repeatRule, area)
 
 /**
  * @property plannedDate null adds it to the Vault.
- * @property tokenCount how many parts of a quick-add line were understood. No rule looks at it.
+ * @property tokenCount how many parts of a quick-add line were understood, or null when nobody
+ * typed one. No rule looks at it.
  */
 data class NewTask(
     val details: TaskDetails,
     val plannedDate: LocalDate?,
     val tier: Tier = Tier.SIDE,
     val linkedEventId: EventId? = null,
-    val tokenCount: Int = 0
+    val tokenCount: Int? = null
 )
 
 /** The user looks at [area] alone, so a line that names none belongs there and stays in sight. */

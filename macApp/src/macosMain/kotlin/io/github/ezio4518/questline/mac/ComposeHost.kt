@@ -1,3 +1,19 @@
+/*
+ * Copyright 2022 The Android Open Source Project
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
 @file:OptIn(ExperimentalForeignApi::class, InternalComposeUiApi::class)
 
 package io.github.ezio4518.questline.mac
@@ -59,13 +75,15 @@ const val ESCAPE_KEY: UShort = 53u
  *
  * Compose has a window for the Mac, but it always has a title bar, a white background and the
  * sharpness of the display on which it started. This is a smaller version of its
- * `ComposeWindow.macos.kt`, which is under the Apache License 2.0.
+ * `ComposeWindow.macos.kt`, changed for Questline.
  *
  * @param window has to be there first, or the layer has nothing to draw on.
+ * @param takesFirstClick whether a click counts that brings the app to the front.
  * @param onKey gets each pressed key that nothing in the content used, and says whether it did.
  */
 class ComposeHost(
     window: NSWindow,
+    private val takesFirstClick: Boolean,
     private val onKey: (NSEvent) -> Boolean = { false },
     content: @Composable () -> Unit
 ) {
@@ -128,7 +146,7 @@ class ComposeHost(
     }
 
     private class Info : WindowInfo {
-        override var isWindowFocused by mutableStateOf(true)
+        override var isWindowFocused by mutableStateOf(false)
         override var containerSize by mutableStateOf(IntSize.Zero)
         override var containerDpSize by mutableStateOf(DpSize.Zero)
     }
@@ -152,12 +170,12 @@ class ComposeHost(
     @Suppress("TooManyFunctions")
     private inner class View(frame: CValue<NSRect>) : NSView(frame) {
         private var tracking: NSTrackingArea? = null
+        private var pressed = PointerButton.Primary
 
         override fun wantsUpdateLayer() = true
         override fun acceptsFirstResponder() = true
 
-        // Without it, the first click only selects the window.
-        override fun acceptsFirstMouse(event: NSEvent?) = true
+        override fun acceptsFirstMouse(event: NSEvent?) = takesFirstClick
 
         override fun updateTrackingAreas() {
             super.updateTrackingAreas()
@@ -175,11 +193,13 @@ class ComposeHost(
 
         override fun mouseDown(event: NSEvent) {
             window?.makeKeyWindow()
-            send(event, PointerEventType.Press, PointerButton.Primary)
+            // Control-click is a right click on a Mac, and AppKit leaves that to the view.
+            val hasControl = event.modifierFlags and NSEventModifierFlagControl != 0uL
+            pressed = if (hasControl) PointerButton.Secondary else PointerButton.Primary
+            send(event, PointerEventType.Press, pressed)
         }
 
-        override fun mouseUp(event: NSEvent) =
-            send(event, PointerEventType.Release, PointerButton.Primary)
+        override fun mouseUp(event: NSEvent) = send(event, PointerEventType.Release, pressed)
 
         override fun rightMouseDown(event: NSEvent) =
             send(event, PointerEventType.Press, PointerButton.Secondary)

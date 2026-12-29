@@ -129,7 +129,7 @@ class Updates internal constructor(
                 if (!isWritten) phone.sayNoRoom()
             }
 
-            null -> Unit
+            UpdateStep.BY_HAND, null -> Unit
         }
     }
 

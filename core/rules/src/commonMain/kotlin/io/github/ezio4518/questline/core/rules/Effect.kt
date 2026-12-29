@@ -48,8 +48,12 @@ data class CelebrateDone(val id: TaskId, val outcome: Outcome, val doneToday: In
 
 data class CelebrateCleanSweep(val mainCount: Int) : Effect.Show
 
-/** The tasks that were moved to today, under the day they came from. */
-data class ShowCatchUp(val tasksByDay: Map<LocalDate, List<TaskId>>, val missedDays: Int) :
+/**
+ * @property tasksByDay the tasks that earlier days left open, under their day. The rollover can
+ * have moved them on already.
+ * @property missedDays null when nothing tells how long the user was away, as after a restore.
+ */
+data class ShowCatchUp(val tasksByDay: Map<LocalDate, List<TaskId>>, val missedDays: Int?) :
     Effect.Show
 
 data class Refuse(val reason: Refusal) : Effect.Show
@@ -57,6 +61,7 @@ data class Refuse(val reason: Refusal) : Effect.Show
 enum class Refusal {
     TITLE_BLANK,
     TITLE_TOO_LONG,
+    NOTES_TOO_LONG,
     ESTIMATE_OUT_OF_RANGE,
     DATE_IN_PAST,
     CHECKLIST_FULL

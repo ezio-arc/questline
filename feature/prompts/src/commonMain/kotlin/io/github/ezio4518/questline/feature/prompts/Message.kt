@@ -11,10 +11,14 @@ import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.rules.Effect
 import io.github.ezio4518.questline.core.rules.Refuse
 import io.github.ezio4518.questline.core.rules.SaveTask
+import io.github.ezio4518.questline.core.rules.after
+import io.github.ezio4518.questline.core.rules.openToday
+import io.github.ezio4518.questline.core.words.DetailsTexts
 import io.github.ezio4518.questline.core.words.Words
 import io.github.ezio4518.questline.core.words.addedTo
 import io.github.ezio4518.questline.core.words.addedToVault
 import io.github.ezio4518.questline.core.words.movedTo
+import io.github.ezio4518.questline.core.words.placeText
 import io.github.ezio4518.questline.core.words.refusal
 import io.github.ezio4518.questline.core.words.wasPushed
 import io.github.ezio4518.questline.core.words.wasSentToVault
@@ -43,8 +47,10 @@ internal fun Decision.message(): Message? {
 /** What the screen celebrates, or null. */
 internal fun Decision.cheer(): Cheer? =
     effects.firstNotNullOfOrNull { it as? CelebrateDone }?.let { done ->
-        Cheer(done.outcome, isSweep = effects.any { it is CelebrateCleanSweep })
+        Cheer(done.id, done.outcome, isSweep)
     }
+
+private val Decision.isSweep: Boolean get() = effects.any { it is CelebrateCleanSweep }
 
 private fun Decision.finishedTitle(): String? =
     effects.firstNotNullOfOrNull { it as? CelebrateDone }?.let { done ->
@@ -55,12 +61,18 @@ private fun Decision.textAfter(command: Command): ((Words) -> String)? = when (c
     is Command.Add -> textAfterAdd(command.task.plannedDate)
     is Command.Complete ->
         effects.firstNotNullOfOrNull { it as? CelebrateDone }?.let { done ->
-            { it.win(done.outcome, done.doneToday) }
+            { if (isSweep) it.cleanSweep else it.win(done.outcome, done.doneToday) }
         }
 
     is Command.Push -> textAfterPush(command.id)
+    is Command.Move -> if (command.isStep) textAfterStep(command) else null
+    is Command.Edit -> textAfterEdit(command.id)
     is Command.PickDate -> { _ -> movedTo(command.date, today) }
     is Command.MoveAllToToday -> { _ -> movedTo(today, today) }
+    else -> textAfterLeaving(command)
+}
+
+private fun textAfterLeaving(command: Command): ((Words) -> String)? = when (command) {
     is Command.SendToVault, is Command.SendAllToVault -> { words -> words.wasSentToVault() }
     is Command.LetGo -> { words -> words.wasLetGo }
     is Command.Delete -> { words -> words.wasDeleted }
@@ -74,9 +86,25 @@ private fun Decision.textAfterAdd(date: LocalDate?): (Words) -> String = when (d
     else -> { _ -> addedTo(date, today) }
 }
 
+/** A step without a drag can come from somebody who doesn't see the list. */
+private fun Decision.textAfterStep(command: Command.Move): (Words) -> String {
+    val row = before.after(effects).tasks.openToday(command.tier, today).map { it.id }
+    return { _ -> placeText(row.indexOf(command.id) + 1, row.size) }
+}
+
+/** Only for an edit that loses something which the screen doesn't bring back. */
+private fun Decision.textAfterEdit(id: TaskId): ((Words) -> String)? {
+    val hadCount = before.tasks.any { it.id == id && it.pushCount > 0 }
+    val hasNone = savedTask(id)?.pushCount == 0
+    return if (hadCount && hasNone) { _ -> DetailsTexts.COUNT_IS_GONE } else null
+}
+
+private fun Decision.savedTask(id: TaskId): Task? =
+    effects.firstNotNullOfOrNull { (it as? SaveTask)?.task?.takeIf { it.id == id } }
+
 private fun Decision.textAfterPush(id: TaskId): ((Words) -> String)? {
     val old = before.tasks.find { it.id == id }
-    val new = effects.firstNotNullOfOrNull { (it as? SaveTask)?.task?.takeIf { it.id == id } }
+    val new = savedTask(id)
     val date = new?.plannedDate
     return when {
         // The third push doesn't move the task. The Final Boss sheet opens instead.

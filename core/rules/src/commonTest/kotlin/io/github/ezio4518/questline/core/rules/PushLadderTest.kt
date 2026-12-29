@@ -94,6 +94,48 @@ class PushLadderTest {
     }
 
     @Test
+    fun theThirdPushIsInTheHistoryOnce() {
+        val twice = side.copy(pushCount = 2)
+        val effects = push(twice, confirmed = false, State(listOf(twice)), context())
+        val line = effects.filterIsInstance<AddPush>().single().push
+        assertEquals(TODAY to day(1), line.fromDate to line.toDate)
+
+        val waiting = State(listOf(twice)).after(effects)
+        val again = push(waiting.task("side"), confirmed = false, waiting, context())
+        assertEquals(emptyList(), again.filterIsInstance<AddPush>())
+    }
+
+    @Test
+    fun mainQuestTomorrowCountsForEveryTask() {
+        val daily = RepeatRule(DayOfWeek.entries.toSet())
+        val tasks = listOf(
+            side,
+            side.copy(repeatRule = daily),
+            side.copy(tier = Tier.BONUS, pushCount = 2)
+        )
+        for (task in tasks) {
+            val state = State(listOf(task, task("waiting", Tier.MAIN, day(1))))
+            val effects = push(task, confirmed = false, state, context(), toMain = true)
+            val pushed = state.after(effects)
+
+            assertEquals(listOf("side", "waiting"), pushed.ids(Tier.MAIN, day(1)), "$task")
+            assertEquals(if (task == side) 1 else 0, pushed.task("side").pushCount, "$task")
+        }
+    }
+
+    @Test
+    fun aRepeatingMainQuestIsPushedWithoutAQuestion() {
+        val daily = task("side", Tier.MAIN)
+            .copy(repeatRule = RepeatRule(DayOfWeek.entries.toSet()))
+        val state = State(listOf(daily))
+
+        val effects = push(daily, confirmed = false, state, context())
+
+        assertEquals(day(1), state.after(effects).task("side").plannedDate)
+        assertFalse(state.after(effects).task("side").overdue)
+    }
+
+    @Test
     fun aPushIsKeptInTheHistory() {
         val effects = push(side, confirmed = false, State(listOf(side)), context())
 

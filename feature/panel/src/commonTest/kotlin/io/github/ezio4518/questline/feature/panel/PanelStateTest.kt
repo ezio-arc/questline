@@ -1,6 +1,7 @@
 package io.github.ezio4518.questline.feature.panel
 
 import androidx.compose.runtime.BroadcastFrameClock
+import io.github.ezio4518.questline.core.data.Surface
 import io.github.ezio4518.questline.core.model.CalendarSnapshot
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.testing.FakeClock
@@ -63,6 +64,25 @@ class PanelStateTest {
         panel.leaveForm(panel::close)
         assertEquals(TYPED, panel.draft)
         assertTrue(isClosing)
+    }
+
+    @Test
+    fun lettersBeforeTheFieldIsThereStartATask() {
+        panel.open()
+        panel.cursor.listen()
+        assertFalse(panel.type(" "))
+        assertNull(panel.draft)
+        listOf("a", " ", "b").forEach { assertTrue(panel.type(it)) }
+        assertEquals("a b", panel.draft?.text)
+    }
+
+    /** Or the space of a quick "a b" is Done for the task at the cursor. */
+    @Test
+    fun theRowsStopWithTheFirstLetter() {
+        panel.open()
+        panel.cursor.listen()
+        panel.type("a")
+        assertFalse(panel.cursor.isListening)
     }
 
     @Test
@@ -160,7 +180,7 @@ class PanelStateTest {
         Dispatchers.setMain(main)
         val repository = InMemoryTaskRepository()
         val quests = testQuests(repository, backgroundScope, FakeClock(Instant.fromEpochSeconds(0)))
-        val today = TodayViewModel(quests, flowOf(CalendarSnapshot.Off), worker = main)
+        val today = TodayViewModel(quests, flowOf(CalendarSnapshot.Off), Surface.PANEL, main)
 
         repository.beforeSaving = { error("The disk is full") }
         panel.draft = TYPED

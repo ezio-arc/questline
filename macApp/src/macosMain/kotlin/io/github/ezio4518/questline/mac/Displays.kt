@@ -28,8 +28,9 @@ class Displays(private val scope: CoroutineScope) {
     var isHomeFullScreen = false
         private set
 
-    fun at(x: Double, y: Double): Display =
-        all.firstOrNull { it.area.contains(x, y) } ?: all.first()
+    /** Null while no display is connected. */
+    fun at(x: Double, y: Double): Display? =
+        all.firstOrNull { it.area.contains(x, y) } ?: all.firstOrNull()
 
     /**
      * @param onChange displays came, went or moved.
@@ -37,8 +38,9 @@ class Displays(private val scope: CoroutineScope) {
      */
     fun watch(onChange: () -> Unit, onSpaceChange: () -> Unit) {
         fun check() {
+            val mainHeight = all.firstOrNull()?.area?.height
             isHomeFullScreen =
-                home?.isFullScreen(windowsOnScreen(mainHeight = all.first().area.height)) == true
+                mainHeight != null && home?.isFullScreen(windowsOnScreen(mainHeight)) == true
             onSpaceChange()
         }
 

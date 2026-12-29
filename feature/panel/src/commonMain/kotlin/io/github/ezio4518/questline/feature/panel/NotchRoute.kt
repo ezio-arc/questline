@@ -58,6 +58,7 @@ fun NotchRoute(
             draft = state.draft,
             isOpen = state.isOpen,
             cheers = promptsViewModel.cheers,
+            cursor = state.cursor,
             onAnswer = promptsViewModel::answer,
             onDraftChange = { state.draft = it },
             onDraftLeave = { state.leaveForm(onClose) },

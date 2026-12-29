@@ -46,18 +46,25 @@ private enum class KeychainEvent { KEYCHAIN_REFUSED }
 
 private enum class KeychainField { STATUS }
 
+/** The user said no, or the keychain is locked. */
+internal class KeychainRefusedException : Exception()
+
 /**
  * One text in the keychain. macOS lets only this app read it, and asks the user before another one
  * does.
  */
 internal class KeychainItem(private val logger: Logger, private val account: String) {
+    /**
+     * @return null when there is none.
+     * @throws KeychainRefusedException when macOS doesn't say.
+     */
     fun find(): String? = memScoped {
         val found = alloc<CFTypeRefVar>()
         val status = item({ set(kSecReturnData, kCFBooleanTrue) }) {
             SecItemCopyMatching(it, found.ptr)
         }
-        if (status != errSecItemNotFound) check(status)
-        if (status != errSecSuccess) return null
+        if (status == errSecItemNotFound) return null
+        if (!check(status)) throw KeychainRefusedException()
         (CFBridgingRelease(found.value) as? NSData)
             ?.let { NSString.create(it, NSUTF8StringEncoding)?.toString() }
     }

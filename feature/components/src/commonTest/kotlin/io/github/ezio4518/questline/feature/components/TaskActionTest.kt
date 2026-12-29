@@ -20,7 +20,7 @@ class TaskActionTest {
 
     private fun Task.row() = toRowState(today)
 
-    private fun Task.menu() = row().menu.map { GenZWords.label(it) }
+    private fun Task.menu() = row().menu().map { GenZWords.label(it) }
 
     @Test
     fun aTaskOfToday() {
@@ -38,6 +38,13 @@ class TaskActionTest {
         )
         assertEquals(TaskAction.ChangeDone(task.id, true), task.row().swipeRight)
         assertEquals(TaskAction.Push(task.id), task.row().swipeLeft)
+    }
+
+    @Test
+    fun theStepsInsideATierAreInTheMenu() {
+        val rows = listOf("a", "b", "c").map { TaskRowState(TaskId(it), it, Tier.SIDE) }
+        val menu = rows[1].menu(movesInside(Tier.SIDE, rows, 1)).map { GenZWords.label(it) }
+        assertEquals(listOf("Move up", "Move down", "Move to Main Quest"), menu.subList(3, 6))
     }
 
     @Test

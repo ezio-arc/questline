@@ -29,14 +29,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -65,7 +63,7 @@ import io.github.ezio4518.questline.feature.components.theme.mainRow
  * offer the same actions.
  *
  * @param drag for a row that can be dragged to another place.
- * @param moves the steps that TalkBack offers in place of that drag.
+ * @param moves the steps that the menu and TalkBack offer in place of that drag.
  */
 @Composable
 fun TaskRow(
@@ -77,9 +75,8 @@ fun TaskRow(
 ) {
     val signals = QuestlineTheme.signals
     val cheers = LocalCheers.current
-    val checkbox = remember { CheckboxSpot() }
     val act = { action: TaskAction ->
-        if (action is TaskAction.ChangeDone && action.done) cheers?.origin = checkbox.center
+        cheers?.prepareFor(action)
         onAction(action)
     }
     // A pointer drags the row to another place, and has a button for each side.
@@ -97,7 +94,7 @@ fun TaskRow(
         },
         modifier = modifier
     ) {
-        RowSurface(task, act, checkbox, drag, moves)
+        RowSurface(task, act, drag, moves)
     }
 }
 
@@ -105,7 +102,6 @@ fun TaskRow(
 private fun RowSurface(
     task: TaskRowState,
     onAction: (TaskAction) -> Unit,
-    checkbox: CheckboxSpot,
     drag: RowDrag?,
     moves: List<TaskAction.Move>
 ) {
@@ -118,36 +114,50 @@ private fun RowSurface(
     val touches = remember { MutableInteractionSource() }
     val isHovered by touches.collectIsHoveredAsState()
     val menu = remember { RowMenuState() }
-    val rightClick =
-        if (cursor == null) Modifier else Modifier.onRightClick { menu.isOpen = true }
+    val checkbox = rememberCheckbox(task.id)
+    val isLifted = drag?.isLifted == true
+    val rowColor = if (isMain) colors.mainRow else colors.surfaceContainer
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.small,
-        color = if (isMain) colors.mainRow else colors.surfaceContainer,
-        shadowElevation = if (drag?.isLifted == true) 8.dp else 0.dp,
+        color = rowColor,
+        shadowElevation = if (isLifted) 8.dp else 0.dp,
         border = if (isAtCursor) BorderStroke(2.dp, colors.primary) else null
     ) {
         Row(
             // One stop for TalkBack: the title, the badges, the checkbox and the menu together.
             modifier = Modifier
-                .speaksFor(task, words, listOf(open) + moves + task.menu, onAction)
+                .speaksFor(task, words, listOf(open) + task.menu(moves), onAction)
                 // For TalkBack the tap stays the checkbox, because the semantics above win.
                 .clickable(touches, LocalIndication.current) { onAction(open) }
-                .then(rightClick)
+                .then(cursor?.let { Modifier.follow(it, task.id, menu) } ?: Modifier)
                 .then(drag?.handle ?: Modifier)
-                .heightIn(min = if (cursor == null) 56.dp else 44.dp),
+                .heightIn(min = rowHeight),
             verticalAlignment = Alignment.CenterVertically
         ) {
             DoneCheckbox(
                 done = task.isDone,
                 outline = if (isMain) colors.primary else colors.outline,
                 onDoneChange = { onAction(TaskAction.ChangeDone(task.id, it)) },
-                modifier = Modifier.onGloballyPositioned { checkbox.coordinates = it }
+                modifier = Modifier.onPlaced { checkbox.coordinates = it },
+                // The end of a hold is no tap.
+                enabled = !isLifted
             )
-            RowTexts(task, Modifier.weight(1f))
-            val push = task.swipeLeft
-            if (cursor != null && isHovered && push != null) PushButton { onAction(push) }
-            TaskMenu(task, onAction, state = menu, offersDetails = hasLinks(task.title))
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                RowTexts(task, Modifier.fillMaxWidth())
+                val push = task.swipeLeft
+                // Above the texts, because less room for them could make the row higher.
+                if (cursor != null && isHovered && push != null) {
+                    PushButton(rowColor) { onAction(push) }
+                }
+            }
+            TaskMenu(
+                task = task,
+                onAction = onAction,
+                state = menu,
+                offersDetails = hasLinks(task.title),
+                moves = moves
+            )
         }
     }
 }
@@ -167,16 +177,17 @@ private fun RowTexts(task: TaskRowState, modifier: Modifier = Modifier) {
             maxLines = 2,
             style = MaterialTheme.typography.bodyLarge
         )
-        if (task.hasBadges) TaskBadges(task)
+        TaskBadges(task, showsTier = task.place == Place.UPCOMING || task.place == Place.VAULT)
     }
 }
 
 /** Shows up below the pointer. The row offers the same to a screen reader. */
 @Composable
-private fun PushButton(onClick: () -> Unit) {
+private fun PushButton(background: Color, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .size(touchTarget)
+            .background(background)
             .clip(CircleShape)
             .clearAndSetSemantics {}
             .clickable(role = Role.Button, onClick = onClick),
@@ -191,18 +202,22 @@ private fun PushButton(onClick: () -> Unit) {
     }
 }
 
-private fun Modifier.onRightClick(action: () -> Unit) = pointerInput(Unit) {
-    awaitPointerEventScope {
-        while (true) {
-            // Before the row itself gets it, because it takes any button for a click.
-            val event = awaitPointerEvent(PointerEventPass.Initial)
-            if (event.type == PointerEventType.Press && event.buttons.isSecondaryPressed) {
-                event.changes.forEach { it.consume() }
-                action()
+/** Brings [cursor] to the row that is pressed. A right click opens [menu] at the pointer. */
+private fun Modifier.follow(cursor: RowCursor, task: TaskId, menu: RowMenuState) =
+    onPlaced { menu.row = it }.pointerInput(cursor, task) {
+        awaitPointerEventScope {
+            while (true) {
+                // Before the row itself gets it, because it takes any button for a click.
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.type != PointerEventType.Press) continue
+                cursor.goTo(task)
+                if (event.buttons.isSecondaryPressed) {
+                    menu.openAt(event.changes.first().position)
+                    event.changes.forEach { it.consume() }
+                }
             }
         }
     }
-}
 
 private fun Modifier.speaksFor(
     task: TaskRowState,
@@ -224,22 +239,13 @@ private fun Modifier.speaksFor(
     }
 }
 
-/** Asked only at the moment of a tick, so a row that moves costs nothing more. */
-private class CheckboxSpot {
-    var coordinates: LayoutCoordinates? = null
-
-    val center: Offset?
-        get() = coordinates?.takeIf { it.isAttached }?.let {
-            it.localToRoot(Offset(it.size.width / 2f, it.size.height / 2f))
-        }
-}
-
 /** A circle of 26 dp that answers to a finger around it. The row around it speaks for it. */
 @Composable
 private fun DoneCheckbox(
     done: Boolean,
     outline: Color,
     onDoneChange: (Boolean) -> Unit,
+    enabled: Boolean,
     modifier: Modifier = Modifier
 ) {
     val signals = QuestlineTheme.signals
@@ -248,7 +254,7 @@ private fun DoneCheckbox(
             .size(touchTarget)
             .clip(CircleShape)
             .clearAndSetSemantics {}
-            .toggleable(value = done, role = Role.Checkbox, onValueChange = onDoneChange),
+            .toggleable(done, enabled, Role.Checkbox, onValueChange = onDoneChange),
         contentAlignment = Alignment.Center
     ) {
         val circle = Modifier.size(26.dp)
@@ -265,9 +271,14 @@ private fun DoneCheckbox(
     }
 }
 
-/** What is special about a task, at a glance. It draws nothing for a plain one. */
+/**
+ * What is special about a task, at a glance. It draws nothing for a plain one.
+ *
+ * @param showsTier for a list without a heading that says it.
+ */
 @Composable
-fun TaskBadges(task: TaskRowState, modifier: Modifier = Modifier) {
+fun TaskBadges(task: TaskRowState, modifier: Modifier = Modifier, showsTier: Boolean = false) {
+    if (!task.hasBadges && !showsTier) return
     val words = QuestlineTheme.words
     val signals = QuestlineTheme.signals
     if (task.outcome != null) {
@@ -284,6 +295,7 @@ fun TaskBadges(task: TaskRowState, modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(Spacing.xs),
             itemVerticalAlignment = Alignment.CenterVertically
         ) {
+            if (showsTier) Badge(words.tier(task.tier))
             if (task.pushCount > 0) {
                 val spoken = words.pushedTimes(task.pushCount)
                 Badge(

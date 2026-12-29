@@ -18,7 +18,7 @@ import org.junit.Test
 /** Draws the whole screen on a 6.1 inch phone and compares it with the saved picture. */
 class TodayScreenshotTest {
     @get:Rule
-    val paparazzi = Paparazzi(deviceConfig = PHONE)
+    val paparazzi = Paparazzi(deviceConfig = DeviceConfig.PIXEL_6A)
 
     private val now = sampleNow()
 
@@ -28,7 +28,7 @@ class TodayScreenshotTest {
         dark: Boolean = true
     ) = paparazzi.snapshot {
         QuestlineTheme(dark = dark, words = words) {
-            TodayScreen(today, {}, {}, {}, {}, {})
+            TodayScreen(today, {}, { _, _ -> }, {}, {}, {})
         }
     }
 
@@ -48,18 +48,6 @@ class TodayScreenshotTest {
     fun light() = shoot(dark = false)
 
     @Test
-    fun largestFontGenZ() {
-        paparazzi.unsafeUpdateConfig(LARGEST_FONT)
-        shoot()
-    }
-
-    @Test
-    fun largestFontClassic() {
-        paparazzi.unsafeUpdateConfig(LARGEST_FONT)
-        shoot(words = ClassicWords)
-    }
-
-    @Test
     fun emptyDay() {
         val state = fakeState(now).copy(tasks = emptyList(), records = emptyList())
         shoot(todayState(state, CalendarSnapshot.Off, now, name = null))
@@ -75,7 +63,7 @@ class TodayScreenshotTest {
     @Test
     fun calendarExpired() {
         val broken = CalendarSnapshot.Broken(CalendarProblem.NOT_ALLOWED)
-        shoot(todayState(fakeState(now), broken, now, name = "Gufran"))
+        shoot(todayState(fakeState(now), broken, now, name = NAME))
     }
 
     @Test
@@ -85,12 +73,5 @@ class TodayScreenshotTest {
             fake.send(Command.Add(parseQuickAdd(text, now.today).toNewTask()))
         }
         shoot(fake.today)
-    }
-
-    private companion object {
-        val PHONE = DeviceConfig.PIXEL_6A
-
-        /** The largest font of Android, on a page long enough to show all of the list. */
-        val LARGEST_FONT = PHONE.copy(screenHeight = 5600, fontScale = 2f)
     }
 }

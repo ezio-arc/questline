@@ -2,6 +2,7 @@ package io.github.ezio4518.questline.mac
 
 import io.github.ezio4518.questline.core.logging.Logger
 import io.github.ezio4518.questline.core.sync.Session
+import io.github.ezio4518.questline.core.sync.SessionLockedException
 import io.github.ezio4518.questline.core.sync.SessionStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -19,6 +20,8 @@ internal class SessionInKeychain(logger: Logger) : SessionStore {
         } catch (_: SerializationException) {
             // The user can sign in again, but not repair this.
             null
+        } catch (_: KeychainRefusedException) {
+            throw SessionLockedException()
         }
     }
 

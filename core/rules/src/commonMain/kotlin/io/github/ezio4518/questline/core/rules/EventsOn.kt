@@ -5,14 +5,15 @@ import io.github.ezio4518.questline.core.model.EventTime
 import kotlin.time.Instant
 import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
 
-/** What the calendar has on [date]: the all-day events, and then the others by their start. */
-fun eventsOn(events: List<EventItem>, date: LocalDate, zone: TimeZone): List<EventItem> {
-    val start = date.atStartOfDayIn(zone)
-    val end = date.plus(1, DateTimeUnit.DAY).atStartOfDayIn(zone)
+/**
+ * What the calendar has on [date]: the all-day events, and then the others by their start. [date]
+ * is the app's day, so an event soon after midnight is on the evening before it.
+ */
+fun eventsOn(events: List<EventItem>, date: LocalDate, now: Now): List<EventItem> {
+    val start = now.dayStart(date)
+    val end = now.dayStart(date.plus(1, DateTimeUnit.DAY))
     val timed = events.mapNotNull { event -> (event.time as? EventTime.Timed)?.let { event to it } }
         .filter { (event, time) -> event.isShown && time.touches(start, end) }
         .sortedBy { (_, time) -> time.start }

@@ -6,6 +6,7 @@ import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.Tier
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 
 class RowCursorTest {
@@ -61,6 +62,36 @@ class RowCursorTest {
     }
 
     @Test
+    fun theCursorGoesToTheDoneTasksOnlyWhenNothingIsOpen() {
+        val finished = taxes.copy(outcome = Outcome.entries.first(), place = Place.DONE)
+        val spot = rows.spotOf(taxes.id)
+        assertEquals(gym.id, spot?.after(listOf(visa, gym, finished, done))?.task)
+        assertEquals(done.id, spot?.after(listOf(finished, done))?.task)
+    }
+
+    @Test
+    fun aHeldKeyActsOnlyOnce() {
+        val cursor = RowCursor().also { it.rows = rows }
+        val space = RowKey(Key.Spacebar)
+        cursor.goTo(visa.id)
+        assertNotNull(cursor.press(space))
+        assertNull(cursor.press(space))
+        cursor.release()
+        assertNotNull(cursor.press(space))
+
+        val down = RowKey(Key.DirectionDown)
+        assertEquals(gym.id, cursor.press(down)?.task)
+        assertEquals(taxes.id, cursor.press(down)?.task)
+    }
+
+    @Test
+    fun aRowOutOfSightIsLookedForOnItsOwnSide() {
+        assertEquals(Direction.DOWN, directionTo(index = 9, inSight = listOf(3, 4)))
+        assertEquals(Direction.UP, directionTo(index = 1, inSight = listOf(3, 4)))
+        assertNull(directionTo(index = 1, inSight = emptyList()))
+    }
+
+    @Test
     fun altMovesATaskInsideItsTier() {
         val up = TaskAction.Move(gym.id, Tier.MAIN, below = null, Direction.UP)
         assertEquals(RowStep(gym.id, up), press(Key.DirectionUp, gym, isAlt = true))
@@ -72,11 +103,15 @@ class RowCursorTest {
     fun otherKeysAreNotForTheRows() {
         assertNull(press(Key.A, visa))
         assertNull(press(Key.Spacebar, at = null))
-        assertNull(rowStep(Key.DirectionDown, isAlt = false, at = null, rows = emptyList()))
+        assertNull(press(Key.Spacebar, visa, isAlt = true))
+        assertNull(press(Key.DirectionRight, visa, isAlt = true))
+        assertNull(rowStep(RowKey(Key.DirectionRight, hasOther = true), visa.id, rows))
+        assertNull(rowStep(RowKey(Key.DirectionDown, hasOther = true), visa.id, rows))
+        assertNull(rowStep(RowKey(Key.DirectionDown), at = null, rows = emptyList()))
     }
 
     private fun press(key: Key, at: TaskRowState?, isAlt: Boolean = false) =
-        rowStep(key, isAlt, at?.id, rows)
+        rowStep(RowKey(key, isAlt), at?.id, rows)
 
     private fun row(id: String, tier: Tier = Tier.MAIN) = TaskRowState(TaskId(id), id, tier)
 }

@@ -17,6 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -37,7 +39,9 @@ fun MeetingRow(meeting: MeetingState, actions: MeetingActions, modifier: Modifie
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clickable(role = Role.Button) { actions.onOpen(meeting.link) }
+            .clickable(onClickLabel = CalendarTexts.OPEN, role = Role.Button) {
+                actions.onOpen(meeting.link)
+            }
             .heightIn(min = 48.dp)
             .padding(vertical = Spacing.xs),
         horizontalArrangement = Arrangement.spacedBy(Spacing.m),
@@ -67,7 +71,10 @@ fun MeetingRow(meeting: MeetingState, actions: MeetingActions, modifier: Modifie
                     for ((label, isWanted) in ANSWERS) {
                         AssistChip(
                             onClick = { actions.onAnswer(meeting, isWanted) },
-                            label = { Text(label) }
+                            label = { Text(label) },
+                            modifier = Modifier.semantics {
+                                contentDescription = CalendarTexts.answerFor(label, meeting.title)
+                            }
                         )
                     }
                 }

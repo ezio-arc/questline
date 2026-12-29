@@ -164,7 +164,7 @@ val appModule = module {
     single { NoticeEngine(get(), get(), get<CalendarFeed>().snapshots, get(), get(), get()) }
     single { MissedDays(get()) }
     single { aboutApp(androidContext()) }
-    viewModel { TodayViewModel(get(), get<CalendarFeed>().snapshots) }
+    viewModel { TodayViewModel(get(), get<CalendarFeed>().snapshots, Surface.APP) }
     viewModel { UpcomingViewModel(get(), get<CalendarFeed>().snapshots) }
     viewModel { VaultViewModel(get()) }
     viewModel { (id: TaskId) -> DetailsViewModel(id, get()) }

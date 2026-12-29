@@ -24,7 +24,14 @@ data class Session(
     override fun toString() = "Session(isOver=$isOver, syncedAt=$syncedAt)"
 }
 
+/** The place where the login is kept didn't open, but the login can be there. */
+class SessionLockedException : Exception()
+
 interface SessionStore {
+    /**
+     * @return null when nobody is signed in.
+     * @throws SessionLockedException when that can't be said right now.
+     */
     suspend fun read(): Session?
 
     suspend fun write(session: Session?)

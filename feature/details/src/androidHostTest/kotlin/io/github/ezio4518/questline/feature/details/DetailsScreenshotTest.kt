@@ -75,8 +75,8 @@ class DetailsScreenshotTest {
             DetailsScreen(
                 state = state,
                 onAction = {},
-                onEdit = {},
-                steps = StepActions({}, { _, _ -> }, {}),
+                onEdit = { _, _ -> },
+                steps = StepActions({ _, _ -> }, { _, _ -> }, {}),
                 onBack = {}
             )
         }
@@ -114,6 +114,12 @@ class DetailsScreenshotTest {
             plannedDate = null
         )
     )
+
+    @Test
+    fun fullChecklist() {
+        paparazzi.unsafeUpdateConfig(LONG_PHONE.copy(screenHeight = 5600))
+        shoot(full.copy(steps = List(ChecklistItem.MAX_PER_TASK) { step("Step ${it + 1}") }))
+    }
 
     @Test
     fun done() =

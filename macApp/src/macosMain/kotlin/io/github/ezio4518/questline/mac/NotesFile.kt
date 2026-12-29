@@ -65,19 +65,29 @@ private data class SavedNoticeLog(
     val snoozed: Map<String, Instant> = emptyMap(),
     val lastSound: Instant? = null,
     val sentOn: LocalDate? = null,
-    val sent: Int = 0
+    val sent: Int = 0,
+    val panelSaid: Instant? = null
 )
 
 internal class NoticeLogOnMac(name: String = "notices.json") : NoticeLogStore {
     private val file = NotesFile(name, SavedNoticeLog.serializer(), SavedNoticeLog())
 
     override suspend fun read(): NoticeLog = file.read().run {
-        NoticeLog(next, snoozed.mapKeys { TaskId(it.key) }, lastSound, sentOn, sent)
+        NoticeLog(next, snoozed.mapKeys { TaskId(it.key) }, lastSound, sentOn, sent, panelSaid)
     }
 
     override suspend fun write(log: NoticeLog) = file.write(
         log.run {
-            SavedNoticeLog(next, snoozed.mapKeys { it.key.value }, lastSound, sentOn, sent)
+            SavedNoticeLog(
+                next,
+                snoozed.mapKeys {
+                    it.key.value
+                },
+                lastSound,
+                sentOn,
+                sent,
+                panelSaid
+            )
         }
     )
 }

@@ -4,6 +4,7 @@ import android.util.Log
 import io.github.ezio4518.questline.core.logging.LogEntry
 import io.github.ezio4518.questline.core.logging.LogLevel
 import io.github.ezio4518.questline.core.logging.Logger
+import io.github.ezio4518.questline.core.logging.inPieces
 
 private const val TAG = "Questline"
 
@@ -30,16 +31,4 @@ internal val LogLevel.priority: Int
         LogLevel.INFO -> Log.INFO
         LogLevel.WARN -> Log.WARN
         LogLevel.ERROR -> Log.ERROR
-    }
-
-/** Cut at the ends of lines. Only a line that is longer than [longest] itself is cut inside. */
-internal fun String.inPieces(longest: Int): List<String> = lines()
-    .flatMap { it.chunked(longest).ifEmpty { listOf("") } }
-    .fold(emptyList()) { pieces, line ->
-        val longer = pieces.lastOrNull()?.let { "$it\n$line" }
-        if (longer != null && longer.length <= longest) {
-            pieces.dropLast(1) + longer
-        } else {
-            pieces + line
-        }
     }

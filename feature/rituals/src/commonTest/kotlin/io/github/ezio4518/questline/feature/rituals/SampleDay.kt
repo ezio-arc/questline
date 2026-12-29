@@ -32,10 +32,11 @@ internal fun sampleDay(): Snapshot {
     return Snapshot(
         State(
             tasks = listOf(
-                task('a', "Submit visa form", Tier.MAIN).copy(pushCount = 2, overdue = true),
+                task('a', "Submit visa form", Tier.MAIN)
+                    .copy(pushCount = 2, overdue = true, untouchedDays = 1),
                 task('b', "Finish Q4 planning doc", Tier.MAIN).copy(estimateMin = 90),
                 task('c', "Reply to CA about taxes", Tier.SIDE)
-                    .copy(pushCount = 1, estimateMin = 15),
+                    .copy(pushCount = 1, untouchedDays = 1, estimateMin = 15),
                 task('d', "Book cab for airport run", Tier.SIDE),
                 task('e', "Pay electricity bill", Tier.MAIN).copy(status = done),
                 task('f', "Order protein and creatine", Tier.BONUS),

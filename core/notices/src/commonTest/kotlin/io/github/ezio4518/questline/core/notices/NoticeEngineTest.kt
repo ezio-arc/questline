@@ -140,7 +140,7 @@ class NoticeEngineTest {
 
         quests.send(Command.OpenApp)
         val gym = quests.snapshots.first()
-        assertEquals(2, gym.state.tasks.single().pushCount)
+        assertEquals(1, gym.state.tasks.single().pushCount)
         assertEquals(gym.now.today, gym.state.tasks.single().plannedDate)
     }
 

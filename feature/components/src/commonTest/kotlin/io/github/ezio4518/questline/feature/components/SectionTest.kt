@@ -42,6 +42,19 @@ class SectionTest {
     }
 
     @Test
+    fun aTaskBetweenTheMeetingsOfADayIsOnThatDay() {
+        val days = listOf(
+            section(Tier.MAIN, "a"),
+            section(Tier.SIDE, "b").copy(linesAbove = listOf("first", "second"))
+        )
+        assertEquals("|ab", days.moved("a", "SIDE").text())
+        assertEquals("|ab", days.moved("a", "first").text())
+        assertEquals("a|b", days.moved("b", "second").text())
+        assertEquals("a|b", days.moved("b", "first").text())
+        assertEquals("ab|", days.moved("b", "SIDE").text())
+    }
+
+    @Test
     fun eachPassedTaskGivesATickAndANewSectionAClearOne() {
         fun tick(from: String, to: String) = start.tickFor(from, start.moved(from, to))
         assertEquals(HapticFeedbackType.SegmentFrequentTick, tick("a", "b"))

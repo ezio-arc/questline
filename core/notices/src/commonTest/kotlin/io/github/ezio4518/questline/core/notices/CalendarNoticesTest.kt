@@ -75,6 +75,18 @@ class CalendarNoticesTest {
     }
 
     @Test
+    fun theNoticeGoesAwayWhenTheMeetingBegins() = runEngine(event("Standup", "09:00")) {
+        sayEvents()
+        runCurrent()
+        ringAt("08:50")
+        assertEquals(1, phone.kept.size)
+        assertEquals(at("09:00"), phone.alarm)
+        ringAt("09:00")
+        assertEquals(emptySet(), phone.kept)
+        assertEquals(at("04:00", day = 25), phone.alarm)
+    }
+
+    @Test
     fun aLateAlarmSaysWhatIsLeft() = runEngine(event("Standup", "09:00")) {
         sayEvents()
         runCurrent()

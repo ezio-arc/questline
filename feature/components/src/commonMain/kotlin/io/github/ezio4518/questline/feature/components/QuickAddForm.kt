@@ -50,8 +50,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.ezio4518.questline.core.rules.QuickAdd
 import io.github.ezio4518.questline.core.rules.readMessage
+import io.github.ezio4518.questline.core.rules.toNewTask
+import io.github.ezio4518.questline.core.rules.toNewTaskForVault
 import io.github.ezio4518.questline.core.words.DetailsTexts
 import io.github.ezio4518.questline.core.words.Words
+import io.github.ezio4518.questline.core.words.landsIn
 import io.github.ezio4518.questline.core.words.minutesText
 import io.github.ezio4518.questline.core.words.text
 import io.github.ezio4518.questline.core.words.textSeenFrom
@@ -67,7 +70,7 @@ import kotlinx.datetime.LocalDate
  * cursor lives here.
  *
  * @param fieldModifier for the text field alone, such as a request for the keyboard.
- * @param hint says where the task goes when no day is typed.
+ * @param isForVault where the task goes when no day is typed.
  */
 @Composable
 fun QuickAddForm(
@@ -78,7 +81,7 @@ fun QuickAddForm(
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
     fieldModifier: Modifier = Modifier,
-    hint: String = QuestlineTheme.words.quickAddDefault
+    isForVault: Boolean = false
 ) {
     val words = QuestlineTheme.words
     val read = remember(input, today) { input.read(today) }
@@ -106,18 +109,20 @@ fun QuickAddForm(
                 onAdd = onAdd,
                 modifier = fieldModifier
             )
-            Understood(input.text, read, today, hint, onTokenRemove = {
-                onInputChange(input.without(it))
-            })
-            input.notes?.let { notes ->
-                NotesField(
-                    notes = notes,
-                    onNotesChange = { onInputChange(input.copy(notes = it)) },
-                    isTooLong = read.hasTooLongNotes,
-                    takesKeyboard = asksForNotes
-                )
+            // The chips have room of their own, and the notch has little.
+            Column {
+                Understood(read, today, isForVault) { onInputChange(input.without(it)) }
+                input.notes?.let { notes ->
+                    NotesField(
+                        notes = notes,
+                        onNotesChange = { onInputChange(input.copy(notes = it)) },
+                        isTooLong = read.hasTooLongNotes,
+                        takesKeyboard = asksForNotes,
+                        modifier = Modifier.padding(vertical = Spacing.xs)
+                    )
+                }
+                AreaPicker(read.area, { onInputChange(input.inArea(it, today)) })
             }
-            AreaPicker(read.area, { onInputChange(input.inArea(it, today)) })
             if (input.text.isEmpty() && input.notes.isNullOrBlank()) {
                 FromCopied(today) { onInputChange(it.copy(area = input.area)) }
             }
@@ -191,11 +196,14 @@ private fun QuickAddField(
     var typed by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         mutableStateOf(input.text.withCursorAtEnd())
     }
+    // Two changes can come before the next recomposition, and [input] is still the old one then.
+    var lastText by remember(input.text) { mutableStateOf(input.text) }
     OutlinedTextField(
         value = typed.showing(input.text),
         onValueChange = {
             typed = it
-            if (it.text != input.text) onInputChange(input.edited(it.text))
+            if (it.text != lastText) onInputChange(input.edited(it.text))
+            lastText = it.text
         },
         // A real keyboard doesn't send ImeAction.Done. Its Enter would only start a new line.
         modifier = modifier.fillMaxWidth().onPreviewKeyEvent { event ->
@@ -229,61 +237,73 @@ internal fun TextFieldValue.showing(text: String): TextFieldValue =
 
 private val KeyEvent.isEnter: Boolean get() = key == Key.Enter || key == Key.NumPadEnter
 
-/** A chip for each part that was understood. A tap puts the part back into the title. */
+/**
+ * A chip for each part that was understood, and where the task goes. A tap puts the part back into
+ * the title.
+ */
 @Composable
 private fun Understood(
-    text: String,
     read: QuickAdd,
     today: LocalDate,
-    hint: String,
-    onTokenRemove: (QuickAdd.Token) -> Unit
+    isForVault: Boolean,
+    onRemove: (List<QuickAdd.Token>) -> Unit
 ) {
-    val words = QuestlineTheme.words
-    val colors = MaterialTheme.colorScheme
     // The area has chips of its own.
-    val tokens = read.tokens.filter { it.kind != QuickAdd.Kind.AREA }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        if (tokens.isEmpty()) {
-            Text(
-                text = hint,
-                color = colors.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
-        for (token in tokens) {
-            val label = read.label(token, text, words, today)
-            InputChip(
-                selected = false,
-                onClick = { onTokenRemove(token) },
-                label = { Text(label, style = MaterialTheme.typography.bodySmall) },
-                modifier = Modifier.semantics { contentDescription = words.removeToken(label) },
-                trailingIcon = {
-                    Icon(
-                        imageVector = QuestlineIcons.Close,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
-                    )
-                },
-                shape = CircleShape,
-                colors = InputChipDefaults.inputChipColors(
-                    containerColor = colors.surfaceContainerHighest,
-                    labelColor = colors.onSurface
-                ),
-                border = null
-            )
+    val byKind = read.tokens.filter { it.kind != QuickAdd.Kind.AREA }.groupBy { it.kind }
+    val words = QuestlineTheme.words
+    Column {
+        Text(
+            text = read.goal(words, today, isForVault),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall
+        )
+        if (byKind.isNotEmpty()) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+                for ((kind, tokens) in byKind) {
+                    PartChip(read.label(kind, words, today), onClick = { onRemove(tokens) })
+                }
+            }
         }
     }
 }
 
-private fun QuickAdd.label(
-    token: QuickAdd.Token,
-    typed: String,
-    words: Words,
-    today: LocalDate
-): String = when (token.kind) {
+@Composable
+private fun PartChip(label: String, onClick: () -> Unit) {
+    val words = QuestlineTheme.words
+    val colors = MaterialTheme.colorScheme
+    InputChip(
+        selected = false,
+        onClick = onClick,
+        label = { Text(label, style = MaterialTheme.typography.bodySmall) },
+        modifier = Modifier.semantics { contentDescription = words.removeToken(label) },
+        trailingIcon = {
+            Icon(
+                imageVector = QuestlineIcons.Close,
+                contentDescription = null,
+                modifier = Modifier.size(16.dp)
+            )
+        },
+        shape = CircleShape,
+        colors = InputChipDefaults.inputChipColors(
+            containerColor = colors.surfaceContainerHighest,
+            labelColor = colors.onSurface
+        ),
+        border = null
+    )
+}
+
+private fun QuickAdd.goal(words: Words, today: LocalDate, isForVault: Boolean): String {
+    if (tokens.none { it.kind != QuickAdd.Kind.AREA }) {
+        return if (isForVault) words.quickAddDefaultInVault else words.quickAddDefault
+    }
+    val task = if (isForVault) toNewTaskForVault() else toNewTask()
+    return words.landsIn(task.plannedDate, task.tier, today)
+}
+
+private fun QuickAdd.label(kind: QuickAdd.Kind, words: Words, today: LocalDate) = when (kind) {
     QuickAdd.Kind.DATE -> plannedDate.textSeenFrom(today)
     QuickAdd.Kind.TIME -> reminderTime?.text()
-    QuickAdd.Kind.TIER -> words.tier(QuickAdd.tierOf(typed.substring(token.range)))
+    QuickAdd.Kind.TIER -> words.tier(tier)
     QuickAdd.Kind.REPEAT -> repeatRule?.text()
     QuickAdd.Kind.ESTIMATE -> estimateMin?.let(::minutesText)
     QuickAdd.Kind.AREA -> area?.text

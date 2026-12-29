@@ -23,11 +23,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.Tier
 import io.github.ezio4518.questline.core.rules.QuickAdd
+import io.github.ezio4518.questline.feature.components.LocalRowCursor
 import io.github.ezio4518.questline.feature.components.Place
 import io.github.ezio4518.questline.feature.components.QuestlineIcons
 import io.github.ezio4518.questline.feature.components.QuickAdder
@@ -45,7 +48,7 @@ import kotlinx.datetime.LocalDate
 fun VaultScreen(
     vault: VaultState,
     onAction: (TaskAction) -> Unit,
-    onAdd: (QuickAdd) -> Unit,
+    onAdd: (typed: QuickAdd, onFail: () -> Unit) -> Unit,
     modifier: Modifier = Modifier,
     messageBar: @Composable () -> Unit = {}
 ) {
@@ -53,15 +56,31 @@ fun VaultScreen(
     val listState = rememberLazyListState()
     var query by rememberSaveable { mutableStateOf("") }
     val found = remember(vault, query) { vault.matching(query) }
+    val focus = LocalFocusManager.current
+    val hasKeyboard = LocalRowCursor.current != null
+    val act = { action: TaskAction ->
+        // The keyboard of a phone would cover the message, and Undo with it.
+        if (!hasKeyboard) focus.clearFocus()
+        onAction(action)
+    }
     Scaffold(
         modifier = modifier,
         snackbarHost = messageBar,
-        bottomBar = { QuickAdder(vault.today, onAdd, hint = words.quickAddDefaultInVault) }
+        bottomBar = {
+            QuickAdder(
+                today = vault.today,
+                onAdd = { typed, onFail ->
+                    query = ""
+                    onAdd(typed, onFail)
+                },
+                isForVault = true
+            )
+        }
     ) { insets ->
         RowKeys(
             rows = found,
             list = listState,
-            onAction = onAction,
+            onAction = act,
             modifier = Modifier.padding(insets).consumeWindowInsets(insets).imePadding()
         ) {
             LazyColumn(
@@ -83,24 +102,24 @@ fun VaultScreen(
                 }
                 if (found.isEmpty()) {
                     item(key = "empty", contentType = "empty") {
-                        Text(
-                            text = if (query.isBlank()) {
-                                words.emptyVault
-                            } else {
-                                words.nothingFound(
-                                    query
-                                )
-                            },
-                            modifier = Modifier.animateItem().padding(vertical = Spacing.l),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            style = MaterialTheme.typography.bodyLarge
-                        )
+                        WhyEmpty(query.trim(), Modifier.animateItem())
                     }
                 }
-                taskRows(found, onAction)
+                taskRows(found, act)
             }
         }
     }
+}
+
+@Composable
+private fun WhyEmpty(query: String, modifier: Modifier = Modifier) {
+    val words = QuestlineTheme.words
+    Text(
+        text = if (query.isEmpty()) words.emptyVault else words.nothingFound(query),
+        modifier = modifier.padding(vertical = Spacing.l),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.bodyLarge
+    )
 }
 
 @Composable
@@ -111,10 +130,11 @@ private fun SearchField(
 ) {
     val words = QuestlineTheme.words
     val focus = LocalFocusManager.current
+    val cursor = LocalRowCursor.current
     OutlinedTextField(
         value = query,
         onValueChange = onQueryChange,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().semantics { contentDescription = words.search },
         placeholder = { Text(words.search) },
         leadingIcon = { Icon(QuestlineIcons.Search, contentDescription = null) },
         trailingIcon = if (query.isEmpty()) {
@@ -127,7 +147,9 @@ private fun SearchField(
             }
         },
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { focus.clearFocus() }),
+        keyboardActions = KeyboardActions(
+            onSearch = { if (cursor == null) focus.clearFocus() else cursor.listen() }
+        ),
         singleLine = true,
         shape = MaterialTheme.shapes.small
     )
@@ -140,6 +162,6 @@ private fun VaultPreview() {
         TaskRowState(TaskId(it), it, Tier.SIDE, place = Place.VAULT)
     }
     QuestlineTheme {
-        VaultScreen(VaultState(LocalDate(2026, 12, 24), tasks), onAction = {}, onAdd = {})
+        VaultScreen(VaultState(LocalDate(2026, 12, 24), tasks), onAction = {}, onAdd = { _, _ -> })
     }
 }

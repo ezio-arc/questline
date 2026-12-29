@@ -15,8 +15,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 
 /**
@@ -34,14 +37,14 @@ internal fun RowMenu(
 ) {
     val isResting = LocalRowCursor.current?.isListening == false
     // A menu is a layer of its own, so it would stay above a panel that closes.
-    LaunchedEffect(isResting) { if (isResting) state.isOpen = false }
-    Box(modifier) {
+    LaunchedEffect(isResting) { if (isResting) state.close() }
+    Box(modifier.onPlaced { state.dots = it }) {
         Box(
             modifier = Modifier
                 .size(touchTarget)
                 .clip(CircleShape)
                 .then(if (description == null) Modifier.clearAndSetSemantics {} else Modifier)
-                .clickable(role = Role.Button) { state.isOpen = true },
+                .clickable(role = Role.Button, onClick = state::open),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -51,12 +54,18 @@ internal fun RowMenu(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        DropdownMenu(expanded = state.isOpen, onDismissRequest = { state.isOpen = false }) {
+        DropdownMenu(
+            expanded = state.isOpen,
+            onDismissRequest = state::close,
+            offset = with(LocalDensity.current) {
+                DpOffset(state.offset.x.toDp(), state.offset.y.toDp())
+            }
+        ) {
             for (item in items) {
                 DropdownMenuItem(
                     text = { Text(item.text) },
                     onClick = {
-                        state.isOpen = false
+                        state.close()
                         item.onClick()
                     },
                     leadingIcon = { Icon(item.icon, contentDescription = null) }

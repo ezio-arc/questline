@@ -51,6 +51,32 @@ class DisplayTest {
     }
 
     @Test
+    fun twoAppsInSplitViewAreFullScreenToo() {
+        val windows = listOf(
+            OtherWindow(0, Area(0.0, 0.0, 752.0, 949.0)),
+            OtherWindow(0, Area(760.0, 0.0, 752.0, 949.0))
+        )
+        assertTrue(macBook.isFullScreen(windows))
+        assertFalse(macBook.isFullScreen(windows + OtherWindow(DOCK, macBook.area)))
+    }
+
+    @Test
+    fun aWindowOnADisplayAboveTheMacBookIsAboveIt() {
+        val fromTheTop = Area(0.0, -1080.0, 1920.0, 1080.0)
+        assertEquals(
+            Area(0.0, 982.0, 1920.0, 1080.0),
+            fromTheTop.turnedOver(mainHeight = macBook.area.height)
+        )
+    }
+
+    @Test
+    fun aWindowUnderTheMenuBarEndsThere() {
+        val area = Area(0.0, 33.0, 1512.0, 949.0).turnedOver(mainHeight = macBook.area.height)
+        assertEquals(macBook.area.top - macBook.menuBar, area.top)
+        assertEquals(0.0, area.y)
+    }
+
+    @Test
     fun anAppInFullScreenOnTheOtherDisplayDoesNotCount() {
         val windows = listOf(
             OtherWindow(DOCK, macBook.area),

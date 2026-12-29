@@ -3,6 +3,8 @@ package io.github.ezio4518.questline.feature.components
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Box
@@ -12,6 +14,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -22,12 +25,17 @@ import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.IntOffset
 import io.github.ezio4518.questline.feature.components.theme.Spacing
 import kotlin.math.abs
 import kotlin.math.roundToInt
+import kotlin.math.sign
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -58,6 +66,9 @@ private class SwipeState(private val scope: CoroutineScope) {
         wayBack = scope.launch { animate(offset, targetValue = 0f) { value, _ -> offset = value } }
     }
 
+    /** A drag that the system takes away ends too, and nobody said yes to that one. */
+    var isReleased = false
+
     fun hold() {
         wayBack?.cancel()
     }
@@ -78,10 +89,14 @@ internal fun SwipeRow(
     val haptics = LocalHapticFeedback.current
     val state = remember(scope) { SwipeState(scope) }
     fun sideAt(offset: Float) = if (offset > 0) toRight else toLeft
+    // A pull changes the offset with each frame, and only these two draw something else.
+    val direction by remember(state) { derivedStateOf { sign(state.offset) } }
+    val isFar by remember(state) { derivedStateOf { state.isFar } }
 
     Box(
         modifier = modifier
             .onSizeChanged { state.width = it.width }
+            .pointerInput(state) { watchRelease { state.isReleased = it } }
             .draggable(
                 state = rememberDraggableState { delta ->
                     val wasFar = state.isFar
@@ -95,18 +110,29 @@ internal fun SwipeRow(
                 enabled = toRight != null || toLeft != null,
                 onDragStarted = { state.hold() },
                 onDragStopped = {
-                    if (state.isFar) sideAt(state.offset)?.onSwipe?.invoke()
+                    if (state.isFar && state.isReleased) sideAt(state.offset)?.onSwipe?.invoke()
                     state.comeBack()
                 }
             )
     ) {
-        if (state.offset != 0f) {
-            sideAt(state.offset)?.let { side ->
-                Below(side, isRight = state.offset > 0, state.isFar, Modifier.matchParentSize())
+        if (direction != 0f) {
+            sideAt(direction)?.let { side ->
+                Below(side, isRight = direction > 0, isFar, Modifier.matchParentSize())
             }
         }
         Box(Modifier.absoluteOffset { IntOffset(state.offset.roundToInt(), 0) }) { content() }
     }
+}
+
+/** Says false for a finger that comes down, and true for one that goes up by itself. */
+private suspend fun PointerInputScope.watchRelease(onChange: (Boolean) -> Unit) = awaitEachGesture {
+    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+    onChange(false)
+    do {
+        val event = awaitPointerEvent(PointerEventPass.Initial)
+        // The end of a gesture that was taken away comes as a used one.
+        if (event.changes.any { it.changedToUp() }) onChange(true)
+    } while (event.changes.any { it.pressed })
 }
 
 @Composable

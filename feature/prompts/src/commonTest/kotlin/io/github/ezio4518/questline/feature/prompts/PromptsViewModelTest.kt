@@ -7,6 +7,7 @@ import io.github.ezio4518.questline.core.model.EventId
 import io.github.ezio4518.questline.core.model.EventLink
 import io.github.ezio4518.questline.core.model.Outcome
 import io.github.ezio4518.questline.core.model.Rank
+import io.github.ezio4518.questline.core.model.RepeatRule
 import io.github.ezio4518.questline.core.model.Task
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.TaskStatus
@@ -18,8 +19,10 @@ import io.github.ezio4518.questline.core.rules.TaskDetails
 import io.github.ezio4518.questline.core.testing.FakeClock
 import io.github.ezio4518.questline.core.testing.InMemoryTaskRepository
 import io.github.ezio4518.questline.core.testing.testQuests
+import io.github.ezio4518.questline.core.words.DetailsTexts
 import io.github.ezio4518.questline.core.words.GenZWords
 import io.github.ezio4518.questline.feature.components.Cheer
+import io.github.ezio4518.questline.feature.components.Direction
 import io.github.ezio4518.questline.feature.components.MeetingState
 import io.github.ezio4518.questline.feature.components.TaskAction
 import kotlin.test.AfterTest
@@ -41,6 +44,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 
 private val NOON = Instant.parse("2026-12-25T12:00:00Z")
@@ -312,7 +316,7 @@ class PromptsViewModelTest {
 
         viewModel.forget(old)
 
-        assertEquals("Copied", text)
+        assertEquals("Duplicated", text)
     }
 
     @Test
@@ -324,12 +328,50 @@ class PromptsViewModelTest {
 
         act(TaskAction.ChangeDone(ID, done = true))
 
-        assertEquals(listOf(Cheer(Outcome.ON_TIME, isSweep = true)), cheers)
-        assertEquals("First W of the day ✨", text)
+        assertEquals(listOf(Cheer(ID, Outcome.ON_TIME, isSweep = true)), cheers)
+        assertEquals(GenZWords.cleanSweep, text)
         assertEquals("Gym", viewModel.message.value?.finished)
 
         act(TaskAction.ChangeDone(ID, done = false))
         assertEquals(1, cheers.size)
+    }
+
+    @Test
+    fun aStepWithoutADragSaysWhereTheTaskIsNow() = runTest(main) {
+        start(gym)
+        quests.send(Command.Duplicate(ID))
+        runCurrent()
+        fun order() = repository.state.value.tasks.sortedBy { it.rank }.map { it.id }
+        val other = order().first { it != ID }
+
+        viewModel.forget(assertNotNull(viewModel.message.value))
+
+        act(TaskAction.Move(ID, Tier.SIDE, below = null))
+        assertNull(text)
+        act(TaskAction.Move(ID, Tier.SIDE, below = other, Direction.DOWN))
+        assertEquals("Now 2 of 2", text)
+
+        undo()
+        assertEquals(ID, order().first())
+    }
+
+    @Test
+    fun anEditThatLosesThePushCountCanBeTakenBack() = runTest(main) {
+        val pushed = gym.copy(pushCount = 2, overdue = true)
+        start(pushed)
+        quests.send(Command.Edit(ID) { it.copy(estimateMin = 30) })
+        runCurrent()
+        assertNull(text)
+
+        val daily = RepeatRule(DayOfWeek.entries.toSet())
+        quests.send(Command.Edit(ID) { it.copy(repeatRule = daily) })
+        runCurrent()
+        assertEquals(DetailsTexts.COUNT_IS_GONE, text)
+        assertEquals(0, task.pushCount)
+
+        undo()
+        assertEquals(2, task.pushCount)
+        assertNull(task.repeatRule)
     }
 
     @Test
