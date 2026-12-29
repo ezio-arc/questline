@@ -45,7 +45,7 @@ private fun Preferences.toHandleSettings(): HandleSettings {
         length = number(PanelKeys.length, default.length, HandleSettings.LENGTHS),
         touchWidth = number(PanelKeys.touchWidth, default.touchWidth, HandleSettings.TOUCH_WIDTHS),
         visibleWidth =
-        number(PanelKeys.visibleWidth, default.visibleWidth, HandleSettings.VISIBLE_WIDTHS),
+            number(PanelKeys.visibleWidth, default.visibleWidth, HandleSettings.VISIBLE_WIDTHS),
         opacity = number(PanelKeys.opacity, default.opacity, HandleSettings.OPACITIES),
         color = HandleColor.entries.find { it.name == this[PanelKeys.color] } ?: default.color
     )

@@ -42,9 +42,6 @@ private const val POP_PART = 0.18f
 private const val TOO_FAR = 1.7f
 private const val RAIN = 90
 private const val SHADE = 0.92f
-
-/** In heights of the screen. */
-private const val RAIN_SPEED = 2.6f
 private const val SWAYS = 8
 private val SWAY = 14.dp
 
@@ -87,7 +84,7 @@ internal fun SweepFrame(
             .drawBehind {
                 val time = progress()
                 for (piece in rain) {
-                    val sway = sin(piece.angle + time * 8) * 14.dp.toPx()
+                    val sway = sin(piece.angle + time * SWAYS) * SWAY.toPx()
                     val y =
                         size.height *
                             ((time * 1.5f + 0.3f) * (0.5f + piece.reach) - piece.angle / 8)

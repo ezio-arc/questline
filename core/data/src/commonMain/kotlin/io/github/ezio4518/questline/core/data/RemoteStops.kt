@@ -36,7 +36,7 @@ interface StopSource {
  * doesn't share the usage nothing is asked and nothing stops.
  */
 class RemoteStops(
-    private val settings: SettingsRepository,
+    settings: SettingsRepository,
     private val source: StopSource,
     private val time: TimeSource = TimeSource.Monotonic
 ) {

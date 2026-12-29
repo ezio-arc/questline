@@ -2,9 +2,10 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     `kotlin-dsl`
+    alias(libs.plugins.ktlint)
 }
 
-// For the plugin code only, which runs inside Gradle. The app itself targets JVM 11.
+// For the plugin code only, which runs inside Gradle. The app has its jvmTarget in the version catalog.
 java {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
@@ -21,6 +22,11 @@ dependencies {
     compileOnly(libs.android.gradlePlugin)
     compileOnly(libs.kotlin.gradlePlugin)
     compileOnly(libs.detekt.gradlePlugin)
+    compileOnly(libs.ktlint.gradlePlugin)
+}
+
+ktlint {
+    version = libs.versions.ktlint
 }
 
 gradlePlugin {

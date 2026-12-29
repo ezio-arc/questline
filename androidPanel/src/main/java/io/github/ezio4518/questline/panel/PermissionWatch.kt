@@ -4,7 +4,7 @@ import android.app.AppOpsManager
 import android.content.Context
 
 /** Calls [onGone] when the user takes away "Display over other apps". */
-internal class PermissionWatch(private val context: Context, private val onGone: () -> Unit) {
+internal class PermissionWatch(private val context: Context, onGone: () -> Unit) {
     private val manager = context.getSystemService(AppOpsManager::class.java)
     private val listener = AppOpsManager.OnOpChangedListener { _, _ ->
         if (!context.canShowPanel()) onGone()

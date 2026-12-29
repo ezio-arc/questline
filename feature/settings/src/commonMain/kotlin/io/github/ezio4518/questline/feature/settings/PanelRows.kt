@@ -80,7 +80,7 @@ private fun Health(health: PanelHealth, onBatteryOpen: () -> Unit) {
             value = if (health.isSpared) PanelTexts.SPARED else PanelTexts.LIMITED,
             onClick = onBatteryOpen,
             detail =
-            if (needsSteps) PanelTexts.batterySteps(health.brand) else PanelTexts.SPARED_DETAIL
+                if (needsSteps) PanelTexts.batterySteps(health.brand) else PanelTexts.SPARED_DETAIL
         )
     }
 }

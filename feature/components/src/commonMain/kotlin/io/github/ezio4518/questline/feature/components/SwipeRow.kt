@@ -121,7 +121,7 @@ private fun Below(
             .background(side.background, MaterialTheme.shapes.small)
             .padding(horizontal = Spacing.l),
         contentAlignment =
-        if (isRight) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight
+            if (isRight) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight
     ) {
         Icon(
             imageVector = side.icon,

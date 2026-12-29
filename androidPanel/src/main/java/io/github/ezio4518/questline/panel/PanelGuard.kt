@@ -19,7 +19,7 @@ internal class PanelGuard(
     private val scope: CoroutineScope,
     private val care: PanelCareOnPhone,
     private val analytics: AnalyticsTracker,
-    private val onPermissionGone: () -> Unit
+    onPermissionGone: () -> Unit
 ) {
     private val life = PanelLife(context)
     private val permission = PermissionWatch(context) {
