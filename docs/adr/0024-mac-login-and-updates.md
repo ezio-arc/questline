@@ -12,7 +12,7 @@ The Mac should have the same list as the phone. It has no Credential Manager, no
 |---|---|---|
 | How to sign in | **Google's page in the user's browser**, opened by `ASWebAuthenticationSession`. Supabase sends the browser back to `questline://login` with a code (PKCE) | Google's SDK for the Mac: one more library, and a second client at Google. A web view in the app: Google refuses it |
 | Where the login is | **The Keychain** | A file: every program of the user could read it |
-| When to sync | **A timer of 5 minutes**, 5 seconds after an own change, after sleep, and when the user looks | A push from the server: needs an open connection all day for a list that changes a few times |
+| When to sync | **A timer of 5 minutes**, 5 seconds after an own change, after sleep, and when the user looks. [Decision 27](0027-live-sync.md) made it faster | A push from the server: needs an open connection all day for a list that changes a few times |
 | How to update | **The GitHub releases of the phone app**, with a `Questline.zip` beside the APK | Sparkle, the usual library for this: more code than the 150 lines that we need, and a second feed to keep |
 | Who signs it | **A key of our own** | Apple's, for $99 a year. No key at all: macOS sees a new app in each version, and asks for the Keychain and the calendar again |
 

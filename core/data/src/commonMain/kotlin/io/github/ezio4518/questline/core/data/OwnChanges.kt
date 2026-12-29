@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 
 /** Several quick changes go to the server together. */
-private val PAUSE = 5.seconds
+private val PAUSE = 2.seconds
 
 /** Notices what the user changed on this phone and the server doesn't have yet. */
 class OwnChanges(

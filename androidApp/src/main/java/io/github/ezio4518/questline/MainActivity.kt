@@ -30,6 +30,7 @@ import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.data.RemoteStops
 import io.github.ezio4518.questline.core.data.SettingsRepository
 import io.github.ezio4518.questline.core.data.Stoppable
+import io.github.ezio4518.questline.core.data.WHILE_LOOKING
 import io.github.ezio4518.questline.core.data.problems
 import io.github.ezio4518.questline.core.logging.Logger
 import io.github.ezio4518.questline.core.logging.debug
@@ -109,6 +110,9 @@ class MainActivity : ComponentActivity() {
                 backup.syncBeforeTheDay()
                 quests.keepDayOpen()
             }
+        }
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) { backup.follow(WHILE_LOOKING) }
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) { stops.refresh() }

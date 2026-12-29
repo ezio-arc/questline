@@ -19,6 +19,10 @@ class FakeSyncServer : SyncClient {
     /** Every call fails with it. */
     var problem: SyncProblem? = null
 
+    /** How often a device asked for the rows. */
+    var pulls = 0
+        private set
+
     /** The next push is saved, but its answer gets lost on the way. */
     var losesNextAnswer = false
 
@@ -40,10 +44,16 @@ class FakeSyncServer : SyncClient {
 
     override suspend fun pull(after: Long): Pull {
         failIfAsked()
+        pulls++
         val newer = stored.filterValues {
             it.revision > after
         }.entries.sortedBy { it.value.revision }
         return Pull(newer.map { SyncRow(it.key, it.value.body) }, revision)
+    }
+
+    override suspend fun newest(): Long {
+        failIfAsked()
+        return revision
     }
 
     override suspend fun push(known: Long, rows: List<SyncRow>): Long? {

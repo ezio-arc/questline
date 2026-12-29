@@ -42,6 +42,21 @@ class SyncEngine(
         }
     }
 
+    /**
+     * Whether the server has something that this device doesn't. Null when nobody could tell. It is
+     * asked every few seconds, so it leaves the report of a problem to the next real sync.
+     */
+    @Suppress("TooGenericExceptionCaught")
+    suspend fun isBehind(userId: String): Boolean? = oneAtATime.withLock {
+        try {
+            clientOf(userId).newest() != store.begin(userId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private suspend fun sync(client: SyncClient, start: Long): SyncOutcome {
         var known = start
         var received = 0

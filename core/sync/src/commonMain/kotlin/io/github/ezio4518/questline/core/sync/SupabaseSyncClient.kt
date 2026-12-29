@@ -36,7 +36,7 @@ class SupabaseSyncClient(
         } while (!isLast)
         return Pull(
             rows = rows.map { (key, row) -> SyncRow(key, row.body) },
-            revision = if (rows.isEmpty()) head() else from
+            revision = if (rows.isEmpty()) newest() else from
         )
     }
 
@@ -45,7 +45,7 @@ class SupabaseSyncClient(
             "&order=revision,kind,id&limit=$PAGE"
     )
 
-    private suspend fun head(): Long =
+    override suspend fun newest(): Long =
         get<List<Head>>("sync_head?select=revision").firstOrNull()?.revision ?: 0
 
     override suspend fun push(known: Long, rows: List<SyncRow>): Long? {

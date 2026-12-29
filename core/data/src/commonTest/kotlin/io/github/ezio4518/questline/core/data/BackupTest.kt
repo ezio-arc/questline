@@ -10,6 +10,7 @@ import io.github.ezio4518.questline.core.rules.NewTask
 import io.github.ezio4518.questline.core.rules.TaskDetails
 import io.github.ezio4518.questline.core.sync.Account
 import io.github.ezio4518.questline.core.sync.Backend
+import io.github.ezio4518.questline.core.sync.RowKey
 import io.github.ezio4518.questline.core.sync.Session
 import io.github.ezio4518.questline.core.sync.Supabase
 import io.github.ezio4518.questline.core.sync.SyncEngine
@@ -29,6 +30,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -43,6 +46,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
+import kotlinx.serialization.json.JsonObject
 
 private val TODAY = LocalDate(2026, 12, 25)
 private val MORNING = Instant.parse("2026-12-25T08:00:00Z")
@@ -109,6 +113,60 @@ class BackupTest {
         server.problem = null
         phone.backup.sync()
         assertNull(phone.state().problem)
+    }
+
+    @Test
+    fun catchingUpPullsOnlyWhenAnotherDeviceChangedSomething() = runTest {
+        val (mac, phone) = Phone(backgroundScope) to Phone(backgroundScope)
+        phone.backup.sync()
+        mac.backup.sync()
+        val before = server.pulls
+
+        phone.backup.catchUp()
+        assertEquals(before, server.pulls)
+
+        mac.add("Visa")
+        mac.backup.sync()
+        phone.backup.catchUp()
+        assertEquals(listOf("Visa"), phone.tasks().map { it.title })
+    }
+
+    @Test
+    fun catchingUpAfterTheNetworkCameBackSendsWhatWaited() = runTest {
+        val phone = Phone(backgroundScope)
+        phone.backup.sync()
+        server.problem = SyncProblem.OFFLINE
+        phone.add("Visa")
+        phone.backup.sync()
+        phone.backup.catchUp()
+        assertEquals(SyncProblem.OFFLINE, phone.state().problem)
+
+        server.problem = null
+        phone.backup.catchUp()
+
+        assertNull(phone.state().problem)
+        assertEquals(1, server.rows.keys.count { it.kind == TASK })
+    }
+
+    @Test
+    fun catchingUpDoesNothingWithoutALoginOrWhileTheSyncIsStopped() = runTest {
+        val signedOut = Phone(backgroundScope, session = null)
+        val stopped = Phone(backgroundScope)
+        server.put(RowKey(TASK, "unknown"), JsonObject(emptyMap()))
+        stopped.source.stopped.value = setOf(Stoppable.SYNC)
+
+        signedOut.backup.catchUp()
+        stopped.backup.catchUp()
+
+        assertEquals(0, server.pulls)
+    }
+
+    @Test
+    fun onlyAProblemThatCanPassSoonIsTriedAgainSoon() {
+        assertEquals(10.seconds, pauseAfter(null, 10.seconds))
+        assertEquals(10.seconds, pauseAfter(SyncProblem.OFFLINE, 10.seconds))
+        assertEquals(5.minutes, pauseAfter(SyncProblem.APP_TOO_OLD, 10.seconds))
+        assertEquals(5.minutes, pauseAfter(SyncProblem.OTHER, 10.seconds))
     }
 
     @Test

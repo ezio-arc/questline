@@ -19,12 +19,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.ezio4518.questline.core.analytics.AnalyticsTracker
+import io.github.ezio4518.questline.core.data.Backup
 import io.github.ezio4518.questline.core.data.CalendarFeed
 import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.data.RemoteStops
 import io.github.ezio4518.questline.core.data.SettingsRepository
 import io.github.ezio4518.questline.core.data.Stoppable
 import io.github.ezio4518.questline.core.data.Surface
+import io.github.ezio4518.questline.core.data.WHILE_LOOKING
 import io.github.ezio4518.questline.core.model.AppSettings
 import io.github.ezio4518.questline.core.notices.NoticeEngine
 import io.github.ezio4518.questline.core.rules.TitleWriter
@@ -39,6 +41,7 @@ import io.github.ezio4518.questline.feature.prompts.PromptsViewModel
 import io.github.ezio4518.questline.feature.today.TodayViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.combine
@@ -50,6 +53,7 @@ private const val NOTIFICATION = 1
 /** Keeps the edge panel above all apps for as long as the user has it on. */
 class PanelService : Service() {
     private val quests: Quests by inject()
+    private val backup: Backup by inject()
     private val settings: SettingsRepository by inject()
     private val calendar: CalendarFeed by inject()
     private val links: PanelLinks by inject()
@@ -68,6 +72,7 @@ class PanelService : Service() {
     private var windows: PanelWindows? = null
     private var shown: AppSettings? = null
     private var isGuarded = false
+    private var following: Job? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -124,10 +129,13 @@ class PanelService : Service() {
             onOpen = {
                 isOpen = true
                 visit.open()
+                following?.cancel()
+                following = scope.launch { backup.follow(WHILE_LOOKING) }
             },
             onHide = {
                 isOpen = false
                 visit.end()
+                following?.cancel()
             }
         ).also { this.windows = it }
         val models = ViewModelProvider(

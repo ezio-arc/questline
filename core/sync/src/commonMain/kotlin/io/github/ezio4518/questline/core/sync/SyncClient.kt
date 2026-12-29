@@ -19,6 +19,9 @@ interface SyncClient {
     /** Every row that changed after revision [after]. */
     suspend fun pull(after: Long): Pull
 
+    /** The number of the newest push, which tells in one small answer whether a pull is worth it. */
+    suspend fun newest(): Long
+
     /**
      * Saves all of [rows], at most [MAX_ROWS], or none.
      *

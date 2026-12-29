@@ -7,10 +7,13 @@ import io.github.ezio4518.questline.core.sync.SyncOutcome
 import io.github.ezio4518.questline.core.sync.SyncProblem
 import io.github.ezio4518.questline.core.sync.User
 import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
@@ -20,8 +23,19 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withTimeoutOrNull
 
+/** How often to [Backup.follow] while the user looks at the list. */
+val WHILE_LOOKING = 10.seconds
+
 /** A user who opens the app offline must not wait for long. */
 private val LONGEST_WAIT = 3.seconds
+
+/** A problem that the next look won't solve, such as an app that is too old. */
+private val AFTER_A_PROBLEM = 5.minutes
+
+internal fun pauseAfter(problem: SyncProblem?, every: Duration): Duration = when (problem) {
+    null, SyncProblem.OFFLINE -> every
+    else -> maxOf(every, AFTER_A_PROBLEM)
+}
 
 /** @property syncedAt the last time that everything on this phone was also on the server. */
 data class BackupState(
@@ -73,6 +87,26 @@ class Backup(
      */
     suspend fun syncBeforeTheDay() {
         withTimeoutOrNull(LONGEST_WAIT) { sync() }
+    }
+
+    /** Brings what another device changed. Costs one small request when there is nothing new. */
+    suspend fun catchUp() {
+        val session = account.session.first()?.takeUnless { it.isOver }
+        if (session == null || stops.isStopped(Stoppable.SYNC)) return
+        when (scope.async { engine.isBehind(session.userId) }.await()) {
+            true -> sync()
+            // The server answers again, so what waited for the network can go out now.
+            false -> if (progress.value.problem == SyncProblem.OFFLINE) sync()
+            null -> Unit
+        }
+    }
+
+    /** Catches up [every] so often, for as long as the caller waits. */
+    suspend fun follow(every: Duration) {
+        while (true) {
+            catchUp()
+            delay(pauseAfter(progress.value.problem, every))
+        }
     }
 
     private suspend fun run(): SyncOutcome? {
