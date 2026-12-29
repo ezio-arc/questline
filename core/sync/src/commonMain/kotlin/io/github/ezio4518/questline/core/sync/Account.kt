@@ -31,6 +31,8 @@ class Account(
     private val store: SessionStore,
     private val clock: Clock = Clock.System
 ) {
+    private val logins = Logins(supabase, clock)
+
     // The server ends the whole login when two calls use one refresh token at different times.
     private val oneAtATime = Mutex()
 
@@ -47,13 +49,13 @@ class Account(
     suspend fun signIn(proof: GoogleProof): User = oneAtATime.withLock {
         val before = read()
         val session = when (proof) {
-            is GoogleProof.Token -> login("id_token") {
+            is GoogleProof.Token -> logins.start("id_token") {
                 put("provider", "google")
                 put("id_token", proof.idToken)
                 put("nonce", proof.nonce)
             }
 
-            is GoogleProof.Code -> login("pkce") {
+            is GoogleProof.Code -> logins.start("pkce") {
                 put("auth_code", proof.code)
                 put("code_verifier", proof.verifier)
             }
@@ -68,7 +70,7 @@ class Account(
         write(null)
         try {
             // The server refuses a token that is too old, and the login would live on there.
-            val token = if (session.isFresh()) session else renewed(session)
+            val token = if (session.isFreshAt(clock.now())) session else logins.renew(session)
             supabase.post("auth/v1/logout?scope=local", token.accessToken, NOTHING)
         } catch (_: RefusedException) {
             // It had ended already.
@@ -114,32 +116,15 @@ class Account(
     private suspend fun token(userId: String, refused: String?): String = oneAtATime.withLock {
         val session = read()?.takeIf { it.userId == userId && !it.isOver }
             ?: throw SyncException(SyncProblem.SIGNED_OUT)
-        val works = session.accessToken != refused && session.isFresh()
+        val works = session.accessToken != refused && session.isFreshAt(clock.now())
         if (works) session.accessToken else refresh(session).accessToken
     }
 
-    private fun Session.isFresh() = clock.now() < expiresAt - EARLY
-
     private suspend fun refresh(old: Session): Session = try {
-        renewed(old).also { write(it) }
+        logins.renew(old).also { write(it) }
     } catch (e: SyncException) {
         if (e.problem == SyncProblem.SIGNED_OUT) write(old.copy(isOver = true))
         throw e
-    }
-
-    private suspend fun renewed(old: Session): Session =
-        login("refresh_token") { put("refresh_token", old.refreshToken) }
-            .copy(syncedAt = old.syncedAt)
-
-    private suspend fun login(grant: String, proof: JsonObjectBuilder.() -> Unit): Session {
-        val answer = try {
-            supabase.post("auth/v1/token?grant_type=$grant", token = null, buildJsonObject(proof))
-        } catch (e: RefusedException) {
-            // Without a code it wasn't the login service that said no.
-            val isOver = e.code != null && e.status in REFUSED_LOGIN
-            throw if (isOver) SyncException(SyncProblem.SIGNED_OUT, e) else e.asSyncException()
-        }
-        return answer.toLogin().toSession(clock.now())
     }
 
     private suspend fun read(): Session? = reading.withLock {
@@ -157,12 +142,33 @@ class Account(
 
     private companion object {
         val NOTHING = JsonObject(emptyMap())
-        val REFUSED_LOGIN = setOf(400, 401, 403, 404)
 
         /** 409 is what a push gets when the account was deleted on another phone. */
         val LOGIN_IN_DOUBT = setOf(401, 409)
     }
 }
+
+private val REFUSED_LOGIN = setOf(400, 401, 403, 404)
+
+/** Asks the login service for tokens. */
+private class Logins(private val supabase: Supabase, private val clock: Clock) {
+    suspend fun renew(old: Session): Session =
+        start("refresh_token") { put("refresh_token", old.refreshToken) }
+            .copy(syncedAt = old.syncedAt)
+
+    suspend fun start(grant: String, proof: JsonObjectBuilder.() -> Unit): Session {
+        val answer = try {
+            supabase.post("auth/v1/token?grant_type=$grant", token = null, buildJsonObject(proof))
+        } catch (e: RefusedException) {
+            // Without a code it wasn't the login service that said no.
+            val isOver = e.code != null && e.status in REFUSED_LOGIN
+            throw if (isOver) SyncException(SyncProblem.SIGNED_OUT, e) else e.asSyncException()
+        }
+        return answer.toLogin().toSession(clock.now())
+    }
+}
+
+private fun Session.isFreshAt(now: Instant) = now < expiresAt - EARLY
 
 internal fun RefusedException.asSyncException() = SyncException(SyncProblem.OTHER, this)
 
