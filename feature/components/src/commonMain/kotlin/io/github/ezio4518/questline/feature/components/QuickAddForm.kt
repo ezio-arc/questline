@@ -104,7 +104,10 @@ fun QuickAddForm(
         Understood(input.text, read, today, hint, onTokenRemove = {
             onInputChange(input.without(it))
         })
-        if (input.text.isEmpty()) FromCopied(today, onInputChange)
+        AreaPicker(read.area, { onInputChange(input.inArea(it, today)) })
+        if (input.text.isEmpty()) {
+            FromCopied(today) { onInputChange(it.copy(area = input.area)) }
+        }
         input.notes?.let {
             Text(
                 text = "${DetailsTexts.NOTES}: $it",
@@ -115,7 +118,9 @@ fun QuickAddForm(
             )
         }
         input.untitled?.let { message ->
-            BetterTitle(message) { onInputChange(QuickAddInput.of(it, today)) }
+            BetterTitle(message) {
+                onInputChange(QuickAddInput.of(it, today).copy(area = input.area))
+            }
         }
         Row(
             modifier = Modifier.align(Alignment.End),
@@ -202,15 +207,17 @@ private fun Understood(
 ) {
     val words = QuestlineTheme.words
     val colors = MaterialTheme.colorScheme
+    // The area has chips of its own.
+    val tokens = read.tokens.filter { it.kind != QuickAdd.Kind.AREA }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
-        if (read.tokens.isEmpty()) {
+        if (tokens.isEmpty()) {
             Text(
                 text = hint,
                 color = colors.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall
             )
         }
-        for (token in read.tokens) {
+        for (token in tokens) {
             val label = read.label(token, text, words, today)
             InputChip(
                 selected = false,

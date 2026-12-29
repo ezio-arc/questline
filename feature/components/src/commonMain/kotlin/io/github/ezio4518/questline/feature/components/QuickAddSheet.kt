@@ -32,6 +32,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.rules.QuickAdd
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.Spacing
@@ -41,13 +42,15 @@ import kotlinx.datetime.LocalDate
  * The bar at the bottom of a screen, and the sheet that it opens.
  *
  * @param hint says where a task goes when no day is typed.
+ * @param area chosen in the form at first.
  */
 @Composable
 fun QuickAdder(
     today: LocalDate,
     onAdd: (QuickAdd) -> Unit,
     modifier: Modifier = Modifier,
-    hint: String = QuestlineTheme.words.quickAddDefault
+    hint: String = QuestlineTheme.words.quickAddDefault,
+    area: Area? = null
 ) {
     var isAdding by rememberSaveable { mutableStateOf(false) }
     val cursor = LocalRowCursor.current
@@ -73,7 +76,8 @@ fun QuickAdder(
                 close()
                 onAdd(it)
             },
-            onDismiss = ::close
+            onDismiss = ::close,
+            start = QuickAddInput(area = area)
         )
     }
 }

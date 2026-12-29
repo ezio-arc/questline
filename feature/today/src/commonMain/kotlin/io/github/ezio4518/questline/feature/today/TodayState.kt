@@ -66,10 +66,6 @@ data class TodayState(
             return nothingLeft && mainTotal > 0 && mainDone == mainTotal
         }
 
-    /** Without any, a choice between areas would only take room. */
-    val hasAreas: Boolean
-        get() = (tiers.flatMap { it.tasks } + done + tomorrow).any { it.area != null }
-
     /** The same day with the tasks of [area] alone, or with all of them for null. */
     fun only(area: Area?): TodayState {
         if (area == null) return this

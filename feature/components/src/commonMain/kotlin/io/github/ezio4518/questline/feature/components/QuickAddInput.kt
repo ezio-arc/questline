@@ -3,9 +3,12 @@ package io.github.ezio4518.questline.feature.components
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
+import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.Task
+import io.github.ezio4518.questline.core.rules.AREA_WORDS
 import io.github.ezio4518.questline.core.rules.CopiedMessage
 import io.github.ezio4518.questline.core.rules.QuickAdd
+import io.github.ezio4518.questline.core.rules.orIn
 import io.github.ezio4518.questline.core.rules.parseQuickAdd
 import kotlinx.datetime.LocalDate
 
@@ -14,6 +17,7 @@ import kotlinx.datetime.LocalDate
  *
  * @property ignored places in [text] that stay part of the title.
  * @property notes come with the task from another app, and can't be changed here.
+ * @property area what the user tapped. A `#work` in the text counts more.
  * @property untitled the copied message, until its title is a good one or the user changed it.
  */
 @Immutable
@@ -21,12 +25,27 @@ data class QuickAddInput(
     val text: String = "",
     val ignored: Set<IntRange> = emptySet(),
     val notes: String? = null,
+    val area: Area? = null,
     val untitled: CopiedMessage? = null
 ) {
-    fun read(today: LocalDate): QuickAdd = parseQuickAdd(text, today, ignored).copy(notes = notes)
+    fun read(today: LocalDate): QuickAdd =
+        parseQuickAdd(text, today, ignored).orIn(area).copy(notes = notes)
 
     fun without(token: QuickAdd.Token): QuickAddInput =
         copy(ignored = ignored.plusElement(token.range), untitled = null)
+
+    /** The same input in [area]. A `#work` leaves the text, or it would still count more. */
+    fun inArea(area: Area?, today: LocalDate): QuickAddInput {
+        var input = this
+        while (true) {
+            val word = input.read(today).tokens.find { it.kind == QuickAdd.Kind.AREA } ?: break
+            input = input.edited(input.text.removeRange(word.range).trimEnd())
+        }
+        val message = untitled?.let {
+            it.copy(asks = it.asks.filterNot { ask -> ask in AREA_WORDS })
+        }
+        return input.copy(area = area, untitled = message)
+    }
 
     /**
      * The same input after the user typed. A tapped-away word moves along with its text, and
@@ -48,6 +67,9 @@ data class QuickAddInput(
     }
 
     companion object {
+        /** Where the pairs of places start in what [Saver] saves. */
+        private const val PLACES_FROM = 3
+
         /** [text] as it is. No word of it is taken for a day or a tier. */
         fun plain(text: String, today: LocalDate): QuickAddInput {
             var input = QuickAddInput(text)
@@ -75,6 +97,7 @@ data class QuickAddInput(
                 buildList {
                     add(input.text)
                     add(input.notes)
+                    add(input.area?.name)
                     input.ignored.forEach {
                         add(it.first)
                         add(it.last)
@@ -82,8 +105,15 @@ data class QuickAddInput(
                 }
             },
             restore = { saved ->
-                val places = saved.drop(2).chunked(2) { (from, to) -> (from as Int)..(to as Int) }
-                QuickAddInput(saved[0] as String, places.toSet(), saved[1] as String?)
+                val places = saved.drop(PLACES_FROM).chunked(2) { (from, to) ->
+                    (from as Int)..(to as Int)
+                }
+                QuickAddInput(
+                    text = saved[0] as String,
+                    ignored = places.toSet(),
+                    notes = saved[1] as String?,
+                    area = (saved[2] as String?)?.let(Area::valueOf)
+                )
             }
         )
     }

@@ -39,7 +39,6 @@ import androidx.compose.ui.unit.dp
 import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.EventLink
 import io.github.ezio4518.questline.core.rules.QuickAdd
-import io.github.ezio4518.questline.core.rules.orIn
 import io.github.ezio4518.questline.core.words.PanelTexts
 import io.github.ezio4518.questline.core.words.countdownText
 import io.github.ezio4518.questline.core.words.longText
@@ -104,7 +103,7 @@ fun NotchScreen(
             EarsRow(ears, place.notch, Modifier.align(Alignment.TopCenter).fadedOut(openness))
         }
         var chosenArea by rememberSaveable { mutableStateOf<Area?>(null) }
-        val area = chosenArea.takeIf { today?.hasAreas == true }
+        val area = chosenArea.takeIf { today?.isEmpty == false }
         val cursor = remember { RowCursor() }
         CompositionLocalProvider(LocalRowCursor provides cursor) {
             Box(Modifier.fillMaxSize().fadedIn(openness)) {
@@ -113,7 +112,7 @@ fun NotchScreen(
                         messageBar()
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             QuickAddBar(
-                                onClick = { onDraftChange(QuickAddInput()) },
+                                onClick = { onDraftChange(QuickAddInput(area = area)) },
                                 modifier = Modifier.weight(1f)
                             )
                             IconButton(onClick = onAppOpen) {
@@ -128,7 +127,7 @@ fun NotchScreen(
                             draft,
                             today.date,
                             onDraftChange,
-                            { onAdd(it.orIn(area)) },
+                            onAdd,
                             Modifier.inside(place)
                         )
                     }

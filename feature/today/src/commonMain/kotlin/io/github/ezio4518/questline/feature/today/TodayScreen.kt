@@ -38,7 +38,6 @@ import io.github.ezio4518.questline.core.model.EventLink
 import io.github.ezio4518.questline.core.model.Ritual
 import io.github.ezio4518.questline.core.model.Tier
 import io.github.ezio4518.questline.core.rules.QuickAdd
-import io.github.ezio4518.questline.core.rules.orIn
 import io.github.ezio4518.questline.core.words.freeTimeText
 import io.github.ezio4518.questline.core.words.longText
 import io.github.ezio4518.questline.feature.components.AreaFilter
@@ -75,7 +74,7 @@ fun TodayScreen(
     messageBar: @Composable () -> Unit = {}
 ) {
     var chosenArea by rememberSaveable { mutableStateOf<Area?>(null) }
-    val area = chosenArea.takeIf { today.hasAreas }
+    val area = chosenArea.takeUnless { today.isEmpty }
     val shown = today.only(area)
     val listState = rememberLazyListState()
     val drag = rememberSectionDrag(shown.tiers, listState) { task, tier, below ->
@@ -87,7 +86,7 @@ fun TodayScreen(
     Scaffold(
         modifier = modifier,
         snackbarHost = messageBar,
-        bottomBar = { QuickAdder(today.date, { onAdd(it.orIn(area)) }) }
+        bottomBar = { QuickAdder(today.date, onAdd, area = area) }
     ) { insets ->
         val rows = shown.tiers.flatMap { it.tasks } + if (showDone) shown.done else emptyList()
         RowKeys(rows, listState, onAction, Modifier.padding(insets)) {
@@ -109,7 +108,7 @@ fun TodayScreen(
                         )
                     }
                 }
-                if (today.hasAreas) {
+                if (!today.isEmpty) {
                     item(key = "areas", contentType = "areas") {
                         AreaFilter(area, { chosenArea = it }, Modifier.padding(top = Spacing.m))
                     }

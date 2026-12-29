@@ -141,7 +141,7 @@ class ComponentsScreenshotTest {
     }
 
     @Test
-    fun quickAddUnderstood() = shoot { Form("pay rent tmrw 9am 30m !") }
+    fun quickAddUnderstood() = shoot { Form("pay rent tmrw 9am 30m ! #personal") }
 
     @Test
     fun quickAddClassic() = shoot(words = ClassicWords) { Form("water plants every mon ?") }

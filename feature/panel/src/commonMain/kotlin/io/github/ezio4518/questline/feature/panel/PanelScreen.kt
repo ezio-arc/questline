@@ -53,7 +53,6 @@ import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.EventLink
 import io.github.ezio4518.questline.core.model.PanelSide
 import io.github.ezio4518.questline.core.rules.QuickAdd
-import io.github.ezio4518.questline.core.rules.orIn
 import io.github.ezio4518.questline.core.words.PanelTexts
 import io.github.ezio4518.questline.core.words.longText
 import io.github.ezio4518.questline.feature.components.CalendarNotice
@@ -109,7 +108,7 @@ fun PanelScreen(
     BoxWithConstraints(modifier.fillMaxSize()) {
         val width = panelWidth(maxWidth)
         var chosenArea by rememberSaveable { mutableStateOf<Area?>(null) }
-        val area = chosenArea.takeIf { today?.hasAreas == true }
+        val area = chosenArea.takeIf { today?.isEmpty == false }
         Scrim(openness, onClose)
         Surface(
             modifier = Modifier
@@ -128,12 +127,12 @@ fun PanelScreen(
                 Day(today, area, { chosenArea = it }, onAction, onAppOpen, onEventOpen) {
                     messageBar()
                     QuickAddBar(
-                        onClick = { onDraftChange(QuickAddInput()) },
+                        onClick = { onDraftChange(QuickAddInput(area = area)) },
                         modifier = Modifier.padding(horizontal = Spacing.l, vertical = Spacing.m)
                     )
                 }
                 if (draft != null) {
-                    PanelQuickAdd(draft, today.date, onDraftChange, { onAdd(it.orIn(area)) })
+                    PanelQuickAdd(draft, today.date, onDraftChange, onAdd)
                 }
             }
             if (prompt != null) PanelPrompt(prompt, onAnswer)

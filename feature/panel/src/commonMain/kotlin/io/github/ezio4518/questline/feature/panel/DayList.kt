@@ -64,7 +64,7 @@ internal fun DayList(
     RowKeys(rows, listState, onAction, modifier) {
         LazyColumn(state = listState, contentPadding = contentPadding) {
             top()
-            if (today.hasAreas) {
+            if (!today.isEmpty) {
                 item(key = "areas") { AreaFilter(area, onAreaChoose) }
             }
             if (area == null && tiers.all { it.tasks.isEmpty() } && today.mainTotal == 0) {

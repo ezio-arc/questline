@@ -135,9 +135,11 @@ private fun matchOf(word: String, range: IntRange, today: LocalDate): Match? =
         ?: dateOf(word, today)?.let { Match(range, QuickAdd.Kind.DATE, it) }
         ?: timeOf(word)?.let { Match(range, QuickAdd.Kind.TIME, it) }
         ?: estimateOf(word)?.let { Match(range, QuickAdd.Kind.ESTIMATE, it) }
-        ?: AREAS[word]?.let { Match(range, QuickAdd.Kind.AREA, it) }
+        ?: AREA_WORDS[word]?.let { Match(range, QuickAdd.Kind.AREA, it) }
 
-private val AREAS = Area.entries.associateBy { "#${it.name.lowercase()}" }
+/** What the quick add takes for an area, such as `#work`. */
+val AREA_WORDS: Map<String, Area> =
+    Area.entries.associateBy { "#${it.name.lowercase()}" }
 
 private val WEEKDAYS =
     RepeatRule(DayOfWeek.entries.toSet() - setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY))

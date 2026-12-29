@@ -1,6 +1,7 @@
 package io.github.ezio4518.questline.feature.components
 
 import androidx.compose.runtime.saveable.SaverScope
+import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.rules.CopiedMessage
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -69,6 +70,40 @@ class QuickAddInputTest {
 
         val saved = with(QuickAddInput.Saver) { SaverScope { true }.save(input) }
         assertEquals(input, QuickAddInput.Saver.restore(saved!!))
+    }
+
+    @Test
+    fun aTapSetsTheAreaAndAWordInTheTextCountsMore() {
+        val work = QuickAddInput("call mum fri").inArea(Area.WORK, today)
+        assertEquals(Area.WORK, work.read(today).area)
+        assertEquals("call mum fri", work.text)
+        assertEquals(Area.PERSONAL, work.edited("call mum #personal").read(today).area)
+        assertEquals(Area.WORK, work.edited("call dad").read(today).area)
+
+        val saved = with(QuickAddInput.Saver) { SaverScope { true }.save(work) }
+        assertEquals(work, QuickAddInput.Saver.restore(saved!!))
+    }
+
+    @Test
+    fun aTapTakesTheWordOutOfTheText() {
+        val typed = QuickAddInput("call #work mum #personal fri")
+        val changed = typed.inArea(Area.PERSONAL, today)
+        assertEquals(Area.PERSONAL, changed.read(today).area)
+        assertEquals("call mum", changed.title())
+
+        assertNull(typed.inArea(null, today).read(today).area)
+        val kept = friInTitle.edited("call mom fri #work").inArea(null, today)
+        assertEquals("call mom fri", kept.title())
+    }
+
+    @Test
+    fun aCopiedMessageThatChangesItsAreaStillWaitsForItsTitle() {
+        val asks = listOf("tomorrow", "#work")
+        val message = CopiedMessage("Hi", asks, "Hi, fix it", isTitledByRules = true)
+        val changed = QuickAddInput.of(message, today).inArea(Area.PERSONAL, today)
+        assertEquals("Hi tomorrow", changed.text)
+        assertEquals(listOf("tomorrow"), changed.untitled?.asks)
+        assertEquals("Hi, fix it", changed.notes)
     }
 
     @Test

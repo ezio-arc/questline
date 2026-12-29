@@ -65,12 +65,10 @@ class TodayStateTest {
 
     @Test
     fun oneAreaHidesTheOthersAndLeavesTheProgressAlone() {
-        assertFalse(fake.today.hasAreas)
         add("send the report #work")
         add("call mum #personal")
         val work = fake.today.only(Area.WORK)
 
-        assertTrue(fake.today.hasAreas)
         assertEquals(listOf("send the report"), work.titles(Tier.SIDE))
         assertEquals(emptyList(), work.done)
         assertEquals(fake.today.mainTotal, work.mainTotal)

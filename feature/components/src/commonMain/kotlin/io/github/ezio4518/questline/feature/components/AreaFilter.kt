@@ -33,3 +33,17 @@ fun AreaFilter(chosen: Area?, onChoose: (Area?) -> Unit, modifier: Modifier = Mo
         }
     }
 }
+
+/** Sets the area of one task. A second tap takes it away again, because a task needs none. */
+@Composable
+internal fun AreaPicker(chosen: Area?, onChoose: (Area?) -> Unit, modifier: Modifier = Modifier) {
+    FlowRow(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        for (area in Area.entries) {
+            FilterChip(
+                selected = area == chosen,
+                onClick = { onChoose(area.takeIf { it != chosen }) },
+                label = { Text(area.text) }
+            )
+        }
+    }
+}
