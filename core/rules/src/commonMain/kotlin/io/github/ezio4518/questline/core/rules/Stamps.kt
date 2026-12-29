@@ -25,7 +25,7 @@ internal fun String.withoutStamps(): String {
         val isHeader = when {
             STAMP.matches(line) -> {
                 val hasSender = kept.lastOrNull()?.let(ONLY_A_NAME::matches) == true
-                if (hasSender) kept.removeLast()
+                if (hasSender) kept.removeAt(kept.lastIndex)
                 hasSender || hasHeader || kept.isEmpty()
             }
 
