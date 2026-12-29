@@ -46,7 +46,7 @@ class PanelState(private val onShownChange: (Boolean) -> Unit, private val onOpe
     }
 
     fun close() {
-        if (draft?.text.isNullOrBlank()) draft = null
+        if (draft?.isBlank == true) draft = null
         goal = Goal(0f)
     }
 

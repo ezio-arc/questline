@@ -96,7 +96,7 @@ class NotchController(
         if (intent !is NotchIntent.Open) toggle()
         if (isAsking()) return
         // What the user typed by hand stays. A message that was filled in before makes way.
-        val typed = state.draft?.takeIf { it.text.isNotBlank() && it.notes == null }
+        val typed = state.draft?.takeIf { !it.isBlank && !it.isFilled }
         state.draft = typed ?: filled ?: state.draft ?: QuickAddInput()
     }
 
@@ -131,7 +131,7 @@ class NotchController(
 
     private fun look() {
         val before = intent
-        val isBusy = isAsking() || !state.draft?.text.isNullOrBlank()
+        val isBusy = isAsking() || state.draft?.isBlank == false
         val after = before.next(whereIsThePointer(), start.elapsedNow(), isBusy)
         intent = after
         if (after is NotchIntent.Open && before is NotchIntent.Closed) {

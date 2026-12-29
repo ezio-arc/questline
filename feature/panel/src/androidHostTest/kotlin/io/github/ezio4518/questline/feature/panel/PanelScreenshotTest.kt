@@ -110,6 +110,14 @@ class PanelScreenshotTest {
     fun quickAdd() = shoot(draft = QuickAddInput("pay rent tmrw 9am !"))
 
     @Test
+    fun quickAddWithNotes() = shoot(
+        draft = QuickAddInput(
+            "pay rent tmrw 9am !",
+            notes = "New account number.\nAsk for a receipt."
+        )
+    )
+
+    @Test
     fun aDateOnASmallPhone() {
         paparazzi.unsafeUpdateConfig(SMALL_PHONE)
         shoot(prompt = Prompt.PickDate(TASK, planned = LONG_AGO, today = LONG_AGO))

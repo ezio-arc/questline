@@ -161,6 +161,7 @@ copied text ─ button, ⌃⌥V ─► readMessage() ─► quick-add form ─�
 
 - `readShared` (`core/rules`) takes the subject as the title and the text as the notes. Without a subject it is a message, for `readMessage`: the first sentence that says something is the title, and a day, a time, "urgent" and a link of work become words of the quick add behind it.
 - The rules fill the form at once. The model only writes the title, and never a day or a time ([decision 26](adr/0026-titles-by-the-device.md)). Its answer comes too late for a title that the user already changed.
+- Notes have a field of their own in every quick add: in the app, in the panel and in the notch. No word of them is taken for a day or a tier.
 - No word of a title is taken for a day or a tier (`QuickAddInput.plain`), or "Sale tomorrow!" would become a Main Quest for tomorrow. What the user types after it counts as always.
 - Any app can send anything here, so the text is cut to the limits of a task, and control characters go. The server would refuse them, and the whole backup with them.
 

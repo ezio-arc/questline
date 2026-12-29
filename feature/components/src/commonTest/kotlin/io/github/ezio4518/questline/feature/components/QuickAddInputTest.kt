@@ -2,6 +2,7 @@ package io.github.ezio4518.questline.feature.components
 
 import androidx.compose.runtime.saveable.SaverScope
 import io.github.ezio4518.questline.core.model.Area
+import io.github.ezio4518.questline.core.model.Task
 import io.github.ezio4518.questline.core.rules.CopiedMessage
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -114,6 +115,38 @@ class QuickAddInputTest {
         assertNull(input.edited("Hi all tomorrow").untitled)
         assertNull(input.without(input.read(today).tokens.single()).untitled)
         assertNull(QuickAddInput.of(message.copy(isTitledByRules = false), today).untitled)
+    }
+
+    @Test
+    fun typedNotesComeAlongAndNoWordOfThemCounts() {
+        val input = QuickAddInput("call mom", notes = "  ask about fri 9am!\n")
+        val read = input.read(today)
+        assertEquals("ask about fri 9am!", read.notes)
+        assertEquals(today, read.plannedDate)
+        assertNull(read.reminderTime)
+        assertNull(input.copy(notes = " \n").read(today).notes)
+
+        val saved = with(QuickAddInput.Saver) { SaverScope { true }.save(input) }
+        assertEquals(input, QuickAddInput.Saver.restore(saved!!))
+    }
+
+    @Test
+    fun notesThatTheUserTypedAreNotBlankWithoutATitle() {
+        assertTrue(QuickAddInput(" ", notes = "").isBlank)
+        assertFalse(QuickAddInput(notes = "two photos").isBlank)
+    }
+
+    @Test
+    fun onlyAMessageCountsAsFilledIn() {
+        assertTrue(QuickAddInput.of(CopiedMessage("Hi"), today).edited("Hi all").isFilled)
+        assertFalse(QuickAddInput("Hi", notes = "typed").isFilled)
+    }
+
+    @Test
+    fun onlyNotesThatFitCanBeAdded() {
+        val longest = "a".repeat(Task.MAX_NOTES_LENGTH)
+        assertTrue(QuickAddInput("Hi", notes = longest).read(today).canBeAdded)
+        assertFalse(QuickAddInput("Hi", notes = longest + "a").read(today).canBeAdded)
     }
 
     @Test

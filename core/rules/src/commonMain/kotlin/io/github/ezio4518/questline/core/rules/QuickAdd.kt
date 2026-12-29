@@ -15,7 +15,7 @@ import kotlinx.datetime.plus
  *
  * @property title the text without the parts that were understood. It can be empty.
  * @property tokens the parts that were understood, for the live highlight.
- * @property notes come from another app. Nobody types them.
+ * @property notes have a field of their own. No word of them is understood.
  */
 data class QuickAdd(
     val title: String,

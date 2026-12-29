@@ -46,7 +46,6 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.ezio4518.questline.core.rules.QuickAdd
@@ -83,51 +82,81 @@ fun QuickAddForm(
 ) {
     val words = QuestlineTheme.words
     val read = remember(input, today) { input.read(today) }
+    // Notes that came with a message leave the keyboard to the title.
+    var asksForNotes by remember { mutableStateOf(false) }
     Column(
-        // On a phone held sideways the keyboard leaves less height than the form needs.
-        modifier = modifier.verticalScroll(rememberScrollState()).padding(horizontal = Spacing.xl),
+        modifier = modifier.padding(horizontal = Spacing.xl),
         verticalArrangement = Arrangement.spacedBy(Spacing.m)
     ) {
-        Text(words.newTask, style = MaterialTheme.typography.titleLarge)
-        Text(
-            text = words.quickAddHelp,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodySmall
-        )
-        QuickAddField(
-            input = input,
-            read = read,
-            onInputChange = onInputChange,
-            onAdd = onAdd,
-            modifier = fieldModifier
-        )
-        Understood(input.text, read, today, hint, onTokenRemove = {
-            onInputChange(input.without(it))
-        })
-        AreaPicker(read.area, { onInputChange(input.inArea(it, today)) })
-        if (input.text.isEmpty()) {
-            FromCopied(today) { onInputChange(it.copy(area = input.area)) }
-        }
-        input.notes?.let {
+        Column(
+            // On a phone held sideways the keyboard leaves less height than the form needs.
+            modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(Spacing.m)
+        ) {
+            Text(words.newTask, style = MaterialTheme.typography.titleLarge)
             Text(
-                text = "${DetailsTexts.NOTES}: $it",
+                text = words.quickAddHelp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                overflow = TextOverflow.Ellipsis,
-                maxLines = 2,
                 style = MaterialTheme.typography.bodySmall
             )
-        }
-        input.untitled?.let { message ->
-            BetterTitle(message) {
-                onInputChange(QuickAddInput.of(it, today).copy(area = input.area))
+            QuickAddField(
+                input = input,
+                read = read,
+                onInputChange = onInputChange,
+                onAdd = onAdd,
+                modifier = fieldModifier
+            )
+            Understood(input.text, read, today, hint, onTokenRemove = {
+                onInputChange(input.without(it))
+            })
+            input.notes?.let { notes ->
+                NotesField(
+                    notes = notes,
+                    onNotesChange = { onInputChange(input.copy(notes = it)) },
+                    isTooLong = read.hasTooLongNotes,
+                    takesKeyboard = asksForNotes
+                )
+            }
+            AreaPicker(read.area, { onInputChange(input.inArea(it, today)) })
+            if (input.text.isEmpty() && input.notes.isNullOrBlank()) {
+                FromCopied(today) { onInputChange(it.copy(area = input.area)) }
+            }
+            input.untitled?.let { message ->
+                BetterTitle(message) {
+                    val titled = QuickAddInput.of(it, today)
+                    onInputChange(titled.copy(area = input.area, notes = input.notes))
+                }
             }
         }
+        Buttons(
+            canAdd = read.canBeAdded,
+            onAdd = { onAdd(read) },
+            onCancel = onCancel,
+            onNotesAsk = {
+                asksForNotes = true
+                onInputChange(input.copy(notes = ""))
+            }.takeIf { input.notes == null }
+        )
+    }
+}
+
+/** @param onNotesAsk null once the notes have their field. */
+@Composable
+private fun Buttons(
+    canAdd: Boolean,
+    onAdd: () -> Unit,
+    onCancel: () -> Unit,
+    onNotesAsk: (() -> Unit)?
+) {
+    val words = QuestlineTheme.words
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        onNotesAsk?.let { TextButton(onClick = it) { Text(DetailsTexts.ADD_NOTES) } }
         Row(
-            modifier = Modifier.align(Alignment.End),
-            horizontalArrangement = Arrangement.spacedBy(Spacing.s)
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.s, Alignment.End)
         ) {
             TextButton(onClick = onCancel) { Text(words.cancel) }
-            Button(onClick = { onAdd(read) }, enabled = read.canBeAdded) { Text(words.add) }
+            Button(onClick = onAdd, enabled = canAdd) { Text(words.add) }
         }
     }
 }
@@ -163,7 +192,7 @@ private fun QuickAddField(
         mutableStateOf(input.text.withCursorAtEnd())
     }
     OutlinedTextField(
-        value = typed.takeIf { it.text == input.text } ?: input.text.withCursorAtEnd(),
+        value = typed.showing(input.text),
         onValueChange = {
             typed = it
             if (it.text != input.text) onInputChange(input.edited(it.text))
@@ -192,7 +221,11 @@ private fun QuickAddField(
     )
 }
 
-private fun String.withCursorAtEnd() = TextFieldValue(this, TextRange(length))
+internal fun String.withCursorAtEnd() = TextFieldValue(this, TextRange(length))
+
+/** Keeps the cursor, unless [text] was changed from somewhere else. */
+internal fun TextFieldValue.showing(text: String): TextFieldValue =
+    takeIf { it.text == text } ?: text.withCursorAtEnd()
 
 private val KeyEvent.isEnter: Boolean get() = key == Key.Enter || key == Key.NumPadEnter
 

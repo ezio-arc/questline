@@ -16,9 +16,10 @@ import kotlinx.datetime.LocalDate
  * What the user typed, and the highlights that they tapped away.
  *
  * @property ignored places in [text] that stay part of the title.
- * @property notes come with the task from another app, and can't be changed here.
+ * @property notes null while the user didn't ask for a field for them.
  * @property area what the user tapped. A `#work` in the text counts more.
  * @property untitled the copied message, until its title is a good one or the user changed it.
+ * @property isFilled a message of another app started it, and not the user.
  */
 @Immutable
 data class QuickAddInput(
@@ -26,10 +27,14 @@ data class QuickAddInput(
     val ignored: Set<IntRange> = emptySet(),
     val notes: String? = null,
     val area: Area? = null,
-    val untitled: CopiedMessage? = null
+    val untitled: CopiedMessage? = null,
+    val isFilled: Boolean = false
 ) {
+    /** Nothing is lost when it goes away. */
+    val isBlank: Boolean get() = text.isBlank() && notes.isNullOrBlank()
+
     fun read(today: LocalDate): QuickAdd =
-        parseQuickAdd(text, today, ignored).orIn(area).copy(notes = notes)
+        parseQuickAdd(text, today, ignored).orIn(area).copy(notes = notes?.trim()?.ifEmpty { null })
 
     fun without(token: QuickAdd.Token): QuickAddInput =
         copy(ignored = ignored.plusElement(token.range), untitled = null)
@@ -68,7 +73,7 @@ data class QuickAddInput(
 
     companion object {
         /** Where the pairs of places start in what [Saver] saves. */
-        private const val PLACES_FROM = 3
+        private const val PLACES_FROM = 4
 
         /** [text] as it is. No word of it is taken for a day or a tier. */
         fun plain(text: String, today: LocalDate): QuickAddInput {
@@ -87,7 +92,8 @@ data class QuickAddInput(
             return title.copy(
                 text = (listOf(title.text) + message.asks).joinToString(" "),
                 notes = message.notes,
-                untitled = message.takeIf { it.isTitledByRules }
+                untitled = message.takeIf { it.isTitledByRules },
+                isFilled = true
             )
         }
 
@@ -98,6 +104,7 @@ data class QuickAddInput(
                     add(input.text)
                     add(input.notes)
                     add(input.area?.name)
+                    add(input.isFilled)
                     input.ignored.forEach {
                         add(it.first)
                         add(it.last)
@@ -112,7 +119,8 @@ data class QuickAddInput(
                     text = saved[0] as String,
                     ignored = places.toSet(),
                     notes = saved[1] as String?,
-                    area = (saved[2] as String?)?.let(Area::valueOf)
+                    area = (saved[2] as String?)?.let(Area::valueOf),
+                    isFilled = saved[3] as Boolean
                 )
             }
         )
@@ -121,4 +129,8 @@ data class QuickAddInput(
 
 internal val QuickAdd.isTooLong: Boolean get() = title.length > Task.MAX_TITLE_LENGTH
 
-internal val QuickAdd.canBeAdded: Boolean get() = title.isNotEmpty() && !isTooLong
+internal val QuickAdd.hasTooLongNotes: Boolean
+    get() = notes.orEmpty().length > Task.MAX_NOTES_LENGTH
+
+internal val QuickAdd.canBeAdded: Boolean
+    get() = title.isNotEmpty() && !isTooLong && !hasTooLongNotes

@@ -47,7 +47,7 @@ class ShareFlowTest {
     @Test
     fun aSharedPageBecomesASideQuestWithItsLink() {
         share("Best pasta tomorrow!", LINK).use { window ->
-            app.waitForText("Notes: $LINK")
+            app.waitForText(LINK)
             app.onNodeWithText("Add").performClick()
 
             app.waitUntil(5_000) { window.state == Lifecycle.State.DESTROYED }

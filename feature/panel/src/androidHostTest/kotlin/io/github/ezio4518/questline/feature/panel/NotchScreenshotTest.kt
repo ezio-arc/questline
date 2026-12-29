@@ -88,6 +88,14 @@ class NotchScreenshotTest {
     fun quickAdd() = shoot(draft = QuickAddInput("pay rent tmrw 9am !"))
 
     @Test
+    fun quickAddWithNotes() = shoot(
+        draft = QuickAddInput(
+            "pay rent tmrw 9am !",
+            notes = "New account number.\nAsk for a receipt."
+        )
+    )
+
+    @Test
     fun finalBoss() = shoot(
         prompt = Prompt.FinalBoss(TASK, "Submit visa form", pushCount = 3, since = null, TODAY)
     )
