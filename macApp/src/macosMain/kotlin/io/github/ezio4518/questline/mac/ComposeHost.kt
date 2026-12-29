@@ -152,6 +152,7 @@ class ComposeHost(
     @Suppress("TooManyFunctions")
     private inner class View(frame: CValue<NSRect>) : NSView(frame) {
         private var tracking: NSTrackingArea? = null
+        private var pressed = PointerButton.Primary
 
         override fun wantsUpdateLayer() = true
         override fun acceptsFirstResponder() = true
@@ -175,11 +176,13 @@ class ComposeHost(
 
         override fun mouseDown(event: NSEvent) {
             window?.makeKeyWindow()
-            send(event, PointerEventType.Press, PointerButton.Primary)
+            // Control-click is a right click on a Mac, and AppKit leaves that to the view.
+            val hasControl = event.modifierFlags and NSEventModifierFlagControl != 0uL
+            pressed = if (hasControl) PointerButton.Secondary else PointerButton.Primary
+            send(event, PointerEventType.Press, pressed)
         }
 
-        override fun mouseUp(event: NSEvent) =
-            send(event, PointerEventType.Release, PointerButton.Primary)
+        override fun mouseUp(event: NSEvent) = send(event, PointerEventType.Release, pressed)
 
         override fun rightMouseDown(event: NSEvent) =
             send(event, PointerEventType.Press, PointerButton.Secondary)
