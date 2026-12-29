@@ -101,7 +101,7 @@ class PanelFlowTest {
         app.onNodeWithContentDescription("Close the panel")
             .performTouchInput { click(centerLeft) }
         waitFor { !app.onNodeWithText("Add").isDisplayed() }
-        pullOut()
+        pullOut(until = "Add")
         app.onNodeWithText("Add").performClick()
         waitFor { app.onNode(isToggleable() and hasText("Call the bank")).isDisplayed() }
     }
@@ -262,7 +262,7 @@ class PanelFlowTest {
         // sight without it.
         app.onNodeWithText(NOT_ALLOWED, useUnmergedTree = true).assertIsDisplayed()
         app.onNodeWithText(NOT_ALLOWED).performClick()
-        waitFor { app.onNodeWithText("Day").isDisplayed() }
+        waitFor { app.onNodeWithText(PanelTexts.DETAIL).isDisplayed() }
     }
 
     /** Only the handle is as wide as this. */
@@ -286,8 +286,9 @@ class PanelFlowTest {
         val screen = context.resources.displayMetrics
         val y = (screen.heightPixels * 0.4f).toInt()
         val start = if (side == PanelSide.LEFT) 5 else screen.widthPixels - 5
+        waitFor { handleIsShown() }
         // The home screen needs a moment before the touches go to the right window.
-        Thread.sleep(1_000)
+        instrumentation.uiAutomation.waitForIdle(STAYS_MS, WAIT_MS)
         shell("input swipe $start $y ${screen.widthPixels / 2} $y 250")
         waitFor { app.onNodeWithText(until).isDisplayed() }
     }

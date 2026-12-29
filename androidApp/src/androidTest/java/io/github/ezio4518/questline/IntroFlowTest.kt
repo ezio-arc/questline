@@ -31,7 +31,7 @@ class IntroFlowTest {
         tap("Skip")
         app.waitForText("Your day")
         tap("Next")
-        app.waitForText("What your phone should allow")
+        app.waitForText("What your device should allow")
         tap("Next")
         app.waitForText("What's the one thing you need to do today?")
     }
@@ -90,7 +90,7 @@ class IntroFlowTest {
             "One swipe away",
             "Nothing gets lost",
             "Your day",
-            "What your phone should allow"
+            "What your device should allow"
         )
         for (page in pages) {
             app.waitForText(page)
