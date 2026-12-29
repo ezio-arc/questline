@@ -16,6 +16,7 @@ private const val TASK = "task"
 private const val RITUAL = "ritual"
 private const val NOTICE = "notice"
 private const val PUSH = "push"
+private const val TODAY = "today"
 
 /** The ways into the app from outside of it. [MainActivity] reads them with the values below. */
 internal class LinksToApp(private val context: Context) : NoticeLinks {
@@ -33,7 +34,8 @@ internal class LinksToApp(private val context: Context) : NoticeLinks {
 
 /** The ways out of the edge panel. */
 internal class LinksFromPanel(private val context: Context) : PanelLinks {
-    override fun intentFor(task: TaskId?): Intent = context.appIntent(task)
+    override fun intentFor(task: TaskId?): Intent =
+        context.appIntent(task).putExtra(TODAY, task == null)
 
     override fun open(event: EventLink) = context.openIfPossible(eventIntent(event))
 
@@ -45,6 +47,8 @@ internal fun Context.appIntent(task: TaskId? = null): Intent =
     Intent(this, MainActivity::class.java).putExtra(TASK, task?.value)
 
 internal val Intent.task: TaskId? get() = getStringExtra(TASK)?.let(::TaskId)
+
+internal val Intent.asksForToday: Boolean get() = getBooleanExtra(TODAY, false)
 
 internal val Intent.asksForPush: Boolean get() = action == PUSH
 
