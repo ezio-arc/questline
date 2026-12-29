@@ -14,8 +14,6 @@ Questline comes to the Mac and opens from the notch. It should look like the pho
 | Compose on the JVM | The way that JetBrains supports for desktops. It brings Java with it, and is the way out if the choice below fails |
 | **Compose for `macosArm64`** | All components as they are, in a small program without Java. A trial ran it in the notch |
 
-The bold one is the choice.
-
 ## What follows
 
 - JetBrains doesn't list this target as supported. So we own the window code, and raise Compose only together with the tests on the Mac

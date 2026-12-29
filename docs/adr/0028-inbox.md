@@ -38,8 +38,6 @@ An app from before this one stops its sync when it sees a kind that it doesn't k
 | Put the items into rows that old apps know, such as a deleted task | No old app would stop, but each one could change or remove what it doesn't understand |
 | Keep the items on each device | No question at all, but then a device without a token shows nothing, and a Dismiss counts on one device only |
 
-The bold one is the choice.
-
 **From this version on, an unknown kind no longer stops the sync.** The app keeps such rows aside in `sync_base` and takes them over after its update. A task that it can't read still stops it.
 
 ## What follows

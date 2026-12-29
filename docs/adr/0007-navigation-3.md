@@ -11,10 +11,8 @@ Four tabs, each with its own place, and the details of a task above them.
 | Option | Why, or why not |
 |---|---|
 | **Navigation 3** | The open screens are a plain list that is ours, and it runs on iOS |
-| Navigation 2 | Routes are text, and the list is hidden inside the library |
-
-The bold one is the choice.
+| Navigation 2 | The list is hidden inside the library |
 
 ## What follows
 
-- The list is saved with the state of the screen, so a turned phone keeps its place
+- The list is put together from what is open: the tab, a ritual, the details of a task. That is saved, so a turned phone keeps its place. Catch-up is only in the memory

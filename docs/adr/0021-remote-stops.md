@@ -1,6 +1,6 @@
 # 21. Feature flags only stop things
 
-**Status:** In use, open for a veto. It replaces the part about feature flags in [decision 19](0019-no-maestro.md).
+**Status:** In use, open for a veto. It replaces the plan to have no flags yet, which was in [decision 19](0019-no-maestro.md).
 
 ## Context
 
@@ -13,8 +13,6 @@ A panel that crashes, or a sync that spoils data, must end before every user has
 | Flags that turn a feature on | Each phone needs an answer before the feature runs, also offline |
 | Our own table in Supabase | It reaches every user, but it is one more thing to build, and the free project can be asleep |
 | **PostHog flags that turn a feature off** | Without a flag or a network, all runs as before. PostHog is in the app already, and is free |
-
-The bold one is the choice.
 
 ## What follows
 

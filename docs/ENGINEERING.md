@@ -23,29 +23,31 @@
 
 ## 1. Stack — decision table
 
+Where a row names a [decision](adr/README.md), the reasons and what was rejected are there.
+
 | Area | Choice | Why (one line) | Rejected |
 |---|---|---|---|
 | Language | Kotlin everywhere; Swift only for iOS widgets/Live Activities | One language for core + lead platform; Apple mandates Swift for WidgetKit | Flutter/Dart, RN (native panel anyway; abandons Compose direction) |
-| Shared core | **Kotlin Multiplatform** | Rules/data/sync shared between Android, Mac and iOS with native interop | Shared-nothing twin apps |
+| Shared core | **Kotlin Multiplatform** | [Decision 1](adr/0001-kotlin-multiplatform.md) | |
 | UI | **Jetpack Compose** (Android) / **Compose Multiplatform** (Mac, see [mac](mac/README.md), and iOS later) | §11 rule 5: surfaces share components; one row composable serves app, panel, Mac and later iOS | XML views, SwiftUI for main screens |
 | Design system | Material 3 + Material You dynamic color (API 31+), brand fallback | §8 | Custom DS from scratch |
-| Local DB | **Room 3** (`androidx.room3`; Room 2 only gets [fixes](https://android-developers.googleblog.com/2026/03/room-30-modernizing-room.html)) | Source of truth; KMP-ready; best Android tooling | SQLDelight (fine too — fallback if Room-KMP irritates) |
+| Local DB | **Room 3** (`androidx.room3`) | [Decision 4](adr/0004-room-3.md) | |
 | Prefs | DataStore (KMP) | Settings + wording mode + day boundary | SharedPreferences |
-| Navigation | Navigation 3 (JetBrains' multiplatform build) | The open screens are a plain list that we own; each tab keeps its state | Navigation 2 (the list is hidden inside) |
+| Navigation | Navigation 3 (JetBrains' multiplatform build) | [Decision 7](adr/0007-navigation-3.md) | |
 | Drag to re-rank | `sh.calvin.reorderable` | Rows that move while the finger does, and a list that scrolls at its edges | Our own on `detectDragGesturesAfterLongPress` (a lot of code for the same) |
 | Time | kotlinx-datetime | All day-boundary/TZ math in shared, testable code | java.time directly in shared code |
 | Networking | Ktor client | KMP-native; for the sync | Retrofit (Android-only) |
 | DI | Koin (or manual DI in core) | Lightweight, KMP-compatible | Hilt (Android-only, blocks shared modules) |
-| Background work | WorkManager (sync, watchdog) + AlarmManager `setExactAndAllowWhileIdle` (reminders, day boundary) | E3; exact alarms permission already in onboarding | Only WorkManager (not exact enough for reminders) |
+| Background work | WorkManager (sync, watchdog) + AlarmManager `setExactAndAllowWhileIdle` (reminders, day boundary) | E3, decisions [12](adr/0012-one-alarm.md) and [13](adr/0013-exact-alarm-permission.md) | |
 | Auth | **Supabase Auth** — Google provider (V1) + Apple provider (V1.5) | Free (50k MAU), both providers, pairs with the backend | Firebase Auth (equally capable; lost with the backend), hand-rolled OAuth |
-| Sync backend | **Supabase** (Postgres) over plain HTTP with Ktor, behind our own `SyncClient` interface. The app needs six requests, and `supabase-kt` 4 is an alpha | **Owner's call, 26 Oct**: real SQL (owner is a Postgres backend dev), open source + self-host escape (E9), free tier fits indie scale. We build our own sync engine regardless (Room is truth), which neutralizes Firestore's offline-SDK advantage | Firebase/Firestore (never pauses, most battle-tested — the "boring" alt), custom Ktor server (ops burden), Drive-backup-only (no real sync) |
+| Sync backend | **Supabase** (Postgres) over plain HTTP with Ktor, behind our own `SyncClient` interface. The app needs six requests, and `supabase-kt` 4 is an alpha | Decisions [2](adr/0002-supabase.md) and [17](adr/0017-sync.md) | |
 | | ↳ Free-tier pause mitigation | Supabase pauses a free project after [7 days with little activity](https://supabase.com/docs/guides/platform/free-project-pausing) → a ping every 4 hours from GitHub Actions, until real traffic exists | — |
-| Calendar | The calendar store of Android, behind the port `PhoneCalendar` | One permission, no login, no review by Google, works offline ([decision 16](adr/0016-phone-calendar.md)) | Google Calendar REST v3 (second login, OAuth review, a company can forbid it) |
+| Calendar | The calendar store of Android, behind the port `PhoneCalendar` | [Decision 16](adr/0016-phone-calendar.md) | |
 | Ranking | Fractional indexing (LexoRank-style string keys) | Drag = 1 row update, syncs without reindex storms | Integer positions |
-| Analytics | **PostHog** (free tier ~1M events/mo) | Real funnels/retention for §10 dashboards (activation, ghost rate, panel share); open source, self-hostable (E9); opt-out toggle | Firebase Analytics (marketing-style dashboards; §10 questions need BigQuery export + hand-written SQL) |
-| Feature flags | **PostHog**, only to turn a part off ([decision 21](adr/0021-remote-stops.md)) | Already in the app, free | Firebase Remote Config, our own table |
-| Session replay | **Microsoft Clarity** (Android SDK, fully free) | Only unlimited-free replay; text masking ON everywhere (§10: titles never leave device) | UXCam/Smartlook/Sentry/PostHog replay (caps or cost) |
-| Crash | Firebase Crashlytics | Free with **no caps**; release gate is crash-free 99.5% | Sentry (free tier ~5k errors/mo — one crash-loop exhausts it) |
+| Analytics | **PostHog** | [Decision 31](adr/0031-posthog.md) | |
+| Feature flags | **PostHog**, only to turn a part off | [Decision 21](adr/0021-remote-stops.md) | |
+| Session replay | **Microsoft Clarity**, with every text hidden | [Decision 20](adr/0020-hidden-recordings.md) | |
+| Crash | Firebase Crashlytics | [Decision 15](adr/0015-crash-reports.md) | |
 | CI/CD | GitHub Actions; releases by `tools/release.sh` until Google Play | Solo-dev automation; the debug app of every build can be downloaded | Bitrise |
 | Lint/format | ktlint + detekt + Compose rules | Boring consistency | — |
 

@@ -13,8 +13,6 @@ What is said and when is a rule. How the phone says it is Android code.
 | **`Notifier` and `AlarmClock` in `core:notices`** | Tests run days in a second, without a phone. iOS brings its own two classes |
 | Android code that asks the rules | Only testable on an emulator |
 
-The bold one is the choice.
-
 ## What follows
 
-- `androidSystem` holds channels, buttons and permissions, and no decision
+- `androidSystem` holds channels, buttons and permissions, and no decision. What a button does is in `NoticeEngine.answer`, for the phone and the Mac

@@ -1,6 +1,6 @@
 # 8. A tap on a task in the panel opens the app
 
-**Status:** In use. Claude's choice, open for a veto in the review (#19).
+**Status:** In use. Claude's choice, open for a veto in the review ([#19](https://github.com/ezio4518/questline/pull/19)).
 
 ## Context
 
@@ -11,9 +11,7 @@ The product spec says that a tap unfolds the row inside the panel.
 | Option | Why, or why not |
 |---|---|
 | **Open the task in the app** | Notes and dates need the big screen, and the menu of the row has every quick action |
-| Unfold in the panel | The same form a second time in a narrow window that has no sheets or dialogs |
-
-The bold one is the choice.
+| Unfold in the panel | The form of the details a second time, in a narrow window |
 
 ## What follows
 

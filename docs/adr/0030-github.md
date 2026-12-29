@@ -10,8 +10,6 @@
 | A classic token | It works for all organizations at once, but the scope for private repositories can also write to them. Questline accepts one, and doesn't suggest it |
 | A GitHub App with the device login | No token to copy, but every organization has to install the app first |
 
-The bold one is the choice.
-
 ## What is shown
 
 | Tag | Search | Done when |

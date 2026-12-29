@@ -26,8 +26,6 @@ An own change goes out 2 seconds after the last one, instead of 5.
 | Supabase Realtime | Within a second, but it needs an open connection with its own protocol, and another HTTP engine on Android, whose current one has no web sockets |
 | A push through Firebase | The only way to reach a closed phone at once. It needs code on the server that knows a key of Google |
 
-The bold one is the choice.
-
 ## What follows
 
 - A change shows on the other open device after about 12 seconds in most cases, and 17 on a Mac

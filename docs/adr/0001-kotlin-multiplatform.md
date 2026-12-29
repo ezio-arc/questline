@@ -15,9 +15,7 @@ Android comes first and iOS later. The edge panel, exact alarms and widgets are 
 | Flutter | The panel stays native anyway, and Dart is one more language |
 | Two separate apps | Every rule written twice |
 
-The bold one is the choice.
-
 ## What follows
 
-- iOS only compiles so far. No screen has run there
-- `rules` and `model` can be used by a Kotlin server one day
+- iOS only compiles so far. No screen has run there. The Mac came first ([decision 23](0023-mac-app.md))
+- `rules` and `model` can be used by a Kotlin server one day, after they get a JVM target

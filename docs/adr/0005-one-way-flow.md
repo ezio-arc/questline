@@ -14,8 +14,7 @@ The app, the edge panel and notifications change the same tasks. A push has to c
 | Each screen writes to the repository | The push count and Undo would be written several times |
 | A framework for MVI | One more library for what a sealed class does |
 
-The bold one is the choice.
-
 ## What follows
 
 - A change that isn't a command doesn't exist. A new action starts in `core:rules`
+- **Undo is the one exception.** `Quests.undo` takes the effects of a command back without a command of its own, and `results` hears of it only when it fails
