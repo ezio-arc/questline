@@ -14,7 +14,7 @@ if (file("google-services.json").exists()) {
 
     // Firebase needs the mapping to read a crash of the release app. Only a build for a phone
     // sends it: ./gradlew assembleRelease -PsendMapping
-    android.buildTypes.named("release") {
+    android.buildTypes.configureEach {
         configure<CrashlyticsExtension> {
             mappingFileUploadEnabled = providers.gradleProperty("sendMapping").isPresent
         }
@@ -48,6 +48,9 @@ androidComponents {
         // The baseline profile needs the real names of the classes. Its plugin knows only the older
         // switch for this.
         android.buildTypes.getByName("nonMinifiedRelease").optimization.enable = false
+        // Phones have nothing else. The builds that are made from this one keep the others, because
+        // the speed test also runs on an emulator.
+        android.buildTypes.getByName("release").ndk.abiFilters += listOf("arm64-v8a", "armeabi-v7a")
     }
 }
 

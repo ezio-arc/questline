@@ -1,6 +1,7 @@
 [versions]
 mlkitGenaiPrompt = "1.0.0"
 compileSdk = "37"
+# kotlinx-datetime needs java.time, which Android has from version 8 on.
 minSdk = "26"
 targetSdk = "37"
 # The Java version that the app and every module compile to
