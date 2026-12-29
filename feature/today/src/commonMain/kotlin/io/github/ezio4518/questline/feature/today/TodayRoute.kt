@@ -9,7 +9,11 @@ import io.github.ezio4518.questline.core.model.EventLink
 import io.github.ezio4518.questline.core.model.Ritual
 import io.github.ezio4518.questline.feature.components.TaskAction
 
-/** [TodayScreen] on real data. It is empty for the moment of the first read. */
+/**
+ * [TodayScreen] on real data. It is empty for the moment of the first read.
+ *
+ * @param atContent comes on the screen together with the tasks.
+ */
 @Composable
 fun TodayRoute(
     viewModel: TodayViewModel,
@@ -19,10 +23,12 @@ fun TodayRoute(
     onCalendarFix: (CalendarProblem) -> Unit,
     messageBar: @Composable () -> Unit,
     modifier: Modifier = Modifier,
-    banner: (@Composable () -> Unit)? = null
+    banner: (@Composable () -> Unit)? = null,
+    atContent: @Composable () -> Unit = {}
 ) {
     val today by viewModel.state.collectAsStateWithLifecycle()
     today?.let {
+        atContent()
         TodayScreen(
             today = it,
             onAction = onAction,
