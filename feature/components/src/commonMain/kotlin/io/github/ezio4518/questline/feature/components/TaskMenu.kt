@@ -33,7 +33,7 @@ fun TaskMenu(
 
 private val TaskAction.icon: ImageVector
     get() = when (this) {
-        is TaskAction.Open -> QuestlineIcons.Forward
+        is TaskAction.Open -> QuestlineIcons.ChevronRight
         is TaskAction.ChangeDone -> QuestlineIcons.Check
         is TaskAction.Push -> QuestlineIcons.Forward
         is TaskAction.PlanToday -> QuestlineIcons.Bolt

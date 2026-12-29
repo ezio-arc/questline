@@ -52,6 +52,9 @@ fun TriageRow(
                 for (choice in choices) {
                     AssistChip(onClick = choice.onClick, label = { Text(choice.label) })
                 }
+                if (hasLinks(task.title)) {
+                    AssistChip(onOpen, label = { Text(QuestlineTheme.words.openDetails) })
+                }
             }
         }
     }

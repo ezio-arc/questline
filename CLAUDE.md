@@ -248,6 +248,7 @@ Quick-add grammar (V1):
 | no date word | Today, bottom of Side Quest |
 
 Parsed tokens highlight live; tap highlight to remove.
+The quick add has a field for notes, in the app, in the panel and in the notch. No word of them counts as a day or a tier. What is typed is still there after Back or a tap beside the form. Only Cancel drops it. With a keyboard, Tab goes from the title to the notes and ⌘Enter adds.
 Actions: complete/uncomplete, push, pick a date, send to Vault, duplicate, delete (5 s undo), **share-to-app** (Android share sheet → the same form, with text/link in the notes. A shared page is a Side Quest; a shared text is read like a copied message, so "urgent" makes it a Main Quest and a day moves it), **copy-to-app** (a copied chat message fills the form: title, day, time, `!` for "urgent", area; the whole message goes into the notes; where the device has a language model, it writes the title; on a phone only while "Share anonymous usage" is on. Android: a button in the form and the menu above a selected text; Mac: the same button and ⌃⌥V).
 AC:
 - [ ] All parser rows pass; unrecognised words stay in title.
@@ -341,7 +342,7 @@ Width: 85% screen on phones; 360 dp max on tablets/foldables. Blurred scrim on A
 |---|---|---|
 | Swipe in from handle | Open | Follows finger |
 | Swipe out / tap scrim / back | Close | Slide out |
-| Long-press (the phone's own hold time) + drag | Reorder / change tier | Lift shadow; a light tick for each task passed, a clearer one on divider cross. A line below its heading marks the section that the task would go to |
+| Long-press (the phone's own hold time) + drag | Reorder / change tier | Lift shadow; a light tick for each task passed (not inside a day of Upcoming, where no order is kept), a clearer one on divider cross. A line below its heading marks the section that the task would go to |
 | Swipe row right | Complete | Green fill, outcome toast, haptic |
 | Swipe row left | Push | Amber fill, badge update; Final Boss if 3rd |
 | Tap row | Expand inline (notes, due, history, actions) | Expand |

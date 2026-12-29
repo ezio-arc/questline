@@ -17,6 +17,15 @@ class PhoneHapticsTest {
     }
 
     @Test
+    fun aDoneTaskAndASwipeAreFeltToo() {
+        assertEquals(VibrationEffect.EFFECT_CLICK, effectFor(HapticFeedbackType.Confirm))
+        assertEquals(
+            VibrationEffect.EFFECT_TICK,
+            effectFor(HapticFeedbackType.GestureThresholdActivate)
+        )
+    }
+
+    @Test
     fun theLiftStaysWithTheSystem() {
         assertNull(effectFor(HapticFeedbackType.LongPress))
     }

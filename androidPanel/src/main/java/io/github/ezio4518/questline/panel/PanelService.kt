@@ -30,7 +30,6 @@ import io.github.ezio4518.questline.core.model.AppSettings
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.notices.NoticeEngine
 import io.github.ezio4518.questline.core.rules.TitleWriter
-import io.github.ezio4518.questline.feature.components.LinkOpener
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.colorScheme
 import io.github.ezio4518.questline.feature.components.theme.isDark
@@ -165,16 +164,15 @@ class PanelService : Service() {
             val current by settings.settings.collectAsStateWithLifecycle(null)
             current?.let {
                 QuestlineTheme(it, titles) {
-                    LinkOpener({ address -> leave { links.open(address) } }) {
-                        PanelRoute(
-                            state = windows.state,
-                            side = it.panel.handle.side,
-                            todayViewModel = models[TodayViewModel::class],
-                            promptsViewModel = prompts,
-                            onAppOpen = ::openApp,
-                            onEventOpen = { event -> leave { links.open(event) } }
-                        )
-                    }
+                    PanelRoute(
+                        state = windows.state,
+                        side = it.panel.handle.side,
+                        todayViewModel = models[TodayViewModel::class],
+                        promptsViewModel = prompts,
+                        onAppOpen = ::openApp,
+                        onEventOpen = { event -> leave { links.open(event) } },
+                        onLinkOpen = { address -> leave { links.open(address) } }
+                    )
                 }
             }
         }

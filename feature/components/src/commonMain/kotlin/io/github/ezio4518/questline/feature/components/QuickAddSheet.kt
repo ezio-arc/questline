@@ -20,7 +20,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -31,8 +30,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.ezio4518.questline.core.model.Area
@@ -43,7 +40,8 @@ import io.github.ezio4518.questline.feature.components.theme.Spacing
 import kotlinx.coroutines.launch
 
 /**
- * The bar at the bottom of a screen, and the sheet that it opens.
+ * The bar at the bottom of a screen, and the sheet that it opens. Back and a tap beside the sheet
+ * are easily an accident, so what is typed is there again the next time. Only Cancel drops it.
  *
  * @param onAdd gets what to do when nothing could be saved: the sheet is back with the same text.
  * @param isForVault where a task goes when no day is typed.
@@ -69,7 +67,7 @@ fun QuickAdder(
     }
     QuickAddBar(
         onClick = {
-            input = QuickAddInput(area = area)
+            if (input.isBlank) input = QuickAddInput(area = area)
             isAdding = true
         },
         modifier = modifier
@@ -88,11 +86,18 @@ fun QuickAdder(
                 onInputChange = { input = it },
                 today = today,
                 onAdd = {
+                    val sent = input
+                    input = QuickAddInput()
                     close()
                     onAdd(it) {
+                        if (input.isBlank) input = sent
                         failures++
                         isAdding = true
                     }
+                },
+                onCancel = {
+                    input = QuickAddInput()
+                    close()
                 },
                 onDismiss = ::close,
                 isForVault = isForVault
@@ -143,7 +148,7 @@ fun QuickAddSheet(
     var input by rememberSaveable(stateSaver = QuickAddInput.Saver) {
         mutableStateOf(start)
     }
-    InputSheet(input, { input = it }, today, onAdd, onDismiss, modifier)
+    InputSheet(input, { input = it }, today, onAdd, onDismiss, onDismiss, modifier)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -153,11 +158,11 @@ private fun InputSheet(
     onInputChange: (QuickAddInput) -> Unit,
     today: AppDay,
     onAdd: (QuickAdd) -> Unit,
+    onCancel: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     isForVault: Boolean = false
 ) {
-    val focus = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var isClosing by remember { mutableStateOf(false) }
@@ -179,12 +184,11 @@ private fun InputSheet(
             today = today,
             onInputChange = onInputChange,
             onAdd = { typed -> close { onAdd(typed) } },
-            onCancel = { close(onDismiss) },
+            onCancel = { close(onCancel) },
             isForVault = isForVault,
             modifier = Modifier.padding(bottom = Spacing.l),
-            fieldModifier = Modifier.focusRequester(focus)
+            takesKeyboard = true
         )
-        LaunchedEffect(Unit) { focus.requestFocus() }
     }
 }
 

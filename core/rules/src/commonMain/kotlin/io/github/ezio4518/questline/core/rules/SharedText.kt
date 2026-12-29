@@ -2,7 +2,6 @@ package io.github.ezio4518.questline.core.rules
 
 import io.github.ezio4518.questline.core.model.Task
 
-internal val LINK = Regex("https?://\\S+", RegexOption.IGNORE_CASE)
 internal val SPACES = Regex("\\s+")
 
 /**
@@ -29,12 +28,7 @@ fun String.readable() = filter { it == '\n' || it == '\t' || !it.isISOControl() 
 
 internal fun String.squeezed() = replace(SPACES, " ").trim()
 
-internal fun String.site(): String? = LINK.find(this)?.value
-    ?.substringAfter("://")
-    ?.takeWhile { it.isLetterOrDigit() || it in ".-" }
-    ?.trimEnd('.', '-')
-    ?.removePrefix("www.")
-    ?.takeIf(String::isNotEmpty)
+internal fun String.site(): String? = linksIn(this).firstNotNullOfOrNull { it.site }
 
 /** An emoji is two characters, and half of one is no text. */
 fun String.cutTo(length: Int): String {

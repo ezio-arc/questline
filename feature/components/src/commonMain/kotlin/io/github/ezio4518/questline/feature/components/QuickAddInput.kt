@@ -19,7 +19,8 @@ import kotlinx.datetime.LocalDate
  * @property area what the user tapped. A `#work` in the text counts more.
  * @property added places of the words that a message brought. The user never typed them.
  * @property untitled the copied message, until its title is a good one or the user changed it.
- * @property isFilled all of it is from a message of another app, and nothing from the user.
+ * @property isFilled a message of another app started it, and the user changed nothing since. Only
+ * such an input may make way for the next message.
  * @property foundNothing the user asked for what they copied, and there was no text in it.
  */
 @Immutable
@@ -42,7 +43,11 @@ data class QuickAddInput(
     /** The words of the user stay in the title. Those that a message [added] go. */
     fun without(token: QuickAdd.Token): QuickAddInput {
         if (added.none { it.isIn(token.range) }) {
-            return copy(ignored = ignored.plusElement(token.range), untitled = null)
+            return copy(
+                ignored = ignored.plusElement(token.range),
+                untitled = null,
+                isFilled = false
+            )
         }
         val from = if (token.range.first > 0) token.range.first - 1 else 0
         return edited(text.removeRange(from..token.range.last))
@@ -63,7 +68,7 @@ data class QuickAddInput(
         val message = untitled?.let {
             it.copy(asks = it.asks.filterNot { ask -> ask in AREA_WORDS })
         }
-        return input.copy(area = area, untitled = message)
+        return input.copy(area = area, untitled = message, isFilled = false)
     }
 
     /**
@@ -93,6 +98,14 @@ data class QuickAddInput(
             foundNothing = false
         )
     }
+
+    /** The same input after the user asked for a field for notes, or typed in it. */
+    fun withNotes(newNotes: String): QuickAddInput =
+        copy(notes = newNotes, isFilled = false, foundNothing = false)
+
+    /** The same input with a better title of its message. What the user changed since stays. */
+    fun titledBy(message: CopiedMessage, today: LocalDate): QuickAddInput =
+        of(message, today).copy(area = area, notes = notes, isFilled = isFilled)
 
     companion object {
         /** [text] as it is. No word of it is taken for a day or a tier. */
@@ -151,10 +164,13 @@ private fun IntRange.isIn(other: IntRange) = first >= other.first && last <= oth
 internal val QuickAdd.isTooLong: Boolean get() = title.length > Task.MAX_TITLE_LENGTH
 
 internal val QuickAdd.hasTooLongNotes: Boolean
-    get() = notes.orEmpty().length > Task.MAX_NOTES_LENGTH
+    get() = areNotesTooLong(notes.orEmpty())
 
 internal val QuickAdd.canBeAdded: Boolean
     get() = title.isNotEmpty() && !isTooLong && !hasTooLongNotes
+
+/** Only what is left after the trim is saved, so the rest doesn't count. */
+fun areNotesTooLong(typed: String): Boolean = typed.trim().length > Task.MAX_NOTES_LENGTH
 
 /** A text without line breaks, for a field of one line. A pasted text can bring some. */
 fun String.onOneLine(): String = replace(LINE_BREAKS, " ")

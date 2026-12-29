@@ -144,7 +144,8 @@ private fun RowSurface(
                 enabled = !isLifted
             )
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-                RowTexts(task, Modifier.fillMaxWidth())
+                // The end of a hold is no tap on a link either.
+                RowTexts(task, opensLinks = !isLifted, Modifier.fillMaxWidth())
                 val push = task.swipeLeft
                 // Above the texts, because less room for them could make the row higher.
                 if (cursor != null && isHovered && push != null) {
@@ -163,14 +164,14 @@ private fun RowSurface(
 }
 
 @Composable
-private fun RowTexts(task: TaskRowState, modifier: Modifier = Modifier) {
+private fun RowTexts(task: TaskRowState, opensLinks: Boolean, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Column(
         modifier = modifier.padding(vertical = Spacing.s),
         verticalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
         Text(
-            text = withLinks(task.title, isCrossedOut = task.isDone),
+            text = withLinks(task.title, isCrossedOut = task.isDone, opens = opensLinks),
             color = if (task.isDone) colors.onSurfaceVariant else colors.onSurface,
             textDecoration = if (task.isDone) TextDecoration.LineThrough else null,
             overflow = TextOverflow.Ellipsis,

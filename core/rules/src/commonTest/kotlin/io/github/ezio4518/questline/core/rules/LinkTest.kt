@@ -26,6 +26,33 @@ class LinkTest {
     }
 
     @Test
+    fun aSpaceOfAWebPageEndsALink() {
+        for (space in listOf('\u00A0', '\u2009', '\u202F', '\u3000')) {
+            val text = "https://a.example/x${space}then"
+            assertEquals(listOf("https://a.example/x"), shown(text), "${space.code}")
+        }
+    }
+
+    @Test
+    fun theMarksOfAChatAreNoPartOfIt() {
+        val marked =
+            listOf("*%*", "_%_", "~%~", "`%`", "**%**", "**_%_**", "_*%* is great_", "*%.*")
+        for (each in marked) {
+            val text = each.replace("%", "https://a.example/x")
+            assertEquals(listOf("https://a.example/x"), shown(text), text)
+        }
+        assertEquals(listOf("https://a.example/x_"), shown("Read https://a.example/x_"))
+        assertEquals(listOf("https://a.example/*"), shown("_https://a.example/*_"))
+    }
+
+    @Test
+    fun manyBracketsAreCutOffToo() {
+        val brackets = ")".repeat(20_000)
+        assertEquals(listOf("https://a.example/x"), shown("https://a.example/x$brackets"))
+        assertEquals(listOf("https://a.example/(x)"), shown("https://a.example/(x)$brackets"))
+    }
+
+    @Test
     fun aLinkWithoutHttpOpensToo() {
         assertEquals(listOf("https://www.example.com/a"), addresses("www.example.com/a"))
         assertEquals(emptyList(), addresses("www.example and example.com"))

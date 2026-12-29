@@ -30,10 +30,7 @@ internal fun ColumnScope.CopiedPart(
         )
     }
     input.untitled?.let { message ->
-        BetterTitle(message) {
-            val titled = QuickAddInput.of(it, today)
-            onInputChange(titled.copy(area = input.area, notes = input.notes))
-        }
+        BetterTitle(message) { onInputChange(input.titledBy(it, today)) }
     }
 }
 

@@ -6,6 +6,7 @@ import io.github.ezio4518.questline.core.model.Tier
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SectionTest {
     private val start = listOf(
@@ -61,6 +62,23 @@ class SectionTest {
         assertEquals(HapticFeedbackType.SegmentFrequentTick, tick("b", "a"))
         assertEquals(HapticFeedbackType.SegmentTick, tick("b", "SIDE"))
         assertNull(tick("a", "MAIN"))
+    }
+
+    @Test
+    fun withoutAnOrderOnlyANewSectionGivesATick() {
+        fun tick(from: String, to: String) =
+            start.tickFor(from, start.moved(from, to), keepsOrder = false)
+        assertNull(tick("a", "b"))
+        assertEquals(HapticFeedbackType.SegmentTick, tick("b", "SIDE"))
+    }
+
+    @Test
+    fun onlyWhatWasEmptyBeforeTheDragKeepsItsRoom() {
+        val drag = SectionDrag(start)
+        assertEquals(setOf(Tier.BONUS), drag.emptyAtFirst)
+        drag.sections = drag.sections.moved("c", "BONUS")
+        assertTrue(drag.isEmpty(Tier.SIDE))
+        assertEquals(setOf(Tier.BONUS), drag.emptyAtFirst)
     }
 
     @Test

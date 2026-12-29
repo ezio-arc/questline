@@ -54,6 +54,7 @@ class SectionDrag<K> internal constructor(sections: List<Section<K>>) {
  * The rows stay where the finger left them until the new [sections] arrive. If none do, because
  * nothing could be saved, they go back.
  *
+ * @param keepsOrder false when only the section of a task is saved, and not its place in there.
  * @param onDrop gets the task, its new section and the task above it. False means that nothing
  * will change.
  */
@@ -61,6 +62,7 @@ class SectionDrag<K> internal constructor(sections: List<Section<K>>) {
 fun <K> rememberSectionDrag(
     sections: List<Section<K>>,
     listState: LazyListState = rememberLazyListState(),
+    keepsOrder: Boolean = true,
     onDrop: (TaskRowState, K, TaskRowState?) -> Boolean
 ): SectionDrag<K> {
     val haptics = LocalHapticFeedback.current
@@ -68,7 +70,7 @@ fun <K> rememberSectionDrag(
     val drag = remember(sections) { SectionDrag(sections) }
     drag.lazyList = rememberReorderableLazyListState(listState) { from, to ->
         val moved = drag.sections.moved(from.key, to.key)
-        drag.sections.tickFor(from.key, moved)?.let(haptics::performHapticFeedback)
+        drag.sections.tickFor(from.key, moved, keepsOrder)?.let(haptics::performHapticFeedback)
         drag.sections = moved
     }
     drag.onDropped = { id ->
@@ -92,12 +94,17 @@ fun <K> rememberSectionDrag(
     return drag
 }
 
-/** What the hand feels when the order becomes [moved]: a light tick, or a clear one for a new section. */
+/**
+ * What the hand feels when the order becomes [moved]: a light tick, or a clear one for a new section.
+ * No light one without [keepsOrder], because it would promise that the new place stays.
+ */
 internal fun <K> List<Section<K>>.tickFor(
     taskKey: Any,
-    moved: List<Section<K>>
+    moved: List<Section<K>>,
+    keepsOrder: Boolean = true
 ): HapticFeedbackType? = when {
     moved == this -> null
     moved.spotOf(taskKey)?.key != spotOf(taskKey)?.key -> HapticFeedbackType.SegmentTick
-    else -> HapticFeedbackType.SegmentFrequentTick
+    keepsOrder -> HapticFeedbackType.SegmentFrequentTick
+    else -> null
 }
