@@ -95,7 +95,7 @@ class RitualFlowTest {
 
     @Test
     fun anAnswerInLockInMovesWhatYesterdayLeft() {
-        data.changeTo("Gym") { copy(pushCount = 1) }
+        data.changeTo("Gym") { copy(untouchedDays = 1) }
         open(Ritual.LOCK_IN)
         app.waitForText("Carried over")
 

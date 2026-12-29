@@ -17,6 +17,7 @@ import androidx.compose.ui.test.performTouchInput
 import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.model.Tier
 import io.github.ezio4518.questline.core.rules.openIn
+import io.github.ezio4518.questline.core.words.dayNameSeenFrom
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.DateTimeUnit
@@ -89,6 +90,7 @@ class DragFlowTest {
 
     @Test
     fun aDragPastTheHeadingChangesTheTier() {
+        app.scrollToText("Side Quest")
         drag("Gym", to = app.onNodeWithText("Side Quest"))
 
         app.waitUntil(5_000) { saved(Tier.SIDE) == listOf("Gym") }
@@ -115,12 +117,13 @@ class DragFlowTest {
         app.waitForText("Tomorrow")
         app.waitForText("Gym")
 
-        drag("Gym", to = app.onAllNodesWithText("Free day")[0])
+        // The heading. The list gets shorter above the finger once the day before has no task left.
+        val today = snapshot().now.today
+        val inTwoDays = today.plus(2, DateTimeUnit.DAY)
+        drag("Gym", to = app.onNodeWithText(inTwoDays.dayNameSeenFrom(today)))
 
         app.waitUntil(5_000) {
-            val (state, now) = snapshot()
-            val gym = state.tasks.single { it.title == "Gym" }
-            gym.plannedDate == now.today.plus(2, DateTimeUnit.DAY)
+            snapshot().state.tasks.single { it.title == "Gym" }.plannedDate == inTwoDays
         }
     }
 
