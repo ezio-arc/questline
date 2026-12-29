@@ -31,7 +31,7 @@ android {
         versionCode = release ?: 1
         versionName = if (release == null) "1.0" else "1.0.$release"
 
-        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        testInstrumentationRunner = "io.github.ezio4518.questline.TestRunner"
     }
 
     buildTypes {
@@ -107,6 +107,7 @@ dependencies {
     androidTestImplementation(libs.androidx.compose.ui.test.accessibility)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.uiautomator)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

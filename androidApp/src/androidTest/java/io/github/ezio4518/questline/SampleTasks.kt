@@ -17,8 +17,8 @@ import org.junit.rules.ExternalResource
 import org.koin.core.context.GlobalContext
 
 /**
- * Fills the app's own database before the screen opens: 4 Main Quest tasks with 1 of them done, and
- * a Bonus Quest. The settings are the default ones.
+ * Fills the database that [TestRunner] gives the app, before the screen opens: 4 Main Quest tasks
+ * with 1 of them done, and a Bonus Quest. The settings are the default ones.
  *
  * @param isNewUser no tasks, and the pages of the first start.
  */
