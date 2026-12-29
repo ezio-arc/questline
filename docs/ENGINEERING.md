@@ -13,10 +13,10 @@
 | E2 | Fully useful with **zero integrations / offline** | §3 principle 5 | Local-first; sync and calendar are additive layers |
 | E3 | Rollover runs at day boundary **with app closed** | §6 F5 AC | Exact alarms + idempotent rollover job; must also run lazily on next open (catch-up for missed alarms) |
 | E4 | Cross-platform core, Android-lead, iOS V1.5 | §14a | KMP shared core; platform code only for surfaces |
-| E5 | No Accessibility service | §2 rejected | Overlay permission only; accept its detection limits (see §5.6) |
+| E5 | No Accessibility service | §2 rejected | Overlay permission only; accept its detection limits (see §4.5) |
 | E6 | Solo dev, personal project | §0 | Zero-ops backend, free tiers, boring tech, few moving parts |
 | E9 | **₹0 recurring budget** — free tiers / open source only (owner, 26 Oct) | owner | Paid tools (e.g. Datadog) excluded; prefer open source with self-host escape. Only unavoidable costs: Play Console $25 one-time; Apple Developer $99/yr deferred to V1.5 |
-| E7 | Titles/notes/calendar content never leave device for analytics | §10 | Event-name allowlist; property schema linted in code review |
+| E7 | Titles/notes/calendar content never leave device for analytics, crash reports or recordings | §10 | An event takes no text (`Properties`), and neither does a log line (`LogFields`), because the last lines go into a crash report |
 | E8 | Restore on new phone: tasks, settings, push history | §6 F11 AC | Cloud sync is V1 scope, not V2 (reinforced by iOS in §14a) |
 
 ---
@@ -27,11 +27,11 @@
 |---|---|---|---|
 | Language | Kotlin everywhere; Swift only for iOS widgets/Live Activities | One language for core + lead platform; Apple mandates Swift for WidgetKit | Flutter/Dart, RN (native panel anyway; abandons Compose direction) |
 | Shared core | **Kotlin Multiplatform** | Rules/data/sync shared between Android, Mac and iOS with native interop | Shared-nothing twin apps |
-| UI | **Jetpack Compose** (Android) / **Compose Multiplatform** (Mac, see [mac](mac/README.md), and iOS later) | §11 rule 5: surfaces share components; one row composable serves app + panel + (later) iOS | XML views, SwiftUI for main screens |
+| UI | **Jetpack Compose** (Android) / **Compose Multiplatform** (Mac, see [mac](mac/README.md), and iOS later) | §11 rule 5: surfaces share components; one row composable serves app, panel, Mac and later iOS | XML views, SwiftUI for main screens |
 | Design system | Material 3 + Material You dynamic color (API 31+), brand fallback | §8 | Custom DS from scratch |
-| Local DB | **Room 3** (`androidx.room3`; Room 2 is deprecated) | Source of truth; KMP-ready; best Android tooling | SQLDelight (fine too — fallback if Room-KMP irritates) |
+| Local DB | **Room 3** (`androidx.room3`; Room 2 only gets [fixes](https://android-developers.googleblog.com/2026/03/room-30-modernizing-room.html)) | Source of truth; KMP-ready; best Android tooling | SQLDelight (fine too — fallback if Room-KMP irritates) |
 | Prefs | DataStore (KMP) | Settings + wording mode + day boundary | SharedPreferences |
-| Navigation | Navigation 3 (JetBrains' multiplatform build) | The open screens are a plain list that we own; each tab keeps its state | Navigation 2 (routes as strings, the list is hidden inside) |
+| Navigation | Navigation 3 (JetBrains' multiplatform build) | The open screens are a plain list that we own; each tab keeps its state | Navigation 2 (the list is hidden inside) |
 | Drag to re-rank | `sh.calvin.reorderable` | Rows that move while the finger does, and a list that scrolls at its edges | Our own on `detectDragGesturesAfterLongPress` (a lot of code for the same) |
 | Time | kotlinx-datetime | All day-boundary/TZ math in shared, testable code | java.time directly in shared code |
 | Networking | Ktor client | KMP-native; for the sync | Retrofit (Android-only) |
@@ -39,14 +39,14 @@
 | Background work | WorkManager (sync, watchdog) + AlarmManager `setExactAndAllowWhileIdle` (reminders, day boundary) | E3; exact alarms permission already in onboarding | Only WorkManager (not exact enough for reminders) |
 | Auth | **Supabase Auth** — Google provider (V1) + Apple provider (V1.5) | Free (50k MAU), both providers, pairs with the backend | Firebase Auth (equally capable; lost with the backend), hand-rolled OAuth |
 | Sync backend | **Supabase** (Postgres) over plain HTTP with Ktor, behind our own `SyncClient` interface. The app needs six requests, and `supabase-kt` 4 is an alpha | **Owner's call, 26 Oct**: real SQL (owner is a Postgres backend dev), open source + self-host escape (E9), free tier fits indie scale. We build our own sync engine regardless (Room is truth), which neutralizes Firestore's offline-SDK advantage | Firebase/Firestore (never pauses, most battle-tested — the "boring" alt), custom Ktor server (ops burden), Drive-backup-only (no real sync) |
-| | ↳ Free-tier pause mitigation | Supabase free projects pause after ~7 idle days → daily keep-alive ping via GitHub Actions cron until real traffic exists | — |
+| | ↳ Free-tier pause mitigation | Supabase pauses a free project after [7 days with little activity](https://supabase.com/docs/guides/platform/free-project-pausing) → a ping every 4 hours from GitHub Actions, until real traffic exists | — |
 | Calendar | The calendar store of Android, behind the port `PhoneCalendar` | One permission, no login, no review by Google, works offline ([decision 16](adr/0016-phone-calendar.md)) | Google Calendar REST v3 (second login, OAuth review, a company can forbid it) |
 | Ranking | Fractional indexing (LexoRank-style string keys) | Drag = 1 row update, syncs without reindex storms | Integer positions |
 | Analytics | **PostHog** (free tier ~1M events/mo) | Real funnels/retention for §10 dashboards (activation, ghost rate, panel share); open source, self-hostable (E9); opt-out toggle | Firebase Analytics (marketing-style dashboards; §10 questions need BigQuery export + hand-written SQL) |
 | Feature flags | **PostHog**, only to turn a part off ([decision 21](adr/0021-remote-stops.md)) | Already in the app, free | Firebase Remote Config, our own table |
 | Session replay | **Microsoft Clarity** (Android SDK, fully free) | Only unlimited-free replay; text masking ON everywhere (§10: titles never leave device) | UXCam/Smartlook/Sentry/PostHog replay (caps or cost) |
 | Crash | Firebase Crashlytics | Free with **no caps**; release gate is crash-free 99.5% | Sentry (free tier ~5k errors/mo — one crash-loop exhausts it) |
-| CI/CD | GitHub Actions → Gradle Play Publisher (internal track) | Solo-dev automation; artifacts on every main build | Bitrise, manual uploads |
+| CI/CD | GitHub Actions; releases by `tools/release.sh` until Google Play | Solo-dev automation; the debug app of every build can be downloaded | Bitrise |
 | Lint/format | ktlint + detekt + Compose rules | Boring consistency | — |
 
 ### Considered & rejected: React Native (decided 26 Oct 2026, owner-confirmed "Kotlin final")
@@ -78,30 +78,26 @@ questline/
 ├── feature/       # shared Compose UI (screens + components)
 │   ├── components # TaskRow, TierList, ProgressRing, QuickAdd, sheets — shared app↔panel
 │   ├── prompts    # what happens to a task and is said about it, for the app and the panel:
-│   │              # Undo bar, push confirm, Final Boss, calendar
+│   │              # Undo bar, push confirm, Final Boss, date picker
 │   ├── shell      # tabs and navigation
 │   ├── panel      # what the edge panel shows; androidPanel owns its window
 │   ├── inbox      # what waits in other services, until the user decides
 │   ├── details    # everything about one task, above the tabs
 │   ├── today / vault / upcoming / rituals / onboarding / settings
-├── androidApp/    # activity, DI wiring
+├── androidApp/    # activity, DI wiring, share-to-app, the app tests
 ├── androidPanel/  # overlay service, handle window, panel window, panel health
-├── androidSystem/ # alarms, notifications, boot receiver, share-to-app, backup hooks
+├── androidSystem/ # alarms, notifications, boot receiver, the phone's calendar, background sync
 ├── androidUpdate/ # brings each new release on the phone, not for Google Play
+├── macApp/        # the Mac app: the notch, the window, the menu bar, its own updater
+├── benchmark/     # speed tests of the panel and the start, writes the Baseline Profile
 └── iosApp/        # V1.5: CMP shell + Swift widgets/Live Activities target
 ```
 
-Dependency rule: `rules` depends on `model` only. Surfaces never import `data` directly — repositories only. The §11 layer model (Data/Rules/Words/Surfaces) is enforced by module boundaries, not convention.
+Dependency rule: `rules` depends on `model` only. Surfaces talk to the repositories and never to the database. The modules alone don't hold that line, because the features depend on `core:data`: the DAOs and the entities there are `internal`, so no other module can see them.
 
-### Draft schema (Room)
+### The tables
 
-```
-Task(id PK, title, notes?, tier, rank TEXT, plannedDate, dueDate?, reminderAt?,
-     estimateMin?, repeatRule?, pushCount, status, outcome?, linkedEventId?,
-     source, sourceId?, createdAt, updatedAt, completedAt?, deletedAt?)   -- tombstone
-PushEvent(id PK, taskId FK, at, fromDate, toDate, auto BOOLEAN)           -- push history
-ChecklistItem(id PK, taskId FK, title, done, rank)
-```
+[db/erd.md](db/erd.md) has them, with every index and why it is there.
 
 `tier ∈ {MAIN, SIDE, BONUS}`. Priority = (tier, rank). Bonus never escalates (`rules` refuses to increment pushCount for BONUS; untouched 3 days → Vault, per spec §5).
 
@@ -109,7 +105,12 @@ ChecklistItem(id PK, taskId FK, title, done, rank)
 
 ## 3. Rules engine (`core/rules`) — the most-tested code in the repo
 
-Pure functions, no clock/DB access (both injected): `rollover(tasks, now, boundary)`, `push(task, now)`, `catchUp(tasks, missedDays)`, `streak(history)`, `freeTime(events, wake, sleep)`, `parseQuickAdd(text, locale)`.
+Pure functions, no clock/DB access (both injected). There is one door for every change:
+
+- `decide(state, command, context)` answers a command with effects. It saves nothing and shows nothing itself. Push, rollover and the rest behind it are `internal`.
+- `undo(before, effects)` gives the effects that take a decision back, and `undoStillFits` says whether that would lose something newer.
+- What a screen only reads has a function of its own, such as `streak`, `freeTime`, `upNext`, `agenda` and `parseQuickAdd`.
+
 
 - Table-driven tests mirror the spec tables 1:1 (§5 push matrix, §6 F3 parser grammar, catch-up single-escalation rule, recurring-never-escalates, Bonus freeze rule).
 - Rollover is **idempotent and keyed by date**: `lastRolloverDate` guard, so alarm + lazy-on-open + sync races can't double-escalate (risk #7).
@@ -126,29 +127,33 @@ Pure functions, no clock/DB access (both injected): `rollover(tasks, now, bounda
 - Panel hosts a `ComposeView` (needs Lifecycle/SavedStateRegistry owner shims — known pattern). Renders the same `TaskRow`/`TierList` composables as the app. Sheets and dialogs need an activity, so the panel draws the questions inside itself; menus work.
 
 ### 4.2 Hitting <200 ms (E1)
-- The panel is composed once, when the service starts, and then only hidden. Opening it makes its window visible and touches neither the disk nor the network.
+- The panel is composed once, when the service starts, and then only hidden. Opening it makes its window visible, and that waits for neither the disk nor the network. Beside it, each opening tells the rules that the user is here (`OpenApp`), which reads and writes the database.
 - `benchmark` pulls the panel out by its handle and measures `panel_first_frame`, from the first touch that shows the window to its first frame. Budget: 120 ms p50 / 200 ms p90 on a Pixel-a-class device. Run it with `./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest`.
-- `StartSpeedTest` in the same place measures a cold start, up to the first frame. There is no budget for it: an emulator spends most of that time on starting the process.
-- `./gradlew :androidApp:generateReleaseBaselineProfile` writes the Baseline Profile again. Do it before a release, and after a big change to the start of the app or to the panel.
-- It is not in CI. The numbers of an emulator on a shared machine jump too much to stop a PR with.
-- A finished task stays in the database for good, so `tasksInUse` leaves out what was closed before the last rollover. Reading then costs the same after years.
+- `StartSpeedTest` in the same place measures a cold start, up to the first frame and up to the moment when the tasks are on the screen (`timeToFullDisplayMs`). There is no budget for it: an emulator spends most of that time on starting the process.
+- Both run on a day with ten tasks. The p90 comes from the `runs` in `*-benchmarkData.json`.
+- To see whether a change made something slower, run the test before and after it on the same machine. Numbers of another machine, or from before the ten tasks, don't compare.
+- `./gradlew :androidApp:generateReleaseBaselineProfile` writes the Baseline Profile again (`WriteBaselineProfile`). Only the plain start goes into `startup-prof.txt`. Do it before a release, and after a big change to the start of the app or to the panel.
+- None of this runs in CI, which only builds it. The numbers of an emulator on a shared machine jump too much to stop a PR with.
+- A finished task stays in the database for good, so `tasksInUse` leaves out what was closed before the last rollover. Reading the tasks then costs the same after years. The closed days are still read in full, one small row each.
 
 ### 4.3 Gesture
 - The handle's strip is excluded from the Back gesture (`systemGestureExclusionRects`, Android 10+).
-- Handle intercepts touch; swipe must travel 24 dp inward to commit (else pass through / fling ignored) per §7.
+- A swipe must travel 24 dp inward to open the panel. The strip of the handle takes every touch, because an overlay can't hand one back to the app below. So a shorter swipe and a scroll along the edge do nothing there.
 - Panel follows finger during drag (window translate), release animates 250 ms.
+- A swipe out from inside closes it: after 24 dp, or at once with a throw. It follows the finger too.
 - Config guard: handle placement clamped to 15–85 % vertical (keeps out of back-gesture corners).
 
 ### 4.4 Survival (risk #4)
 - `START_STICKY`, and `PanelStarter` for `BOOT_COMPLETED` and `MY_PACKAGE_REPLACED`.
 - `PanelCheck` (WorkManager, every 15 min): starts a missing service again. When Android refuses that, the next start of the app does it.
-- `PanelLife` keeps a mark on disk while the panel runs. A mark that is still there at the next start means that the phone ended it. A restart of the phone, an update and a crash are told apart from that.
-- Every problem is a `panel_health_issue(reason, device_brand)`. Today shows a line only when the user has to act: no permission, or the panel came back only because the app was opened.
+- `PanelLife` keeps a mark on disk while the panel runs. A mark that is still there at the next start means that the phone ended it. A restart of the phone, an update, a crash and a user who ended the app by hand are told apart from that. Before Android 11 the phone doesn't say why an app ended, so nobody is blamed there. A panel that is still away five minutes after a restart, and only comes back with the app, counts as ended by the phone.
+- After Force stop, or Stop under Active apps, the panel stays away until the user opens the app.
+- Every problem is a `panel_health_issue(reason, device_brand)`, and `start_refused` is sent once until the panel runs again. Today shows a line when the user has to act: no permission, or the panel came back only because the app was opened. It also says when we turned the panel off ourselves ([flags.md](flags.md)), where the user can only wait.
 - Panel health in Settings shows the battery limit and the steps for the brand (`PhoneBrand`, `PanelTexts.batterySteps`), and opens the app's page. The steps still need a look on real phones.
 
 ### 4.5 Hide-in rules — honest limits without Accessibility (E5)
-- Keyboard open: the handle's window reads `ime()` visibility (API 30+). Android only sends it to a window with `FLAG_ALT_FOCUSABLE_IM`, and that flag also puts the keyboard above the popups of the app in use (spelling, cursor handle). So the flag is only there while the keyboard is closed. While it is open, `KeyboardWatch` asks `currentWindowMetrics` every 300 ms until it is gone. Tried on Android 17; Xiaomi and Samsung still to be tried.
-- Full-screen app: the same insets say whether the status bar is there (API 30+). Below Android 11 the handle always stays. Chosen apps would need the UsageStats permission, so they are not in V1 so far.
+- Keyboard open: the handle's window reads `ime()` visibility (API 30+). Android only sends it to a window with `FLAG_ALT_FOCUSABLE_IM`, and that flag also puts the keyboard above the popups of the app in use (spelling, cursor handle). So the flag is only there while the keyboard is closed. While it is open, `KeyboardWatch` asks `currentWindowMetrics` every 300 ms until it is gone, but not while the screen is off, and it gives up on a phone that never answers. It watches with "Hide with keyboard" off too, because the handle then moves up above the keyboard. Below Android 11 the keyboard isn't watched. Tried on Android 17 and on a Galaxy S25; Xiaomi still to be tried.
+- Full-screen app: the same insets say whether the status bar is there (API 30+). Below Android 11 the handle always stays. Chosen apps would need the UsageStats permission, so they are not in V1.
 
 ### 4.6 Share-to-app and copy-to-app
 ```
@@ -171,20 +176,25 @@ copied text ─ button, ⌃⌥V ─► readMessage() ─► quick-add form ─�
 ## 5. Sync & auth
 
 - **Local-first**: Room is truth; UI never waits on network. Sync engine ships V1 (E8).
-- **Model**: works like a git push ([decision 17](adr/0017-sync.md)). The phone pulls, merges by field against the last synced row, and pushes. The server refuses a push from a phone that is behind. Deletes are tombstones; `PushEvent` log is append-only (push history must survive restore per §6 F11 AC).
-- **What syncs**: tasks, checklist, push events, closed days, settings, the inbox. **What never syncs**: the tokens for other services, calendar events, which calendars are shown, whether the panel is on, and whether usage is shared. The text of a deleted task is removed from the server. The empty row stays for good ([decision 17](adr/0017-sync.md)).
+- **Model**: works like a git push ([decision 17](adr/0017-sync.md)). The phone pulls, merges by field against the last synced row, and pushes. The server refuses a push from a phone that is behind. Deletes are tombstones, and `PushEvent` log is append-only (push history must survive restore per §6 F11 AC). There is one exception: when the other phone's place for a task wins, or both phones rolled the task over, this phone's own line about that rollover is really removed, because that push never happened.
+- **What syncs**: tasks, checklist, push events, closed days, settings, the inbox. **What never syncs**: the tokens for other services, calendar events, which calendars are shown, whether the panel is on, whether usage is shared, and whether the first pages were seen. The text of a deleted task is removed from the server. The empty row stays for good ([decision 17](adr/0017-sync.md)).
 - **What is a change**: a row that differs from `sync_base`, its last synced version. No clock and no list of changes is needed for that.
-- **Who wins when both phones changed one field**: the later change by the user. A rollover doesn't count as one, so a phone that wakes up late never takes a decision back. For settings, the server wins.
+- **Who wins when both phones changed one field**: the phone on which the user changed that row later. So a title from 11:00 loses against one from 10:00 when the other phone also got a note at 12:00. The details:
+  - The day, the tier and the place of a task have a time of their own (`placedAt`). An edit and a rollover leave it alone, so a phone that wakes up late never takes a decision back.
+  - Of two records of the same day, the one with more done stays.
+  - A day that is later than tomorrow comes from a wrong clock and is ignored.
+  - For settings, the server wins. The list of muted notifications is merged one by one.
 - **A row that this app can't read** (from a newer version) stops the sync with "update the app". Nothing is lost on either side. A whole kind of row that it doesn't know waits aside instead ([decision 28](adr/0028-inbox.md)).
 - **Server schema** (`supabase/migrations`): `sync_row` holds one JSON body for each task, checklist item, push, day and the settings, `sync_head` counts the pushes of a user. Row Level Security `user_id = auth.uid()` so each user can only ever read/write their own rows — enforced by the DB itself, not app code.
-- **Auth**: Credential Manager (Android) → Supabase Auth Google provider. V1.5 adds Apple provider + account linking. The calendar needs no login ([decision 16](adr/0016-phone-calendar.md)).
+- **Auth**: Credential Manager (Android) or the browser (Mac) → Supabase Auth Google provider. V1.5 adds Apple provider + account linking. The calendar needs no login ([decision 16](adr/0016-phone-calendar.md)).
 - **When it syncs**: when the app opens (the day waits for it at most 3 seconds), 2 seconds after a change (`SoonSync`, waits for a network), and about every 15 minutes (`RegularSync`), so that reminders fit even when nobody opens the app. While the list is on the screen, and always on a Mac, `Backup.follow` asks every few seconds whether another device pushed something ([decision 27](adr/0027-live-sync.md)).
 - **The login on the phone** (`account.xml`): in the app's own folder, not in the backup of the phone, and never in a log. The access token lasts an hour. `Account` renews it, one call at a time, because the server ends a login whose refresh token is used twice.
 - **Sign-in**: Google's own sheet (Credential Manager) gives a token, and Supabase checks it. Google gets the hash of a random number and Supabase the number itself, so a stolen token is no use alone. The Mac uses the browser and the Keychain instead ([decision 24](adr/0024-mac-login-and-updates.md)).
-- **Sign-out** asks whether the tasks stay on this phone. They are removed only after a backup that worked. **Delete account** removes the login and all rows on the server, and the tasks on the phone stay.
+- **Another account** on a device that has tasks: the app asks first, because the tasks go into that account too. A no leaves the old login as it was.
+- **Sign-out** asks whether the tasks stay on this phone. They are removed only after a backup that worked. When something changes after that backup, there is one more, and after three tries nothing is removed. Google's sheet asks for the account again next time. **Delete account** removes the login and all rows on the server, and the tasks on the phone stay.
 - **A new phone** goes on with the last day of the backup. The days since then are closed, and Catch-up comes as after a break.
 - **When the server ends the login**, the app says so and keeps all tasks. Without a network it stays signed in.
-- **Free-tier keep-alive**: `keep-server-awake.yml` calls `ping()` once a day from GitHub Actions, until real traffic exists (Supabase free projects pause after ~7 idle days; local app keeps working — only sync fails while paused). GitHub stops a schedule after 60 days without a commit in the repo and sends a mail about it, so the workflow then has to be turned on again.
+- **Free-tier keep-alive**: `keep-server-awake.yml` calls `ping()` every 4 hours from GitHub Actions, until real traffic exists. A free project pauses after [7 days with little activity](https://supabase.com/docs/guides/platform/free-project-pausing). The app keeps working then, only the sync fails. GitHub [stops a schedule](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) after 60 days without activity in the repo, so the workflow then has to be turned on again.
 - Export: Settings → Data writes a CSV of the tasks (for a spreadsheet) or a JSON of every row that a backup has. The system screen asks where the file goes, so the app has no storage permission. The JSON uses the row format of the sync, and `format` goes up when an old reader would misread it.
 - **Other services** ([decision 28](adr/0028-inbox.md)): `Connections` (`core/data`) asks each connected service through its `Connector` (`core/connect`) and writes the inbox. The tokens are in `StoredConnections` (Android Keystore) and `ConnectionsInKeychain`, and nowhere else.
 - Delete account: Supabase purge (cascade delete by user_id) + sign-out, typed confirmation (spec §6 F11). The tasks on the phone stay.
@@ -192,7 +202,7 @@ copied text ─ button, ⌃⌥V ─► readMessage() ─► quick-add form ─�
 ## 6. Calendar
 
 ```
-Google's app, Outlook, ... ─► Android's calendar store ─► PhoneCalendar ─► CalendarFeed ─► Today, panel, Settings
+Google's app, Outlook, ... ─► Android's calendar store ─► PhoneCalendar ─► CalendarFeed ─► Today, panel, Lock in, Upcoming, Settings
                                        └── "something changed" ──────────────────┘
 ```
 
@@ -201,14 +211,14 @@ Google's app, Outlook, ... ─► Android's calendar store ─► PhoneCalendar 
 - The rules for Up Next, all-day events and free time are in `core/rules`, and know nothing of Android.
 - **A calendar that can't be read never looks like a free day.** `CalendarSnapshot` is `Off`, `Reading`, `Broken` (no permission, or no calendar on the phone) or `Connected`, and only `Connected` gives a free time.
 - The user picks the calendars. At first it is the main one of each account.
-- Lock in and Upcoming list the events of a day (`eventsOn`). They have no card and no checkbox, so nobody takes one for a task.
-- An event becomes a task only by the user's own tap. "Add prep task" makes a main task on the day of the event, with its id in `linkedEventId`.
+- Lock in and Upcoming list the events of a day (`eventsOn`). They have no card and no checkbox, so nobody takes one for a task. Upcoming shows them for a week, between the heading of a day and its tasks, and says so on later days.
+- An event becomes a task only by the user's own tap. "Add prep task" makes a main task on the day of the event, with its id in `linkedEventId`. **The task then holds the title of the event**, and is synced like every other task.
 - "Turn into task?" stands at an event that `soundsLikeTask()`: nobody else is invited, and the title starts with pay, call, submit, buy or book. After any answer the id of the event is in `CalendarSettings.asked`, so nobody is asked twice.
-- Events are not stored, not synced and not in any log or analytics event.
+- Events themselves are not stored, not synced and not in any log or analytics event. The one way out is a task that the user made from one.
 
 ## 7. Notifications & day lifecycle plumbing
 
-- Channels per type (7 from §9) → per-type toggles map to channels; 6/day ceiling + 5-min grouping enforced in `rules` before posting.
+- Channels per type (7 from §9) → per-type toggles map to channels; the ceiling of 6 a day is in `rules` (`fitInto`), and notifications close together make one sound (`core/notices`).
 - Reminders + day-boundary rollover: exact alarms; reschedule on boot/TZ change/settings change.
 - `rules.agenda(state, now, calendar)` lists every notice with its time. `core/notices` `NoticeEngine` says what is due and sets **one** alarm for what comes next, because any change of a task can move all that follows. `androidSystem` holds the Android side: alarm, channels, buttons, permissions.
 
@@ -225,10 +235,10 @@ task or meeting changed · alarm rings · boot · update · clock or time zone c
 - `DayCheck` (WorkManager, every 6 hours) calls `tick()` too. Android deletes the alarms when the user takes the permission back, and sends no broadcast then.
 - `CalendarCheck` (WorkManager with a content trigger) calls `tick()` when the calendar changes, also with the app closed. It is only there while the notice before a meeting is on.
 - Exact alarms use `SCHEDULE_EXACT_ALARM`, which the user has to give. Google Play keeps `USE_EXACT_ALARM` for alarm clocks and calendars. Without it the alarm still comes (`setAndAllowWhileIdle`), only later.
+- A button of a notification can't say that something went wrong. When its command fails, the app says so at the next look (`Surface.canSpeak`).
 - What was said and what is snoozed is in the file `notices`, which the backup leaves out.
-- Rollover job: run at boundary; on any app/service start, `ensureRolledOver(today)` (covers killed alarms, 2+ missed days → catch-up path).
 - **What is said besides reminders**: Lock in (wake + 30 min), Wrap-up (sleep − 1 h), Final Boss (at wake), before a meeting (10 min, **off** at first), calendar stopped (at wake, every day until it is back), panel stopped (once in 24 h). Each has a switch in Settings and its own Android channel, and none comes in the night or long after its time.
-- **At most 6 a day** (`Thresholds.noticesPerDay`). Reminders and the notice before a meeting always come, and count towards it. After 3 days without the user, only reminders are left.
+- **At most 6 a day** (`Thresholds.noticesPerDay`). Reminders and the notice before a meeting always come. A reminder counts towards the 6, the notice before a meeting doesn't, or a day full of meetings would have no room for the evening. After 3 days without the user, only these two are left.
 
 ## 8. Testing & quality gates
 
@@ -237,17 +247,25 @@ task or meeting changed · alarm rings · boot · update · clock or time zone c
 | rules | JVM unit, table-driven from spec tables | 100% of spec rows green; mutation-resistant (fail on table edit) |
 | parser | JVM unit incl. Hinglish-ish inputs | §6 F3 grammar table green |
 | UI components | Paparazzi screenshots (row states, badges, both wording modes, 200% font) | No unreviewed diffs |
-| Accessibility | Google's Accessibility Test Framework on every screen, in the app tests (`enableStrictChecks`). It checks contrast, touch targets and names | No finding, in dark and light |
+| What a screen does | Compose UI tests on the Mac (`macosTest` of the features) | Green in CI |
+| Accessibility | Google's Accessibility Test Framework in the app tests (`enableStrictChecks`), on Android 14 or newer. It checks contrast, touch targets and names. Covered: the four tabs in dark and light, the details of a task and the first pages in dark. **Not covered, look by hand:** the rituals, Catch-up, the quick-add sheet, the dialogs, the inbox and the panel | No finding |
 | Panel perf | Macrobenchmark (open latency), Baseline Profiles | p90 <200 ms |
-| E2E happy paths | App tests in `androidApp/src/androidTest`, on the real window, database and panel ([decision 19](adr/0019-no-maestro.md)) | Green on the emulator before every PR |
+| E2E happy paths | App tests in `androidApp/src/androidTest`, on the real window, database and panel ([decision 19](adr/0019-no-maestro.md)). `TestRunner` gives them files of their own, so they don't touch the tasks on the phone | Green on the emulator before every PR. CI only builds them |
 | Release | crash-free ≥99.5%, `panel_health_issue` rate by brand | Spec §13 exit criteria |
 
 ## 9. CI/CD & environments
 
-- GitHub Actions: PR → lint + unit + screenshot; main → assemble + Play **internal** track (Gradle Play Publisher). Tags → closed beta track.
-- Build types: `debug`, `beta`, `release`. Secrets via GitHub OIDC → no keys in repo.
-- Until the app is on Google Play, `tools/release.sh` counts the version up and publishes the APK on GitHub, and the app installs it by itself ([releases.md](releases.md), [decision 22](adr/0022-updates-by-itself.md)).
-- Versioning: semver + Play versionCode from CI run number.
+- **GitHub Actions** (`build.yml`), for every PR and every push to `main`:
+  - Style (ktlint, detekt also with types) and lint
+  - Unit tests, on the JVM and on a Mac, and the minimum of 85% coverage for `core:rules`
+  - The pictures of the screens, the release app (with a made-up `google-services.json`), the app tests and the speed test (built, not run), the Mac app, and the shared code for iOS
+  - The migrations of the server on a real Postgres
+  - A changed database whose schema in `core/data/schemas` wasn't committed fails the build
+- **Build types**: `debug` and `release`. No key is in the repo, and CI has none for a release.
+- **Releases**: until the app is on Google Play, `tools/release.sh` counts the version up and publishes the APK and the Mac app on GitHub, and the apps install it by themselves ([releases.md](releases.md), [decision 22](adr/0022-updates-by-itself.md)).
+- **Versioning**: the number of the release is the `versionCode`, and the name is `1.0.<number>`. A later start on Google Play has to go on above the last release.
+- **The oldest Android is 8** (`minSdk` 26), because kotlinx-datetime needs `java.time`.
+- **Planned, not there yet**: Google Play with its internal and closed tracks, a `beta` build type, and secrets through GitHub's OIDC.
 
 ## 10. Milestones
 
@@ -264,7 +282,7 @@ task or meeting changed · alarm rings · boot · update · clock or time zone c
 
 ## 11. Spikes & open engineering questions
 
-- [ ] **S1** — IME-insets visibility for overlay windows across OEMs (drives §4.5; 1–2 days on real Xiaomi/Samsung devices).
+- [ ] **S1** — IME-insets visibility for overlay windows across OEMs (drives §4.5). Tried on a Galaxy S25; a real Xiaomi is still to be tried.
 - [ ] **S2** — Compose-in-overlay memory/jank on 6 GB device; fallback = hand-rolled View list for panel rows only. On the emulator (Android 17) the panel added no measurable memory, and nothing piled up after 30 openings and 10 times off and on. A 6 GB phone is still to be tried.
 - [x] ~~**S3** — `supabase-kt` fitness~~ → plain Ktor. The version for the new package name is an alpha, and the app needs only six requests.
 - [ ] FGS `specialUse` policy acceptance on Play (declare in listing) — verify current policy at M3.
