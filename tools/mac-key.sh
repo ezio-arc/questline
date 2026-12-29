@@ -27,4 +27,7 @@ mkdir -p "$(dirname "$KEY")"
 (umask 077 && /usr/bin/openssl pkcs12 -export -inkey "$tmp/key.pem" -in "$tmp/cert.pem" \
     -out "$KEY" -passout env:QUESTLINE_KEY_PASSWORD)
 echo "Made $KEY. Keep a copy in a safe place that is not this repository."
-/usr/bin/openssl x509 -in "$tmp/cert.pem" -noout -fingerprint -sha1
+signer=$(/usr/bin/openssl x509 -in "$tmp/cert.pem" -noout -fingerprint -sha1 |
+    sed 's/.*=//; s/://g' | tr 'A-F' 'a-f')
+echo "Put this line into tools/sign-mac.sh:"
+echo "SIGNER=$signer"
