@@ -1,9 +1,10 @@
 name: Keep the server awake
 
 # Supabase pauses a free project that nobody uses for a week, and then the backup stops for everybody.
+# It wants to see a few requests every day.
 on:
   schedule:
-    - cron: "17 3 * * *"
+    - cron: "17 */4 * * *"
   workflow_dispatch:
 
 permissions:
@@ -11,8 +12,6 @@ permissions:
 
 jobs:
   ping:
-    # A fork must not call this server.
-    if: github.repository == 'ezio4518/questline'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
