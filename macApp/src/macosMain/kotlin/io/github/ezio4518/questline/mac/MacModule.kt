@@ -131,7 +131,7 @@ internal val macModule = module {
     viewModel { (id: TaskId) -> DetailsViewModel(id, get()) }
     viewModel { LockInViewModel(get(), get<CalendarFeed>().snapshots) }
     viewModel { WrapUpViewModel(get()) }
-    viewModel { CatchUpViewModel(get(), get()) }
+    viewModel { CatchUpViewModel(get(), get(), get<AnalyticsTracker>()::catchUpShown) }
     viewModel { OpenRitual(get()) }
     viewModel { AccountViewModel(get(), get(), eraser(get(), get()), get()) }
     viewModel { ConnectionsViewModel(get()) }

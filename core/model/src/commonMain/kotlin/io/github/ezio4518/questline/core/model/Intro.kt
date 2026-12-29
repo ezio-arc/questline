@@ -5,7 +5,12 @@ enum class Intro {
     /** Nobody looked yet whether this user is new. */
     UNKNOWN,
     OPEN,
-    DONE
+    DONE,
+
+    /** From Settings, by somebody who knows the app. */
+    OPEN_AGAIN;
+
+    val isOpen: Boolean get() = this == OPEN || this == OPEN_AGAIN
 }
 
 /** One page each, in this order. No device shows all of them. */
