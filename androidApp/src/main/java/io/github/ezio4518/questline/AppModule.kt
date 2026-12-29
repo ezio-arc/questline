@@ -2,7 +2,6 @@ package io.github.ezio4518.questline
 
 import android.content.Context
 import android.os.Build
-import androidx.core.content.pm.PackageInfoCompat
 import io.github.ezio4518.questline.core.analytics.Analytics
 import io.github.ezio4518.questline.core.analytics.AnalyticsTracker
 import io.github.ezio4518.questline.core.analytics.PermissionAnswers
@@ -174,9 +173,6 @@ val appModule = module {
     }
     viewModel { SettingsViewModel(get(), get(), get(), get(), get()) }
 }
-
-private fun Context.versionCode(): Int =
-    PackageInfoCompat.getLongVersionCode(packageManager.getPackageInfo(packageName, 0)).toInt()
 
 private fun aboutApp(context: Context) = AboutApp(
     version = context.packageManager.getPackageInfo(context.packageName, 0).versionName.orEmpty(),
