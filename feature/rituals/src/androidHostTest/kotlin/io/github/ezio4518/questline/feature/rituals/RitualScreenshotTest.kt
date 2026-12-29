@@ -101,10 +101,12 @@ class RitualScreenshotTest {
     @Composable
     private fun CatchUp() {
         val ids = day.state.tasks.map { it.id }
-        val before = day.now.today.minus(3, DateTimeUnit.DAY)
+        val today = day.now.today
+        val before = today.minus(3, DateTimeUnit.DAY)
         val later = before.plus(1, DateTimeUnit.DAY)
+        val tasksByDay = mapOf(before to ids.take(2), later to ids.subList(2, 5))
         CatchUpScreen(
-            state = catchUpState(day, mapOf(before to ids.take(2), later to ids.subList(2, 5))),
+            state = catchUpState(day.state, today, tasksByDay),
             onAction = {},
             onMoveAll = {},
             onVaultAll = {},

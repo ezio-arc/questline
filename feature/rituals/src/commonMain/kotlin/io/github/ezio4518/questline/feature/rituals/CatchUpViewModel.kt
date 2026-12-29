@@ -4,10 +4,10 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.ezio4518.questline.core.data.Quests
-import io.github.ezio4518.questline.core.data.Snapshot
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.TaskStatus
 import io.github.ezio4518.questline.core.rules.Command
+import io.github.ezio4518.questline.core.rules.State
 import io.github.ezio4518.questline.feature.components.Section
 import io.github.ezio4518.questline.feature.components.asScreenState
 import io.github.ezio4518.questline.feature.components.toRowState
@@ -26,11 +26,11 @@ data class CatchUpState(val today: LocalDate, val days: List<Section<LocalDate>>
 
 /** A task that went to another day, to the Vault or away is decided on. A done one stays to see. */
 internal fun catchUpState(
-    snapshot: Snapshot,
+    state: State,
+    today: LocalDate,
     tasksByDay: Map<LocalDate, List<TaskId>>
 ): CatchUpState {
-    val today = snapshot.now.today
-    val tasks = snapshot.state.tasks.associateBy { it.id }
+    val tasks = state.tasks.associateBy { it.id }
     val days = tasksByDay.map { (day, ids) ->
         val left = ids.mapNotNull(tasks::get).filter { task ->
             val isHere = task.plannedDate?.let { it <= today } ?: false
@@ -50,7 +50,7 @@ class CatchUpViewModel(
 ) : ViewModel() {
     val state: StateFlow<CatchUpState?> =
         combine(quests.snapshots, missed.tasksByDay) { snapshot, tasksByDay ->
-            catchUpState(snapshot, tasksByDay.orEmpty())
+            catchUpState(snapshot.state, snapshot.now.today, tasksByDay.orEmpty())
         }.asScreenState(viewModelScope, worker)
 
     /** To be called when the tasks are on the screen, also again. */

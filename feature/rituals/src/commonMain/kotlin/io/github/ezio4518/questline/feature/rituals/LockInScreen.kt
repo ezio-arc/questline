@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import io.github.ezio4518.questline.core.model.CalendarProblem
 import io.github.ezio4518.questline.core.model.Ritual
@@ -54,7 +55,9 @@ fun LockInScreen(
         onClose = onClose,
         messageBar = messageBar,
         modifier = modifier,
-        listState = listState
+        listState = listState,
+        rows = remember(state) { state.tiers.flatMap { it.tasks } },
+        onAction = onAction
     ) {
         if (state.carried.isNotEmpty()) {
             heading(words.rituals.carriedOver)

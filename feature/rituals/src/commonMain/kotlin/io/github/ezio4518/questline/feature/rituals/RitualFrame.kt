@@ -27,7 +27,10 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import io.github.ezio4518.questline.feature.components.QuestlineIcons
+import io.github.ezio4518.questline.feature.components.RowKeys
 import io.github.ezio4518.questline.feature.components.ScreenHeader
+import io.github.ezio4518.questline.feature.components.TaskAction
+import io.github.ezio4518.questline.feature.components.TaskRowState
 import io.github.ezio4518.questline.feature.components.TriageChoice
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.Spacing
@@ -36,6 +39,7 @@ import io.github.ezio4518.questline.feature.components.theme.Spacing
  * A page above the tabs, with a way out at the top and the way on at the bottom.
  *
  * @param otherFinish a second way on, below the first one.
+ * @param rows the tasks in [content] that a keyboard can go through, from top to bottom.
  */
 @Composable
 internal fun RitualFrame(
@@ -48,6 +52,8 @@ internal fun RitualFrame(
     modifier: Modifier = Modifier,
     listState: LazyListState = rememberLazyListState(),
     otherFinish: TriageChoice? = null,
+    rows: List<TaskRowState> = emptyList(),
+    onAction: (TaskAction) -> Unit = {},
     content: LazyListScope.() -> Unit
 ) {
     Scaffold(
@@ -74,13 +80,16 @@ internal fun RitualFrame(
         },
         snackbarHost = messageBar
     ) { insets ->
-        LazyColumn(
-            modifier = Modifier.padding(insets),
-            state = listState,
-            contentPadding = PaddingValues(horizontal = Spacing.xl)
-        ) {
-            item(key = "header", contentType = "header") { ScreenHeader(title, detail = detail) }
-            content()
+        RowKeys(rows, listState, onAction, Modifier.padding(insets)) {
+            LazyColumn(
+                state = listState,
+                contentPadding = PaddingValues(horizontal = Spacing.xl)
+            ) {
+                item(key = "header", contentType = "header") {
+                    ScreenHeader(title, detail = detail)
+                }
+                content()
+            }
         }
     }
 }
@@ -113,3 +122,7 @@ internal fun LazyListScope.heading(text: String, ifEmpty: String? = null) {
         }
     }
 }
+
+/** A list that isn't in the order of the day has no place to move a task to. */
+internal fun ((TaskAction) -> Unit).withoutMoves(): (TaskAction) -> Unit =
+    { if (it !is TaskAction.Move) this(it) }

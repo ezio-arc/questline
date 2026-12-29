@@ -1,6 +1,7 @@
 package io.github.ezio4518.questline.feature.rituals
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import io.github.ezio4518.questline.core.words.textSeenFrom
 import io.github.ezio4518.questline.feature.components.TaskAction
@@ -34,7 +35,9 @@ fun CatchUpScreen(
         onClose = onClose,
         messageBar = messageBar,
         modifier = modifier,
-        otherFinish = TriageChoice(words.sendAllToVault, onVaultAll)
+        otherFinish = TriageChoice(words.sendAllToVault, onVaultAll),
+        rows = remember(state) { state.days.flatMap { it.tasks } },
+        onAction = onAction.withoutMoves()
     ) {
         for (day in state.days) {
             heading(day.key.textSeenFrom(state.today))
