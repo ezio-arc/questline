@@ -10,7 +10,11 @@ import org.junit.Test
 
 private const val TIMES = 15
 
-/** The target is 120 ms for a usual opening and 200 ms for a slow one, on a middle-class phone. */
+/**
+ * The target is 120 ms for a usual opening and 200 ms for the slowest tenth, on a middle-class phone.
+ * Nothing here checks it, and an emulator couldn't. The printed line has only the median and the
+ * slowest one. The file `*-benchmarkData.json` has every opening, in `runs`.
+ */
 @OptIn(ExperimentalMetricApi::class)
 class PanelSpeedTest {
     @get:Rule
@@ -20,7 +24,7 @@ class PanelSpeedTest {
     fun openWithTheProfile() = open(CompilationMode.Partial())
 
     @Test
-    fun openAsJustInstalled() = open(CompilationMode.None())
+    fun openWithoutTheProfile() = open(CompilationMode.None())
 
     private fun open(compilation: CompilationMode) = rule.measureRepeated(
         packageName = APP,
