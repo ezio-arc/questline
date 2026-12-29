@@ -5,6 +5,9 @@ import io.github.ezio4518.questline.core.model.Task
 import io.github.ezio4518.questline.core.model.Tier
 import kotlinx.datetime.LocalDate
 
+/** Two devices that add a task offline can give both the same rank. The id then decides on each. */
+val BY_RANK: Comparator<Task> = compareBy({ it.rank }, { it.id.value })
+
 /** A rank that sorts after [above] and before [below]. Null means the end of the list. */
 fun rankBetween(above: Rank?, below: Rank?): Rank {
     require(above == null || below == null || above < below) { "No rank fits between these two" }

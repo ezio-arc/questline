@@ -45,7 +45,7 @@ internal fun DayState.seenOn(today: LocalDate): DayState {
 }
 
 /** Main Quest first, then the oldest day, then the user's own order. */
-private val LIST_ORDER = compareBy<Task>({ it.tier }, { it.plannedDate }, { it.rank })
+private val LIST_ORDER = compareBy<Task>({ it.tier }, { it.plannedDate }).then(BY_RANK)
 
 private fun rollOver(left: List<Task>, state: State, context: RuleContext): List<Effect> {
     val today = context.now.today

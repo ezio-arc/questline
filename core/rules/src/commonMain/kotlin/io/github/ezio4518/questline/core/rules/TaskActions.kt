@@ -1,5 +1,6 @@
 package io.github.ezio4518.questline.core.rules
 
+import io.github.ezio4518.questline.core.model.ChecklistItemId
 import io.github.ezio4518.questline.core.model.Task
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.TaskStatus
@@ -56,21 +57,32 @@ internal fun doItToday(task: Task, state: State, context: RuleContext): List<Eff
  */
 internal fun move(task: Task, tier: Tier, below: TaskId?, state: State): List<Effect> {
     if (task.needsDecision) return listOf(AskFinalBoss(task.id))
-    val others = state.ranks(task.plannedDate, tier, except = listOf(task)).sorted()
-    val above = below?.let { state.find(it) }?.rank
-    val next = if (above == null) others.firstOrNull() else others.firstOrNull { it > above }
+    val above = below?.let { state.find(it) }
+    val under = state.tasks
+        .filter { it.plannedDate == task.plannedDate && it.tier == tier && it.id != task.id }
+        .filter { above == null || BY_RANK.compare(it, above) > 0 }
+        .sortedWith(BY_RANK)
+    // Nothing fits between two equal ranks, so those that share the one above move down too.
+    val twins = under.takeWhile { it.rank == above?.rank }
+    val next = under.getOrNull(twins.size)?.rank
+    val rank = rankBetween(above?.rank, next)
+    var last = rank
+    val movedDown = twins.filter { it.status == TaskStatus.Open }.map {
+        last = rankBetween(last, next)
+        SaveTask(it.copy(rank = last))
+    }
     val leavesBonus = task.tier == Tier.BONUS && tier != Tier.BONUS
     return listOf(
         SaveTask(
             task.copy(
                 tier = tier,
-                rank = rankBetween(above, next),
+                rank = rank,
                 pushCount = if (leavesBonus) 0 else task.pushCount,
                 overdue = task.overdue && tier == Tier.MAIN,
                 untouchedDays = 0
             )
         )
-    )
+    ) + movedDown
 }
 
 internal fun edit(task: Task, details: TaskDetails): List<Effect> {
@@ -109,7 +121,9 @@ internal fun duplicate(task: Task, state: State, context: RuleContext): List<Eff
     val date = task.plannedDate?.let { maxOf(it, context.now.today) }
     val added = add(NewTask(task.details, date, task.tier, task.linkedEventId), state, context)
     return added + added.filterIsInstance<SaveTask>()
-        .flatMap { state.freshChecklist(task.id, it.task.id, context) }
+        .flatMap { copy ->
+            state.freshChecklist(task.id, copy.task.id) { ChecklistItemId(context.newId()) }
+        }
 }
 
 private fun Task.with(details: TaskDetails): Task = copy(

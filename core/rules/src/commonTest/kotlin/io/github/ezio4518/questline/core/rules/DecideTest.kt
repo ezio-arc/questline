@@ -199,7 +199,7 @@ class DecideTest {
             .copy(repeatRule = RepeatRule(setOf(DayOfWeek.MONDAY)))
         val done = state(mondays).run(Command.Complete(a))
 
-        val next = done.task("new-0-1")
+        val next = done.task("a~2")
         assertEquals(day(4), next.plannedDate)
         assertEquals(TaskStatus.Open, next.status)
         assertEquals(a, next.repeatOf)
@@ -211,18 +211,53 @@ class DecideTest {
     }
 
     @Test
+    fun twoDevicesThatFinishOneTaskMakeTheSameNextOne() {
+        val daily = RepeatRule(DayOfWeek.entries.toSet())
+        val before = state(task("a").copy(repeatRule = daily)).run(Command.AddItem(a, "step"))
+
+        val (one, other) = List(2) { device ->
+            before.after(
+                decide(
+                    before,
+                    Command.Complete(a),
+                    RuleContext(context().now) {
+                        "$device"
+                    }
+                )
+            )
+        }
+
+        assertEquals(one, other)
+        assertEquals(1, one.checklist.count { it.taskId == TaskId("a~2") })
+    }
+
+    @Test
+    fun aSeriesThatStartsAgainKeepsWhatWasDone() {
+        val daily = RepeatRule(DayOfWeek.entries.toSet())
+        val moved = state(task("a").copy(repeatRule = daily)).run(Command.Complete(a))
+            .run(Command.Complete(TaskId("a~2")), 1)
+            .run(Command.Reopen(a), 1)
+            .run(Command.Edit(a) { it.copy(repeatRule = daily) }, 1)
+
+        val again = moved.run(Command.Complete(a), 2)
+
+        assertTrue(again.task("a~2").status is TaskStatus.Done)
+        assertEquals(4, again.tasks.size)
+    }
+
+    @Test
     fun theNextRepeatIsNeverInThePast() {
         val old = task("a", planned = day(-10))
             .copy(repeatRule = RepeatRule(setOf(DayOfWeek.MONDAY)))
 
-        assertEquals(day(4), state(old).run(Command.Complete(a)).task("new-0-1").plannedDate)
+        assertEquals(day(4), state(old).run(Command.Complete(a)).task("a~2").plannedDate)
     }
 
     @Test
     fun reopeningAnOldRepeatDoesNotStartASecondSeries() {
         val daily = task("a").copy(repeatRule = RepeatRule(DayOfWeek.entries.toSet()))
         val twoDone = state(daily).run(Command.Complete(a))
-            .run(Command.Complete(TaskId("new-0-1")), 1)
+            .run(Command.Complete(TaskId("a~2")), 1)
 
         val reopened = twoDone.run(Command.Reopen(a), 1)
 
@@ -230,16 +265,16 @@ class DecideTest {
         val series = reopened.tasks.filter {
             it.status == TaskStatus.Open && it.repeatRule != null
         }
-        assertEquals(listOf("new-1-1"), series.map { it.id.value })
+        assertEquals(listOf("a~3"), series.map { it.id.value })
     }
 
     @Test
     fun deletingAFinishedRepeatDoesNotCutTheSeries() {
         val daily = task("a").copy(repeatRule = RepeatRule(DayOfWeek.entries.toSet()))
         val twoDone = state(daily).run(Command.Complete(a))
-            .run(Command.Complete(TaskId("new-0-1")), 1)
+            .run(Command.Complete(TaskId("a~2")), 1)
 
-        val state = twoDone.run(Command.Delete(TaskId("new-0-1")), 1).run(Command.Reopen(a), 1)
+        val state = twoDone.run(Command.Delete(TaskId("a~2")), 1).run(Command.Reopen(a), 1)
 
         assertEquals(1, state.tasks.count { it.status == TaskStatus.Open })
     }
@@ -265,11 +300,12 @@ class DecideTest {
     @Test
     fun aDragBetweenEqualRanksStillWorks() {
         // Two phones can give two tasks the same rank before they sync.
-        val state = state(task("a").copy(rank = Rank("z")), task("b"), task("c"))
+        val state = state(task("a").copy(rank = Rank("z")), task("c"), task("d"), task("b"))
+        assertEquals(listOf("b", "c", "d", "a"), state.ids(Tier.SIDE, TODAY))
 
         val moved = state.run(Command.Move(a, Tier.SIDE, TaskId("b")))
 
-        assertTrue(moved.task("a").rank > moved.task("b").rank)
+        assertEquals(listOf("b", "a", "c", "d"), moved.ids(Tier.SIDE, TODAY))
     }
 
     @Test

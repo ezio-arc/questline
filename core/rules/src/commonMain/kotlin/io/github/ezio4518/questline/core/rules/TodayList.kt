@@ -11,12 +11,12 @@ import kotlinx.datetime.plus
 /** The open tasks of one tier, from top to bottom. */
 fun List<Task>.openIn(tier: Tier, date: LocalDate): List<Task> =
     filter { it.status == TaskStatus.Open && it.tier == tier && it.plannedDate == date }
-        .sortedBy { it.rank }
+        .sortedWith(BY_RANK)
 
 /** The open tasks that Today shows in one tier: what earlier days left behind, then [today]'s. */
 fun List<Task>.openToday(tier: Tier, today: LocalDate): List<Task> =
     filter { it.tier == tier && it.isLeftFromBefore(today) }
-        .sortedWith(compareBy({ it.plannedDate }, { it.rank })) + openIn(tier, today)
+        .sortedWith(compareBy<Task> { it.plannedDate }.then(BY_RANK)) + openIn(tier, today)
 
 /** Shows "Main Quest is stacked. Cut one?". It never blocks anything. */
 fun mainQuestIsStacked(tasks: List<Task>, today: LocalDate, settings: Settings): Boolean =
@@ -48,7 +48,7 @@ const val UPCOMING_DAYS = 7
  */
 fun List<Task>.upcoming(today: LocalDate): Map<LocalDate, List<Task>> {
     val planned = filter { it.status == TaskStatus.Open }
-        .sortedWith(compareBy({ it.tier }, { it.rank }))
+        .sortedWith(compareBy<Task> { it.tier }.then(BY_RANK))
         .groupBy { it.plannedDate }
     val soon = (1..UPCOMING_DAYS).map { today.plus(it, DateTimeUnit.DAY) }
     val later = planned.keys.filterNotNull().filter { it > soon.last() }.sorted()
