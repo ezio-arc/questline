@@ -4,13 +4,15 @@ import io.github.ezio4518.questline.core.model.Outcome
 import io.github.ezio4518.questline.core.model.Task
 import io.github.ezio4518.questline.core.model.Tier
 import io.github.ezio4518.questline.core.model.WordingMode
+import io.github.ezio4518.questline.core.rules.UPCOMING_DAYS
 
 /**
- * Every text of the app. A wording mode is one object that fills all of this in, so a new mode or
- * language is one new file, and the compiler finds a text that it forgot.
+ * The texts that follow the wording mode. A mode is one object that fills all of this in, so a new
+ * one is one new file, and the compiler finds a text that it forgot.
  *
  * Slang is only for labels and celebrations. Texts about errors, accounts and data are plain, so
- * they stand here once and both modes share them.
+ * all modes share them. They are defaults here, or in the `...Texts` objects of this package. A
+ * second language needs all of these too, and the dates and times.
  */
 interface Words {
     fun tier(tier: Tier): String
@@ -58,7 +60,8 @@ interface Words {
     val mainTomorrow: String get() = "${tier(Tier.MAIN)} tomorrow"
     val today: String get() = "Today"
     val upcoming: String get() = "Upcoming"
-    val upcomingDetail: String get() = "The next 7 days and later. Drag a task to another day."
+    val upcomingDetail: String
+        get() = "The next $UPCOMING_DAYS days and later. Hold a task and drag it to another day."
     val freeDay: String get() = "Free day"
     val search: String get() = "Search"
     val clearSearch: String get() = "Clear the search"
@@ -102,7 +105,7 @@ interface Words {
     val notSaved: String get() = "That couldn't be saved. Please try again."
     val wasDeleted: String get() = "Deleted"
     val stepWasRemoved: String get() = "Step removed"
-    val wasDuplicated: String get() = "Copied"
+    val wasDuplicated: String get() = "Duplicated"
 
     /** What TalkBack says for the badge, which shows only an arrow and a number. */
     fun pushedTimes(count: Int): String = if (count == 1) "Pushed once" else "Pushed $count times"

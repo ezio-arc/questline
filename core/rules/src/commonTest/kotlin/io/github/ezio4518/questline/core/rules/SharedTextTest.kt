@@ -58,6 +58,29 @@ class SharedTextTest {
         assertShared("Call mum", null, readShared(null, "Call\u0000 mum\u0007"))
 
     @Test
+    fun aLinkInAListOrInBracketsIsCalledAfterItsSite() {
+        for (text in listOf("- $LINK", "1. $LINK", "($LINK)", "• $LINK\n• $LINK")) {
+            assertEquals("example.com", readShared(null, text)?.title, text)
+        }
+    }
+
+    @Test
+    fun theSameTextIsInTheNotesOnce() {
+        val long = "word ".repeat(40).trim()
+        assertEquals(long, readShared(long, long)?.notes)
+    }
+
+    @Test
+    fun aHeadingOverTwoLinesIsOneTitle() =
+        assertEquals("Trip Berlin", readShared("Trip\nBerlin", LINK)?.title)
+
+    @Test
+    fun aLinkCanBeInAnyCaseAndEndASentence() {
+        assertEquals("example.com", readShared(null, "HTTPS://example.com/a")?.title?.lowercase())
+        assertEquals("example.com", readShared(null, "https://example.com).")?.title)
+    }
+
+    @Test
     fun nothingToMakeATaskOf() {
         assertNull(readShared(null, null))
         assertNull(readShared(" ", "\n\u0000"))

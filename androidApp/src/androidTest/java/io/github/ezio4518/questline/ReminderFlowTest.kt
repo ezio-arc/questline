@@ -95,7 +95,7 @@ class ReminderFlowTest {
         data.changeTo(title) { copy(reminderTime = DAY_START) }
         // A tick from before the change would take the notification away again.
         runBlocking { GlobalContext.get().get<NoticeEngine>().tick() }
-        show(Notice.Reminder(task(title)), NoticeButton(action, action.name))
+        show(Notice.Reminder(task(title), pushAsks = false), NoticeButton(action, action.name))
     }
 
     private fun show(notice: Notice, vararg buttons: NoticeButton) {

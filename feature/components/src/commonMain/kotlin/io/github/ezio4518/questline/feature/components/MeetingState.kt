@@ -5,6 +5,7 @@ import io.github.ezio4518.questline.core.model.CalendarSnapshot
 import io.github.ezio4518.questline.core.model.EventItem
 import io.github.ezio4518.questline.core.model.EventLink
 import io.github.ezio4518.questline.core.model.EventTime
+import io.github.ezio4518.questline.core.rules.Now
 import io.github.ezio4518.questline.core.rules.eventsOn
 import io.github.ezio4518.questline.core.rules.soundsLikeTask
 import io.github.ezio4518.questline.core.words.CalendarTexts
@@ -40,10 +41,10 @@ class MeetingActions(
 )
 
 /** Null when it isn't known, because that must not look like a day without meetings. */
-fun CalendarSnapshot.meetingsOn(date: LocalDate, zone: TimeZone): List<MeetingState>? =
+fun CalendarSnapshot.meetingsOn(date: LocalDate, now: Now): List<MeetingState>? =
     (this as? CalendarSnapshot.Connected)?.let { calendar ->
-        eventsOn(calendar.events, date, zone).map {
-            it.toMeetingState(date, zone)
+        eventsOn(calendar.events, date, now).map {
+            it.toMeetingState(date, now.zone)
                 .copy(asksForTask = it.soundsLikeTask() && it.id !in calendar.asked)
         }
     }

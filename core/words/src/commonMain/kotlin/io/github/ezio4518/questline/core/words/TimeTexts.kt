@@ -36,6 +36,15 @@ fun minutesText(minutes: Int): String {
     }
 }
 
+/** `30 minutes` or `1 hour`, for a sentence. */
+internal fun Duration.text(): String {
+    val minutes = inWholeMinutes.toInt()
+    val isWhole = minutes % MINUTES_PER_HOUR == 0
+    val count = if (isWhole) minutes / MINUTES_PER_HOUR else minutes
+    val unit = if (isWhole) "hour" else "minute"
+    return if (count == 1) "1 $unit" else "$count ${unit}s"
+}
+
 /** The free time of the whole day. */
 fun freeTimeText(free: Duration): String = "${minutesText(free.inWholeMinutes.toInt())} free today"
 

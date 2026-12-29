@@ -29,6 +29,13 @@ class SoundsLikeTaskTest {
     }
 
     @Test
+    fun aNameThatStartsWithAVerbIsNoTask() {
+        for (title in listOf("Book club", "Call centre shift", "Book launch: Asha")) {
+            assertEquals(false, event(title).soundsLikeTask(), title)
+        }
+    }
+
+    @Test
     fun aCallWithGuestsIsAMeeting() {
         assertEquals(false, event("Call with Asha").copy(hasGuests = true).soundsLikeTask())
     }

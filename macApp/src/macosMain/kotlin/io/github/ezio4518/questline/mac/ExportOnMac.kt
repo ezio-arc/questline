@@ -80,7 +80,7 @@ class ExportOnMac(
         scope.launch {
             val question = NSSavePanel.savePanel()
             question.nameFieldStringValue =
-                "${ExportTexts.fileName(quests.today())}.${format.name.lowercase()}"
+                ExportTexts.fileName(quests.today(), format.name.lowercase())
             question.beginSheetModalForWindow(window) { answer ->
                 val place = question.URL.takeIf { answer == NSModalResponseOK }
                 if (place != null) {

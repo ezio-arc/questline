@@ -17,6 +17,7 @@ import io.github.ezio4518.questline.core.rules.dayRecord
 import io.github.ezio4518.questline.core.rules.doneToday
 import io.github.ezio4518.questline.core.rules.freeTime
 import io.github.ezio4518.questline.core.rules.mainQuestIsStacked
+import io.github.ezio4518.questline.core.rules.meetingsToday
 import io.github.ezio4518.questline.core.rules.openIn
 import io.github.ezio4518.questline.core.rules.openToday
 import io.github.ezio4518.questline.core.rules.ritualFor
@@ -40,6 +41,7 @@ import kotlinx.datetime.toLocalDateTime
  * @property freeTime null without a calendar.
  * @property stackedCap the user's cap when the first tier holds more tasks than that.
  * @property ritual the one that Today offers now, or null.
+ * @property meetings how many are still to come today, or zero when nobody knows.
  * @property tomorrow what is planned for the next day already.
  * @property isSwept true once every task of the first tier is done.
  */
@@ -58,13 +60,10 @@ data class TodayState(
     val tiers: List<Section<Tier>>,
     val done: List<TaskRowState>,
     val ritual: Ritual? = null,
+    val meetings: Int = 0,
     val tomorrow: List<TaskRowState> = emptyList()
 ) {
-    val isSwept: Boolean
-        get() {
-            val nothingLeft = tiers.none { it.key == Tier.MAIN && it.tasks.isNotEmpty() }
-            return nothingLeft && mainTotal > 0 && mainDone == mainTotal
-        }
+    val isSwept: Boolean get() = mainTotal > 0 && mainDone == mainTotal
 
     /** The same day with the tasks of [area] alone, or with all of them for null. */
     fun only(area: Area?): TodayState {
@@ -83,7 +82,7 @@ data class TodayState(
 /** Turns the stored data into what the screen shows. */
 fun todayState(state: State, calendar: CalendarSnapshot, now: Now, name: String?): TodayState {
     val today = now.today
-    val record = state.tasks.dayRecord(today, now)
+    val record = state.dayRecord(today, now)
     val events = (calendar as? CalendarSnapshot.Connected)?.events
     val isStacked = mainQuestIsStacked(state.tasks, today, state.settings)
     return TodayState(
@@ -102,6 +101,7 @@ fun todayState(state: State, calendar: CalendarSnapshot, now: Now, name: String?
         },
         done = state.tasks.doneToday(now).map { it.toRowState(today) },
         ritual = ritualFor(state, now),
+        meetings = calendar.meetingsToday(now),
         tomorrow = Tier.entries.flatMap { state.tasks.openIn(it, now.tomorrow) }
             .map { it.toRowState(today) }
     )

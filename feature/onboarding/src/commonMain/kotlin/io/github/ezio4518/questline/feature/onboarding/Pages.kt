@@ -51,7 +51,7 @@ internal fun Page(
     onFirstTaskChange: (String) -> Unit,
     actions: OnboardingActions
 ) {
-    Intro(step)
+    Intro(step, state.isPhone)
     when (step) {
         IntroStep.WELCOME -> LoginStatus(login)
         IntroStep.TIERS, IntroStep.PANEL, IntroStep.NOTCH, IntroStep.PUSHES -> Unit
@@ -64,7 +64,7 @@ internal fun Page(
 
 /** The picture and the text, side by side when a turned phone has no room for both. */
 @Composable
-private fun Intro(step: IntroStep) {
+private fun Intro(step: IntroStep, isPhone: Boolean) {
     val window = LocalWindowInfo.current.containerSize
     if (window.width > window.height && step.hasPicture) {
         Row(
@@ -72,21 +72,21 @@ private fun Intro(step: IntroStep) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { StepPicture(step) }
-            StepText(step, Modifier.weight(1f))
+            StepText(step, isPhone, Modifier.weight(1f))
         }
     } else {
         StepPicture(step)
-        StepText(step)
+        StepText(step, isPhone)
     }
 }
 
 @Composable
-private fun StepText(step: IntroStep, modifier: Modifier = Modifier) {
+private fun StepText(step: IntroStep, isPhone: Boolean, modifier: Modifier = Modifier) {
     val texts = QuestlineTheme.words.onboarding
     Column(modifier, verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
         ScreenHeader(texts.title(step))
         Text(
-            text = texts.detail(step),
+            text = texts.detail(step, isPhone),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodyMedium
         )

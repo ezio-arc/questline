@@ -133,7 +133,7 @@ class AnalyticsTrackerTest {
         val task = add("Gym !")
 
         assertEquals(
-            listOf("task_created {surface=app, tier=main, parsed_tokens_count=0}"),
+            listOf("task_created {surface=app, tier=main}"),
             trackedBy(Command.Duplicate(task.id))
         )
     }

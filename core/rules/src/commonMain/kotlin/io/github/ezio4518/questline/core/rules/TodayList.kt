@@ -35,10 +35,10 @@ fun Task.isLeftFromBefore(today: LocalDate): Boolean {
     return status == TaskStatus.Open && planned != null && planned < today
 }
 
-/** The tasks without a day, the newest first. */
+/** The tasks without a day. The one that came last is on top, see [placedInVault]. */
 fun List<Task>.inVault(): List<Task> =
     filter { it.status == TaskStatus.Open && it.plannedDate == null }
-        .sortedByDescending { it.createdAt }
+        .sortedWith(compareByDescending<Task> { it.rank }.thenByDescending { it.createdAt })
 
 const val UPCOMING_DAYS = 7
 

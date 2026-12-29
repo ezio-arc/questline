@@ -120,7 +120,8 @@ class TodayListTest {
             "learn Kannada" to null,
             "learn Kannada 30m !" to null,
             "learn Kannada tmrw" to day(1),
-            "learn Kannada 9am" to TODAY
+            "learn Kannada 9am" to TODAY,
+            "learn Kannada every day" to TODAY
         )
         for ((typed, planned) in table) {
             val task = parseQuickAdd(typed, TODAY).toNewTaskForVault()

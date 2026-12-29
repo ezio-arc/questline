@@ -14,6 +14,8 @@ import io.github.ezio4518.questline.core.rules.Now
 import io.github.ezio4518.questline.core.rules.Thresholds
 import io.github.ezio4518.questline.core.rules.agenda
 import io.github.ezio4518.questline.core.rules.fitInto
+import io.github.ezio4518.questline.core.rules.isOpenOn
+import io.github.ezio4518.questline.core.rules.takesRoom
 import io.github.ezio4518.questline.core.words.words
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.hours
@@ -29,8 +31,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
-
-private val SNOOZE = 1.hours
 
 /** Notifications this close together make one sound. */
 private val ONE_SOUND = 5.minutes
@@ -66,9 +66,9 @@ class NoticeEngine(
     /** To be called when the alarm rings, and after everything that makes the phone forget it. */
     suspend fun tick() = update { it }
 
-    /** Reminds of [id] again in an hour. */
+    /** Reminds of [id] again a little later. */
     suspend fun snooze(id: TaskId) {
-        val until = quests.snapshots.first().now.instant + SNOOZE
+        val until = quests.snapshots.first().now.instant + thresholds.snooze
         update { it.copy(snoozed = it.snoozed + (id to until)) }
     }
 
@@ -141,8 +141,7 @@ class NoticeEngine(
     /** The first tick after the day boundary moves on what yesterday left behind. */
     private suspend fun openedDay(): Snapshot {
         val before = quests.snapshots.first()
-        val opened = before.state.day.lastRolloverDate
-        if (opened != null && opened >= before.now.today) return before
+        if (before.state.day.isOpenOn(before.now.today)) return before
 
         quests.send(Command.StartDay, Surface.NOTIFICATION)
         val after = quests.snapshots.first()
@@ -172,7 +171,7 @@ class NoticeEngine(
         return log.copy(
             lastSound = if (isQuiet || sent.isEmpty()) log.lastSound else now.instant,
             sentOn = now.today,
-            sent = sentBefore + sent.size
+            sent = sentBefore + sent.count { it.takesRoom }
         )
     }
 }

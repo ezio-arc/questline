@@ -142,6 +142,23 @@ class RolloverTest {
     }
 
     @Test
+    fun aRepeatingBonusTaskStaysOnTheList() {
+        val daily = RepeatRule(DayOfWeek.entries.toSet())
+        var state = usedToday(task("a", Tier.BONUS).copy(repeatRule = daily))
+        for (offset in 1..5) state = state.open(offset)
+
+        assertEquals(day(5), state.task("a").plannedDate)
+    }
+
+    @Test
+    fun aTaskThatWaitsForADecisionIsNotPushedAgain() {
+        val state = usedToday(task("a", Tier.MAIN).copy(pushCount = 2)).open(1).open(2)
+
+        assertEquals(day(2), state.task("a").plannedDate)
+        assertEquals(1, state.pushes.size)
+    }
+
+    @Test
     fun aRepeatingTaskStartsEachDayFresh() {
         val daily = task("a", Tier.MAIN).copy(repeatRule = RepeatRule(DayOfWeek.entries.toSet()))
         var state = usedToday(daily)
@@ -166,16 +183,42 @@ class RolloverTest {
     }
 
     @Test
+    fun aWrongClockIsForgottenOnceItIsRightAgain() {
+        val planned = task("planned", planned = day(9))
+        val wrong = usedToday(task("a", Tier.MAIN), task("b"), planned).open(365)
+        assertEquals(day(365), wrong.task("a").plannedDate)
+
+        val right = wrong.open(1)
+
+        assertEquals(listOf("a"), right.ids(Tier.MAIN, day(1)))
+        assertEquals(listOf("b", "planned"), right.ids(Tier.SIDE, day(1)))
+        assertEquals(wrong.tasks.map { it.pushCount }, right.tasks.map { it.pushCount })
+        assertEquals(DayState(day(1), day(1)), right.day)
+        assertEquals(day(2), right.alarm(2).task("a").plannedDate)
+    }
+
+    @Test
+    fun aDayThatTheUserPlannedIsNoWrongClock() {
+        val state = usedToday(task("a", planned = day(365)))
+            .copy(settings = Settings(autoRollover = false)).open(365)
+
+        assertEquals(day(365), state.open(1).task("a").plannedDate)
+    }
+
+    @Test
     fun aWeekAwayPushesOnce() {
-        var state = usedToday(task("a"))
+        var state = usedToday(task("a"), task("later", planned = day(3)))
         for (offset in 1..7) state = state.alarm(offset)
         assertEquals(1, state.task("a").pushCount, "the alarm waits from the second day on")
 
         val effects = openDay(userIsHere = true, state, context(8))
         state = state.after(effects)
 
-        assertEquals(2, state.task("a").pushCount)
+        assertEquals(1, state.task("a").pushCount)
         assertEquals(day(8), state.task("a").plannedDate)
+        assertEquals(1, state.task("later").pushCount)
+        assertEquals(listOf("a", "later"), state.ids(Tier.SIDE, day(8)))
+        assertEquals(2, state.pushes.size)
         assertEquals(1, effects.shown().size)
     }
 

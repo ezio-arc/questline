@@ -312,7 +312,7 @@ class PromptsViewModelTest {
 
         viewModel.forget(old)
 
-        assertEquals("Copied", text)
+        assertEquals("Duplicated", text)
     }
 
     @Test

@@ -3,6 +3,7 @@ package io.github.ezio4518.questline.core.words
 import io.github.ezio4518.questline.core.model.NoticeKind
 import io.github.ezio4518.questline.core.model.NoticeProblem
 import io.github.ezio4518.questline.core.model.Ritual
+import io.github.ezio4518.questline.core.rules.Thresholds
 
 /** The texts around notifications. They are plain in every wording mode. */
 object NoticeTexts {
@@ -16,7 +17,10 @@ object NoticeTexts {
     const val CALENDAR = "Calendar stopped"
     const val CALENDAR_STOPPED = "Questline can't see your meetings any more."
     const val RECONNECT = "Reconnect"
-    const val SNOOZE = "Snooze 1h"
+
+    private val thresholds = Thresholds()
+
+    val snooze = "Snooze ${minutesText(thresholds.snooze.inWholeMinutes.toInt())}"
 
     const val ALLOWED = "Allowed"
     const val BLOCKED = "Blocked"
@@ -26,7 +30,7 @@ object NoticeTexts {
     const val EXACT = "On the minute"
     const val EXACT_ON = "Yes"
     const val EXACT_OFF = "Can be late"
-    const val EXACT_DETAIL = "Allow alarms, or a reminder can be 10 minutes late."
+    const val EXACT_DETAIL = "Allow alarms, or a reminder can be up to an hour late."
 
     fun name(kind: NoticeKind, words: Words): String = when (kind) {
         NoticeKind.REMINDER -> REMINDERS
@@ -40,10 +44,12 @@ object NoticeTexts {
 
     fun detail(kind: NoticeKind): String = when (kind) {
         NoticeKind.REMINDER -> "At the time that you set for a task"
-        NoticeKind.LOCK_IN -> "Half an hour after you wake up"
-        NoticeKind.WRAP_UP -> "An hour before you sleep"
+        NoticeKind.LOCK_IN -> "${thresholds.lockInNudgeAfter.text()} after you wake up"
+        NoticeKind.WRAP_UP -> "${thresholds.wrapUpNudgeBefore.text()} before you sleep"
         NoticeKind.FINAL_BOSS -> "In the morning, when a task needs a decision"
-        NoticeKind.EVENT_SOON -> "10 minutes before it starts"
+        NoticeKind.EVENT_SOON ->
+            "${thresholds.headsUpBefore.text()} before it starts, when your calendar is on"
+
         NoticeKind.CALENDAR_BROKEN -> "In the morning, when the app may not read it any more"
         NoticeKind.PANEL_STOPPED -> "Once a day at most"
     }

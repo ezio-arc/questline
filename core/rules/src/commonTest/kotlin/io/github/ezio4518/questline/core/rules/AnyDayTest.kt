@@ -37,6 +37,7 @@ class AnyDayTest {
                 checkChecklists(next, label)
                 checkUndo(state, command, effects, label)
                 checkDay(next, command, context, label)
+                checkLateUndo(random, state, effects, next to offset, label)
                 state = next
             }
         }
@@ -69,9 +70,11 @@ class AnyDayTest {
     }
 
     private fun checkRanks(state: State, label: String) {
-        // The Vault shows the newest first, so ranks mean nothing there.
-        val planned = state.tasks.filter { it.plannedDate != null }
-        for ((list, tasks) in planned.groupBy { it.plannedDate to it.tier }) {
+        // The Vault is one list for all tiers.
+        val lists = state.tasks.groupBy { task ->
+            task.plannedDate to if (task.plannedDate == null) null else task.tier
+        }
+        for ((list, tasks) in lists) {
             val open = tasks.filter { it.status == TaskStatus.Open }
             assertEquals(open.size, open.distinctBy { it.rank }.size, "$label, ranks of $list")
         }
@@ -109,6 +112,30 @@ class AnyDayTest {
         assertEquals(before.pushes, undone.pushes, label)
         assertEquals(before.day, undone.day, label)
         assertEquals(before.checklist.toSet(), undone.checklist.toSet(), label)
+    }
+
+    /** The user does something else before the tap on Undo. */
+    private fun checkLateUndo(
+        random: Random,
+        before: State,
+        effects: List<Effect>,
+        nextAndOffset: Pair<State, Int>,
+        label: String
+    ) {
+        val (next, offset) = nextAndOffset
+        val second = randomCommand(random, next, offset)
+        var ids = 0
+        val context = RuleContext(context(offset).now) { "$label-late-${++ids}" }
+        val later = decide(next, second, context)
+        val now = next.after(later)
+        if (!undoStillFits(before, effects, later, now)) return
+
+        val undone = now.after(undo(before, effects))
+        checkSeries(undone, "$label, then $second")
+        checkChecklists(undone, "$label, then $second")
+        for (change in later.filterIsInstance<SaveTask>()) {
+            assertEquals(change.task, undone.find(change.task.id), "$label, then $second")
+        }
     }
 
     private fun checkDay(state: State, command: Command, context: RuleContext, label: String) {

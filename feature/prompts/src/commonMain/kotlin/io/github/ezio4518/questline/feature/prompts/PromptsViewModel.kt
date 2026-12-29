@@ -15,7 +15,8 @@ import io.github.ezio4518.questline.core.rules.AskToConfirmPush
 import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.rules.NewTask
 import io.github.ezio4518.questline.core.rules.TaskDetails
-import io.github.ezio4518.questline.core.rules.undoWouldLose
+import io.github.ezio4518.questline.core.rules.after
+import io.github.ezio4518.questline.core.rules.undoStillFits
 import io.github.ezio4518.questline.core.words.CalendarTexts
 import io.github.ezio4518.questline.feature.components.Cheer
 import io.github.ezio4518.questline.feature.components.MeetingState
@@ -179,7 +180,9 @@ class PromptsViewModel(
         if (isOurs && news != null) {
             mutableMessage.value = news
         } else if (decision != null && undo != null) {
-            if (undoWouldLose(decision.effects, undo.effects)) mutableMessage.value = null
+            val now = decision.before.after(decision.effects)
+            val stillFits = undoStillFits(undo.before, undo.effects, decision.effects, now)
+            if (!stillFits) mutableMessage.value = null
         }
     }
 

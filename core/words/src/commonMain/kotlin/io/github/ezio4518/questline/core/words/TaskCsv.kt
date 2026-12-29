@@ -1,6 +1,5 @@
 package io.github.ezio4518.questline.core.words
 
-import io.github.ezio4518.questline.core.model.Outcome
 import io.github.ezio4518.questline.core.model.Task
 import io.github.ezio4518.questline.core.model.TaskStatus
 import kotlinx.datetime.LocalDateTime
@@ -15,7 +14,7 @@ private const val QUOTE = "\""
 private val NEEDS_QUOTES = setOf(',', '"', '\r', '\n')
 
 /** A spreadsheet runs a cell that starts with one of them, and a title can come from anywhere. */
-private val FORMULA_STARTS = setOf('=', '+', '-', '@', '\t', '\r')
+private val FORMULA_STARTS = setOf('=', '+', '-', '@', '＝', '＋', '－', '＠', '\t', '\r')
 
 private class Column(val name: String, val of: (Task) -> Any?)
 
@@ -23,12 +22,13 @@ private class Column(val name: String, val of: (Task) -> Any?)
 fun tasksAsCsv(tasks: List<Task>, words: Words, zone: TimeZone): String {
     val columns = listOf(
         Column("Title") { it.title },
-        Column("List") { words.tier(it.tier) },
+        Column("List") { if (it.isInVault) words.vault else words.tier(it.tier) },
         Column("Area") { it.area?.text },
         Column("Status") { it.status.text() },
-        Column("Planned") { it.plannedDate ?: words.vault.takeIf { _ -> it.isOpen } },
+        Column("Planned") { it.plannedDate },
         Column("Due") { it.dueDate },
         Column("Reminder") { it.reminderTime },
+        Column("Repeat") { it.repeatRule?.text() },
         Column("Minutes") { it.estimateMin },
         Column("Pushes") { it.pushCount },
         Column("Closed") { it.status.closedAt(zone) },
@@ -42,16 +42,12 @@ fun tasksAsCsv(tasks: List<Task>, words: Words, zone: TimeZone): String {
         }
 }
 
-private val Task.isOpen: Boolean get() = status == TaskStatus.Open
+private val Task.isInVault: Boolean
+    get() = status == TaskStatus.Open && plannedDate == null
 
 private fun TaskStatus.text() = when (this) {
     TaskStatus.Open -> "Open"
-    is TaskStatus.Done -> when (outcome) {
-        Outcome.EARLY -> "Done early"
-        Outcome.ON_TIME -> "Done"
-        Outcome.LATE -> "Done late"
-    }
-
+    is TaskStatus.Done -> ClassicWords.outcome(outcome)
     is TaskStatus.Dropped -> "Let go"
 }
 

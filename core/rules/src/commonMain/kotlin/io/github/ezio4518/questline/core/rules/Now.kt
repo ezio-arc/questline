@@ -46,6 +46,15 @@ data class Now(val instant: Instant, val zone: TimeZone, val dayBoundary: LocalT
         return onDate.atTime(time).toInstant(zone)
     }
 
+    /**
+     * When [today] ends for the user, going by [settings]. Somebody can go to bed after the day
+     * boundary, but then the next day has already begun.
+     */
+    fun bedtime(settings: Settings): Instant {
+        val date = if (settings.sleepsAfterMidnight) tomorrow else today
+        return minOf(date.atTime(settings.sleep).toInstant(zone), nextDayStart)
+    }
+
     /** Whether the user sleeps, going by [settings]. */
     fun isNight(settings: Settings): Boolean {
         val wake = instantAt(today, settings.wake)
@@ -53,5 +62,8 @@ data class Now(val instant: Instant, val zone: TimeZone, val dayBoundary: LocalT
         return if (wake < sleep) instant !in wake..<sleep else instant in sleep..<wake
     }
 
-    private fun dayStart(date: LocalDate): Instant = date.atTime(dayBoundary).toInstant(zone)
+    internal fun dayStart(date: LocalDate): Instant = date.atTime(dayBoundary).toInstant(zone)
 }
+
+/** A day of the user goes from wake to sleep, so an earlier clock time is on the next date. */
+internal val Settings.sleepsAfterMidnight: Boolean get() = sleep <= wake

@@ -15,14 +15,17 @@ class RankingTest {
     fun findsAShortRankInBetween() {
         val cases = mapOf(
             (null to null) to "i",
-            ("i" to null) to "r",
+            ("i" to null) to "j",
             (null to "i") to "9",
             ("a" to "c") to "b",
             ("a" to "b") to "ai",
             ("a" to "a1") to "a0i",
             (null to "1") to "0i",
             (null to "01") to "00i",
-            ("z" to null) to "zi",
+            ("z" to null) to "z001",
+            ("zz5" to null) to "zz6",
+            ("a5z" to null) to "a61",
+            ("azzz" to null) to "b001",
             ("a" to "b5") to "b"
         )
         for ((ends, rank) in cases) {
@@ -47,6 +50,18 @@ class RankingTest {
 
         assertEquals(ranks.sorted(), ranks)
         assertEquals(1000, ranks.distinct().size)
+    }
+
+    @Test
+    fun aListThatGrowsAtTheEndKeepsShortRanks() {
+        var last = rankBetween(null, null)
+        repeat(2000) {
+            val next = rankBetween(last, null)
+            assertTrue(next > last, "$next after $last")
+            last = next
+        }
+
+        assertTrue(last.value.length <= 5, "length ${last.value.length}")
     }
 
     @Test

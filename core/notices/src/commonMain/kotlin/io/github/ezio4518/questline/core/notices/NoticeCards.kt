@@ -85,6 +85,6 @@ private fun panelButtons(isOverAgain: Boolean) = listOf(
 
 private fun Words.reminderButtons(pushAsks: Boolean) = listOf(
     NoticeButton(NoticeAction.DONE, done),
-    NoticeButton(NoticeAction.SNOOZE, NoticeTexts.SNOOZE),
+    NoticeButton(NoticeAction.SNOOZE, NoticeTexts.snooze),
     NoticeButton(if (pushAsks) NoticeAction.PUSH_IN_APP else NoticeAction.PUSH, push)
 )
