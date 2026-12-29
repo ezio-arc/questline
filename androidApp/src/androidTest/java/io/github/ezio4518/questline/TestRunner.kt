@@ -25,7 +25,9 @@ class AppOnOwnFiles : QuestlineApp() {
     /** A finished day of the last run would make the user of the first pages a known one. */
     override fun attachBaseContext(base: Context) {
         super.attachBaseContext(base)
-        databaseList().filter { it.startsWith("$OF_THE_TESTS-") }.forEach(super::deleteDatabase)
+        for (name in databaseList()) {
+            if (name.startsWith("$OF_THE_TESTS-")) super.deleteDatabase(name)
+        }
     }
 
     /** WorkManager passes a whole path, which already comes from the folder of the tests. */
