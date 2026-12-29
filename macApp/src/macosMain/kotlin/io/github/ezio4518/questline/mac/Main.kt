@@ -28,13 +28,14 @@ import io.github.ezio4518.questline.core.model.NoticeKind
 import io.github.ezio4518.questline.core.model.Ritual
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.notices.NoticeAction
-import io.github.ezio4518.questline.core.rules.readMessage
+import io.github.ezio4518.questline.core.rules.TitleWriter
 import io.github.ezio4518.questline.core.words.words
 import io.github.ezio4518.questline.feature.components.LinkOpener
 import io.github.ezio4518.questline.feature.components.LocalCopied
 import io.github.ezio4518.questline.feature.components.LocalTitleWriter
 import io.github.ezio4518.questline.feature.components.QuickAddInput
 import io.github.ezio4518.questline.feature.components.TaskAction
+import io.github.ezio4518.questline.feature.components.message
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.isDark
 import io.github.ezio4518.questline.feature.onboarding.openIntroOnNewDevice
@@ -86,6 +87,7 @@ private class QuestlineOnMac(private val koin: Koin) {
     private val answers: PermissionAnswers = koin.get()
     private val analytics: AnalyticsTracker = koin.get()
     private val inFront: WindowInFront = koin.get()
+    private val titles: TitleWriter = koin.get()
     private val noticeProblem = noticeCare.problems(quests, repository)
 
     private val displays: Displays = koin.get()
@@ -103,13 +105,13 @@ private class QuestlineOnMac(private val koin: Koin) {
         isAsking = { notchPrompts.prompt.value.let { it != null && it !is Prompt.FinalBoss } },
         stopAsking = { notchPrompts.answer(PromptAnswer.Close) },
         onLook = ::lookAtList
-    ) { notch, place -> WithCopied { InNotch(notch, place) } }
+    ) { notch, place -> WithCopied(titles) { InNotch(notch, place) } }
     private val laterWindow = lazy {
         val onLeave = {
             inFront.left()
             answers.appLeft()
         }
-        AppWindow(::look, onLeave) { WithCopied { InWindow() } }
+        AppWindow(::look, onLeave) { WithCopied(titles) { InWindow() } }
     }
     private val window by laterWindow
     private val google = GoogleOnMac(koin.get(), koin.get()) { window.window }
@@ -199,8 +201,8 @@ private class QuestlineOnMac(private val koin: Koin) {
 
     private fun addCopied() {
         // Before the panel opens, while the other app is surely in front.
-        val message = CopiedOnMac.read()?.let { readMessage(it.text, it.isFromWork) }
-        scope.launch { notch.add(message?.let { QuickAddInput.of(it, quests.today()) }) }
+        val message = CopiedOnMac.message()
+        scope.launch { notch.add(QuickAddInput.ofCopied(message, quests.today())) }
     }
 
     fun open(task: TaskId? = null) {
@@ -279,11 +281,12 @@ private class QuestlineOnMac(private val koin: Koin) {
 }
 
 @Composable
-private fun WithCopied(content: @Composable () -> Unit) = CompositionLocalProvider(
-    LocalCopied provides CopiedOnMac,
-    LocalTitleWriter provides TitlesOnMac,
-    content = content
-)
+private fun WithCopied(titles: TitleWriter, content: @Composable () -> Unit) =
+    CompositionLocalProvider(
+        LocalCopied provides CopiedOnMac,
+        LocalTitleWriter provides titles,
+        content = content
+    )
 
 /** Hears of every key and click in the windows of this app. */
 private fun watchPresses(onPress: () -> Unit) {

@@ -138,8 +138,60 @@ class QuickAddInputTest {
 
     @Test
     fun onlyAMessageCountsAsFilledIn() {
-        assertTrue(QuickAddInput.of(CopiedMessage("Hi"), today).edited("Hi all").isFilled)
+        val filled = QuickAddInput.of(CopiedMessage("Hi"), today)
+        assertTrue(filled.isFilled)
+        assertFalse(filled.edited("Hi all").isFilled)
         assertFalse(QuickAddInput("Hi", notes = "typed").isFilled)
+    }
+
+    @Test
+    fun aGuessThatIsTappedAwayLeavesNothingBehind() {
+        val message = CopiedMessage("Fix the export", listOf("day after tomorrow", "5pm", "!"))
+        val input = QuickAddInput.of(message, today)
+        val tokens = input.read(today).tokens
+        for (token in tokens) {
+            val rest = input.without(token)
+            assertEquals("Fix the export", rest.title())
+            assertEquals(tokens.size - 1, rest.read(today).tokens.size)
+        }
+        assertEquals("Fix the export", input.without(tokens).text)
+        // Typed by the user, the same word stays.
+        val typed = input.edited("${input.text} #work")
+        assertEquals("Fix the export #work", typed.without(typed.read(today).tokens).title())
+    }
+
+    @Test
+    fun aTitleThatEndsWithASmallWordKeepsIt() {
+        val input = QuickAddInput.of(CopiedMessage("What to work on", listOf("today")), today)
+        assertEquals("What to work on", input.title())
+        assertEquals("What to work on", input.without(input.read(today).tokens).title())
+    }
+
+    @Test
+    fun aMessageMakesWayForTheNextOneUntilItIsChanged() {
+        val old = QuickAddInput.of(CopiedMessage("Old", notes = "Old, all of it"), today)
+        val new = QuickAddInput.of(CopiedMessage("New"), today)
+        val own = old.edited("Old one")
+        assertEquals(new, draftFor(new, old))
+        assertEquals(own, draftFor(new, own))
+        assertEquals(old, draftFor(filled = null, old))
+        assertEquals(QuickAddInput(), draftFor(filled = null, draft = null))
+    }
+
+    @Test
+    fun withoutATextToReadTheFormSaysSo() {
+        val nothing = QuickAddInput.ofCopied(message = null, today)
+        assertTrue(nothing.foundNothing)
+        assertEquals(nothing, draftFor(nothing, QuickAddInput.of(CopiedMessage("Old"), today)))
+        assertFalse(nothing.edited("Hi").foundNothing)
+    }
+
+    @Test
+    fun aMessageStillWaitsForItsTitleAfterATurnOfThePhone() {
+        val message = CopiedMessage("Hi", listOf("tomorrow", "!"), "Hi, fix it", true)
+        val input = QuickAddInput.of(message, today)
+        val saved = with(QuickAddInput.Saver) { SaverScope { true }.save(input) }
+        assertEquals(input, QuickAddInput.Saver.restore(saved!!))
     }
 
     @Test
