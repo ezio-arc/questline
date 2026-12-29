@@ -41,6 +41,21 @@ class UpNextTest {
     }
 
     @Test
+    fun aLongBlockHidesNothingThatStartsInIt() {
+        val block = event("block", timed((-2).hours, lasts = 8.hours))
+        assertEquals("soon", next(block, event("soon", timed(59.minutes))))
+        assertEquals("block", next(block, event("later", timed(2.hours))))
+        assertEquals("inside", next(block, event("inside", timed((-5).minutes))))
+    }
+
+    @Test
+    fun freeTimeHidesNoMeeting() {
+        val free = event("free", timed((-10).minutes)).copy(takesTime = false)
+        assertEquals("busy", next(free, event("busy", timed(3.hours))))
+        assertEquals("free", next(free))
+    }
+
+    @Test
     fun looksTwelveHoursAhead() {
         assertEquals("edge", next(event("edge", timed(12.hours))))
         assertNull(next(event("too far", timed(12.hours + 1.minutes))))

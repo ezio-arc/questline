@@ -61,6 +61,15 @@ class RitualsTest {
     }
 
     @Test
+    fun aBedtimeAfterTheDayBoundaryIsStillThisEvening() {
+        val nightShift = Settings(wake = LocalTime(13, 0), sleep = LocalTime(5, 0))
+        val state = state(task("a")).copy(settings = nightShift)
+        assertEquals(null, ritualFor(state, at("25T00:59:00")))
+        assertEquals(Ritual.WRAP_UP, ritualFor(state, at("25T01:00:00")))
+        assertEquals(null, ritualFor(state, at("24T04:30:00")).takeIf { it == Ritual.WRAP_UP })
+    }
+
+    @Test
     fun aRitualIsOverOnceItIsDone() {
         for ((ritual, time) in mapOf(
             Ritual.LOCK_IN to "24T08:00:00",
@@ -87,14 +96,16 @@ class RitualsTest {
     fun carriedOverIsWhatAnEarlierDayLeft() {
         val tasks = listOf(
             task("new"),
-            task("pushed").copy(pushCount = 1),
-            task("main", Tier.MAIN).copy(overdue = true),
-            task("boss", Tier.MAIN).copy(pushCount = 3, needsDecision = true),
+            task("decided", Tier.MAIN).copy(pushCount = 1, overdue = true),
+            task("rolled").copy(untouchedDays = 1),
+            task("main", Tier.MAIN).copy(untouchedDays = 1),
+            task("boss", Tier.MAIN).copy(pushCount = 3, needsDecision = true, untouchedDays = 1),
+            task("quiet", Tier.BONUS).copy(untouchedDays = 1),
             task("bonus", Tier.BONUS, yesterday),
             task("left", date = yesterday),
-            task("later", date = LocalDate(2026, 12, 25)).copy(pushCount = 1)
+            task("later", date = LocalDate(2026, 12, 25)).copy(untouchedDays = 1)
         )
-        assertEquals(listOf("main", "left", "pushed"), tasks.carriedOver(today).map { it.id.value })
+        assertEquals(listOf("main", "left", "rolled"), tasks.carriedOver(today).map { it.id.value })
     }
 
     @Test

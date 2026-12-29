@@ -41,7 +41,7 @@ class UpcomingViewModel(
                 Section(date, tasks.map { it.toRowState(now.today) })
             }
             val meetings = days.associate { (date) ->
-                date to calendar.meetingsOn(date, now.zone).orEmpty()
+                date to calendar.meetingsOn(date, now).orEmpty()
             }
             UpcomingState(now.today, days, meetings.askOnce(), calendar.problem)
         }

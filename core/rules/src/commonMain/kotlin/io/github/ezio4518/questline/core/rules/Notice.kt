@@ -6,7 +6,7 @@ import io.github.ezio4518.questline.core.model.Task
 import kotlin.time.Instant
 import kotlinx.datetime.LocalTime
 
-/** Something that the app says by itself, while nobody has it open. */
+/** Something that the app says by itself. */
 sealed interface Notice {
     val kind: NoticeKind
 
@@ -14,7 +14,7 @@ sealed interface Notice {
     val key: String get() = kind.name
 
     /** @property pushAsks whether a push needs an answer first, which only the app can ask for. */
-    data class Reminder(val task: Task, val pushAsks: Boolean = false) : Notice {
+    data class Reminder(val task: Task, val pushAsks: Boolean) : Notice {
         override val kind get() = NoticeKind.REMINDER
         override val key get() = task.id.value
     }
@@ -67,12 +67,15 @@ sealed interface Notice {
  */
 data class Planned(val at: Instant, val notice: Notice, val until: Instant = Instant.DISTANT_FUTURE)
 
+/** A day full of meetings still has room for the evening. */
+val Notice.takesRoom: Boolean get() = this !is Notice.EventSoon
+
 /**
  * What may be said when there is [room] for so many today, and then the rest. What the user asked for
- * always may, but it takes up room.
+ * always may, but a reminder takes up room.
  */
 fun List<Notice>.fitInto(room: Int): Pair<List<Notice>, List<Notice>> {
     val (asked, others) = partition { it is Notice.Reminder || it is Notice.EventSoon }
-    val left = (room - asked.size).coerceAtLeast(0)
+    val left = (room - asked.count { it.takesRoom }).coerceAtLeast(0)
     return asked + others.take(left) to others.drop(left)
 }
