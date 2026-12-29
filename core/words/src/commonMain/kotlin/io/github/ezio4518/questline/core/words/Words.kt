@@ -59,7 +59,7 @@ interface Words {
     val today: String get() = "Today"
     val upcoming: String get() = "Upcoming"
     val upcomingDetail: String get() = "The next 7 days and later. Drag a task to another day."
-    val freeDay: String get() = "Free day"
+    val nothingPlanned: String get() = "Nothing planned yet"
     val search: String get() = "Search"
     val clearSearch: String get() = "Clear the search"
     val emptyTier: String get() = "Nothing here"

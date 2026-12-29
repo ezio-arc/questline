@@ -1,0 +1,30 @@
+package io.github.ezio4518.questline.core.words
+
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.plus
+
+private val MIDNIGHT = LocalTime(0, 0)
+
+/**
+ * The time of an event as [date] sees it: `2:00 – 2:45 pm`, `10:00 pm – Sat 6:00 am` on its first
+ * day of two, and `Until 6:00 am` on the last one.
+ */
+fun eventTimeText(start: LocalDateTime, end: LocalDateTime, date: LocalDate): String {
+    val endsAtMidnight = end.time == MIDNIGHT && end.date == date.plus(1, DateTimeUnit.DAY)
+    val endsHere = end.date == date || endsAtMidnight
+    val endText = if (endsHere) {
+        end.time.text()
+    } else {
+        "${end.date.shortAfter(
+            date
+        )} ${end.time.text()}"
+    }
+    return when {
+        start.date < date -> "Until $endText"
+        endsHere -> timeRangeText(start.time, end.time)
+        else -> "${start.time.text()} – $endText"
+    }
+}
