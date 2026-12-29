@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -42,7 +41,6 @@ class InboxActions(
     val onToday: (InboxRowState) -> Unit = {},
     val onVault: (InboxRowState) -> Unit = {},
     val onDismiss: (InboxRowState) -> Unit = {},
-    val onUndo: () -> Unit = {},
     val onLinkOpen: (String) -> Unit = {},
     val onSettingsOpen: () -> Unit = {}
 )
@@ -72,9 +70,6 @@ fun InboxScreen(
                         .clickable(role = Role.Button, onClick = actions.onSettingsOpen)
                 )
             }
-            inbox.dismissed?.let {
-                item(key = "dismissed", contentType = "dismissed") { Dismissed(it, actions.onUndo) }
-            }
             if (inbox.items.isEmpty()) {
                 item(key = "empty", contentType = "empty") {
                     Empty(inbox.isConnected, actions.onSettingsOpen)
@@ -84,25 +79,6 @@ fun InboxScreen(
                 ItemCard(it, actions, Modifier.animateItem())
             }
         }
-    }
-}
-
-@Composable
-private fun Dismissed(item: InboxRowState, onUndo: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = InboxTexts.dismissed(item.title),
-            modifier = Modifier.weight(1f),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            overflow = TextOverflow.Ellipsis,
-            maxLines = 1,
-            style = MaterialTheme.typography.bodySmall
-        )
-        TextButton(onClick = onUndo) { Text(InboxTexts.UNDO) }
     }
 }
 

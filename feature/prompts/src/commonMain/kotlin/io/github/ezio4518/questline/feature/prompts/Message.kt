@@ -20,6 +20,7 @@ import io.github.ezio4518.questline.feature.components.Cheer
  * One line at the bottom of the screen.
  *
  * @property undo what the Undo button takes back, or null without one.
+ * @property onUndo does it for something that is no decision of the rules.
  * @property finished the title of the task when this celebrates one, or null.
  * @property aloud what TalkBack says in place of [text], or null for the same.
  */
@@ -28,8 +29,11 @@ class Message(
     val undo: Decision?,
     val finished: String? = null,
     val aloud: ((Words) -> String)? = null,
+    val onUndo: (() -> Unit)? = null,
     val text: (Words) -> String
-)
+) {
+    internal val hasUndo: Boolean get() = undo != null || onUndo != null
+}
 
 /** What to say about a decision. Null when the screen shows it already, or nothing changed. */
 internal fun Decision.message(): Message? {
@@ -38,7 +42,7 @@ internal fun Decision.message(): Message? {
         refused != null -> Message(undo = null) { it.refusal(refused.reason) }
         effects.none { it is Effect.Change } -> null
         else -> textAfter(command)?.let {
-            Message(undo = this, finishedTitle(), aloudAfter(command), it)
+            Message(undo = this, finishedTitle(), aloudAfter(command), text = it)
         }
     }
 }

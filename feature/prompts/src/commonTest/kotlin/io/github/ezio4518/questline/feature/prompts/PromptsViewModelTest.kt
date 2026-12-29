@@ -386,6 +386,16 @@ class PromptsViewModelTest {
     }
 
     @Test
+    fun aScreenCanSayWhatItDidAndTakeItBack() = runPrompts {
+        var undone = 0
+        start(gym)
+        viewModel.say(Message(undo = null, onUndo = { undone++ }) { "Dismissed PLAT-1" })
+        undo()
+        assertEquals(1, undone)
+        assertNull(viewModel.message.value)
+    }
+
+    @Test
     fun aFailureIsNotKeptFromTheUser() = runPrompts {
         start(gym)
         repository.beforeSaving = { error("disk full") }

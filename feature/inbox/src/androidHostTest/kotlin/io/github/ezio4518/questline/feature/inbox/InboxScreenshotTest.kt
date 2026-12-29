@@ -44,13 +44,8 @@ class InboxScreenshotTest {
     fun full() = shoot(full)
 
     @Test
-    fun lightWithADismissedItemAndAnEndedLogin() = shoot(
-        full.copy(
-            needCare = listOf(InboxSource.GITHUB),
-            dismissed = issue.copy(title = "An old idea that nobody wants to follow any more")
-        ),
-        dark = false
-    )
+    fun lightWithAnEndedLogin() =
+        shoot(full.copy(needCare = listOf(InboxSource.GITHUB)), dark = false)
 
     @Test
     fun largestFont() {
