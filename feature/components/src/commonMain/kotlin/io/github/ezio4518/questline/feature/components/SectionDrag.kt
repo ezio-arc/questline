@@ -4,6 +4,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -23,10 +24,13 @@ internal const val SAVED_BY_NOW_MS = 1_000L
 
 /** The order that the finger makes, and the list that it is made in. */
 @Stable
-class SectionDrag<K> internal constructor(sections: List<Section<K>>) {
+class SectionDrag<K> internal constructor(
+    sections: List<Section<K>>,
+    lifted: MutableState<TaskId?>
+) {
     internal var sections by mutableStateOf(sections)
     internal var isWaiting by mutableStateOf(false)
-    internal var lifted by mutableStateOf<TaskId?>(null)
+    internal var lifted by lifted
     private val saved = sections
 
     /** The section that the lifted row would go to, or null while that is its own one. */
@@ -52,7 +56,8 @@ class SectionDrag<K> internal constructor(sections: List<Section<K>>) {
  * Lets the user drag tasks inside a section and to another one.
  *
  * The rows stay where the finger left them until the new [sections] arrive. If none do, because
- * nothing could be saved, they go back.
+ * nothing could be saved, they go back. Sections that arrive while the finger holds a task wait until
+ * it lets go.
  *
  * @param onDrop gets the task, its new section and the task above it. False means that nothing
  * will change.
@@ -65,7 +70,9 @@ fun <K> rememberSectionDrag(
 ): SectionDrag<K> {
     val haptics = LocalHapticFeedback.current
     val latestOnDrop by rememberUpdatedState(onDrop)
-    val drag = remember(sections) { SectionDrag(sections) }
+    val lifted = remember { mutableStateOf<TaskId?>(null) }
+    val shown = sections.heldWhile(lifted.value)
+    val drag = remember(shown) { SectionDrag(shown, lifted) }
     drag.lazyList = rememberReorderableLazyListState(listState) { from, to ->
         val moved = drag.sections.moved(from.key, to.key)
         drag.sections.tickFor(from.key, moved)?.let(haptics::performHapticFeedback)
@@ -74,22 +81,34 @@ fun <K> rememberSectionDrag(
     drag.onDropped = { id ->
         val key = id.value
         drag.lifted = null
-        val task = sections.flatMap { it.tasks }.find { it.id == id }
+        val task = shown.flatMap { it.tasks }.find { it.id == id }
         val spot = drag.sections.spotOf(key)
         val changes = task != null &&
             spot != null &&
-            spot != sections.spotOf(key) &&
+            spot != shown.spotOf(key) &&
             latestOnDrop(task, spot.key, spot.below)
-        if (changes) drag.isWaiting = true else drag.sections = sections
+        if (changes) drag.isWaiting = true else drag.sections = shown
     }
     if (drag.isWaiting) {
         LaunchedEffect(drag) {
             delay(SAVED_BY_NOW_MS)
             drag.isWaiting = false
-            drag.sections = sections
+            drag.sections = shown
         }
     }
     return drag
+}
+
+/**
+ * The sections from before the finger took the task [lifted]. A sync can bring new ones at any
+ * moment, and the task would jump back out of the hand.
+ */
+@Composable
+private fun <K> List<Section<K>>.heldWhile(lifted: TaskId?): List<Section<K>> {
+    var held by remember { mutableStateOf(this) }
+    val isStillThere = lifted != null && spotOf(lifted.value) != null
+    if (!isStillThere) held = this
+    return held
 }
 
 /** What the hand feels when the order becomes [moved]: a light tick, or a clear one for a new section. */

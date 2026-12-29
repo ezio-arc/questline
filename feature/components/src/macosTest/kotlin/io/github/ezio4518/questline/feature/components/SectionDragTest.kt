@@ -96,6 +96,27 @@ class SectionDragTest {
         assertEquals(listOf("Cab"), order)
     }
 
+    @Test
+    fun aSyncDuringADragDoesNotTakeTheRowOutOfTheHand() = runComposeUiTest {
+        showList(onDrop = ::save)
+        val row = onNode(hasText("Cab"))
+        row.performTouchInput {
+            down(center)
+            advanceEventTime(viewConfiguration.longPressTimeoutMillis + 100)
+            repeat(STEPS) { moveBy(Offset(0f, -2.5f * height / STEPS)) }
+        }
+        waitForIdle()
+
+        val new = TaskRowState(TaskId("Rent"), "Rent", Tier.SIDE)
+        saved = saved.map { if (it.key == Tier.SIDE) it.copy(tasks = it.tasks + new) else it }
+        waitForIdle()
+        row.performTouchInput { up() }
+        waitForIdle()
+
+        assertEquals(listOf("Cab", "Gym", "Taxes", "Rent"), order)
+        onNode(hasText("Rent")).assertExists()
+    }
+
     private fun ComposeUiTest.topOf(title: String) =
         onNode(hasText(title)).fetchSemanticsNode().boundsInRoot.top
 
