@@ -8,6 +8,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TestTimeSource
 import kotlinx.coroutines.test.runTest
 
@@ -49,9 +50,14 @@ class RemoteStopsTest {
     }
 
     @Test
-    fun withoutAnAnswerTheNextCallAsksAgain() = runTest {
+    fun withoutAnAnswerItAsksAgainAfterAMinute() = runTest {
         source.isOnline = false
         stops.refresh()
+        time += 59.seconds
+        stops.refresh()
+        assertEquals(1, source.questions)
+
+        time += 1.seconds
         stops.refresh()
         assertEquals(2, source.questions)
     }
