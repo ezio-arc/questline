@@ -17,7 +17,9 @@ data class AppSettings(
     val mutedNotices: Set<NoticeKind> = NoticeKind.OFF_AT_FIRST,
     val intro: Intro = Intro.UNKNOWN,
     /** The last day on which the usage numbers heard that the user opened the app here. */
-    val openingCountedOn: LocalDate? = null
+    val openingCountedOn: LocalDate? = null,
+    /** When the user last wanted no model that writes titles on this device. */
+    val titleModelRefusedOn: LocalDate? = null
 ) {
     /** Whether the user wants to hear of a meeting before it starts. */
     val saysEvents: Boolean
