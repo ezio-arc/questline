@@ -47,12 +47,17 @@ class PanelScreenshotTest {
                     today = today,
                     prompt = prompt,
                     draft = draft,
+                    takesKeyboard = false,
+                    visit = 0,
                     onAnswer = {},
                     onDraftChange = {},
+                    onDraftLeave = {},
                     onAdd = {},
                     onAction = {},
                     onAppOpen = {},
                     onEventOpen = {},
+                    onSwipe = {},
+                    onSwipeBack = {},
                     onClose = {}
                 )
             }
@@ -102,12 +107,26 @@ class PanelScreenshotTest {
     }
 
     @Test
+    fun onlyDoneIsLeft() {
+        val today = sampleToday()
+        val rest = today.tiers.map { it.copy(tasks = emptyList()) }
+        shoot(today.copy(tiers = rest, mainDone = 0, mainTotal = 0))
+    }
+
+    @Test
+    fun allDoneWithNothingTomorrow() {
+        val today = sampleToday()
+        val rest = today.tiers.map { it.copy(tasks = emptyList()) }
+        shoot(today.copy(tiers = rest, mainDone = today.mainTotal, tomorrow = emptyList()))
+    }
+
+    @Test
     fun finalBoss() = shoot(
         prompt = Prompt.FinalBoss(TASK, "Submit visa form", pushCount = 3, since = null, TODAY)
     )
 
     @Test
-    fun quickAdd() = shoot(draft = QuickAddInput("pay rent tmrw 9am !"))
+    fun quickAdd() = shoot(draft = DRAFT)
 
     @Test
     fun quickAddWithNotes() = shoot(
@@ -141,7 +160,20 @@ class PanelScreenshotTest {
         shoot()
     }
 
+    @Test
+    fun quickAddWithTheLargestFont() {
+        paparazzi.unsafeUpdateConfig(PHONE.copy(fontScale = 2f))
+        shoot(draft = DRAFT)
+    }
+
+    @Test
+    fun quickAddSideways() {
+        paparazzi.unsafeUpdateConfig(PHONE.copy(orientation = ScreenOrientation.LANDSCAPE))
+        shoot(draft = DRAFT)
+    }
+
     private companion object {
+        val DRAFT = QuickAddInput("pay rent tmrw 9am !")
         val TASK = TaskId("visa")
         val TODAY = LocalDate(2026, 12, 24)
 

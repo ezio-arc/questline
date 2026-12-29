@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.AbsoluteAlignment
@@ -73,9 +74,6 @@ private val WIDEST = 360.dp
 private const val SCRIM = 0.5f
 private val CORNER = 24.dp
 
-/** For each second. */
-private val FAST = 400.dp
-
 /** The handle needs it to know how far a finger has to go. */
 fun panelWidth(window: Dp): Dp = (window * PART_OF_THE_WINDOW).coerceAtMost(WIDEST)
 
@@ -87,6 +85,11 @@ fun panelWidth(window: Dp): Dp = (window * PART_OF_THE_WINDOW).coerceAtMost(WIDE
  * @param side the edge where the handle is.
  * @param today null until the first read is done.
  * @param draft what the user types for a new task, or null while nobody adds one.
+ * @param takesKeyboard whether [draft] gets the keyboard.
+ * @param visit another number each time the user comes back to the panel.
+ * @param onDraftLeave the user tapped beside the form.
+ * @param onSwipe gets the openness for where the finger is now. After it, either [onSwipeBack] or
+ * [onClose] is called.
  */
 @Composable
 fun PanelScreen(
@@ -95,12 +98,17 @@ fun PanelScreen(
     today: TodayState?,
     prompt: Prompt?,
     draft: QuickAddInput?,
+    takesKeyboard: Boolean,
+    visit: Int,
     onAnswer: (PromptAnswer) -> Unit,
     onDraftChange: (QuickAddInput?) -> Unit,
+    onDraftLeave: () -> Unit,
     onAdd: (QuickAdd) -> Unit,
     onAction: (TaskAction) -> Unit,
     onAppOpen: () -> Unit,
     onEventOpen: (EventLink) -> Unit,
+    onSwipe: (Float) -> Unit,
+    onSwipeBack: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
     messageBar: @Composable () -> Unit = {}
@@ -118,13 +126,24 @@ fun PanelScreen(
                 }
                 .width(width)
                 .fillMaxHeight()
-                .closedBySwipe(side, onClose)
+                .movedBySwipe(side, width, openness, onSwipe) { closes ->
+                    if (closes) onClose() else onSwipeBack()
+                }
                 .consumeWindowInsets(WindowInsets.safeDrawing.only(side.inner)),
             shape = side.shape,
             color = MaterialTheme.colorScheme.background
         ) {
             if (today != null) {
-                Day(today, area, { chosenArea = it }, onAction, onAppOpen, onEventOpen) {
+                Day(
+                    today = today,
+                    area = area,
+                    onAreaChoose = { chosenArea = it },
+                    visit = visit,
+                    onAction = onAction,
+                    onAppOpen = onAppOpen,
+                    onEventOpen = onEventOpen,
+                    modifier = Modifier.unreadWhile(isCovered = draft != null || prompt != null)
+                ) {
                     messageBar()
                     QuickAddBar(
                         onClick = { onDraftChange(QuickAddInput(area = area)) },
@@ -132,16 +151,20 @@ fun PanelScreen(
                     )
                 }
                 if (draft != null) {
-                    PanelQuickAdd(draft, today.date, onDraftChange, onAdd)
+                    PanelQuickAdd(
+                        draft = draft,
+                        today = today.date,
+                        onDraftChange = onDraftChange,
+                        onAdd = onAdd,
+                        onLeave = onDraftLeave,
+                        takesKeyboard = takesKeyboard
+                    )
                 }
             }
             if (prompt != null) PanelPrompt(prompt, onAnswer)
         }
     }
 }
-
-/** 1 when the way out is to the right. */
-private val PanelSide.outward: Int get() = if (this == PanelSide.RIGHT) 1 else -1
 
 private val PanelSide.alignment: Alignment
     get() = when (this) {
@@ -182,12 +205,21 @@ private fun Scrim(openness: () -> Float, onClose: () -> Unit) {
 
 /** A row takes its own swipes. This is for everything around the rows. */
 @Composable
-private fun Modifier.closedBySwipe(side: PanelSide, onClose: () -> Unit): Modifier {
-    val fast = with(LocalDensity.current) { FAST.toPx() }
+private fun Modifier.movedBySwipe(
+    side: PanelSide,
+    width: Dp,
+    openness: () -> Float,
+    onMove: (Float) -> Unit,
+    onEnd: (closes: Boolean) -> Unit
+): Modifier {
+    val density = LocalDensity.current
+    val swipe = remember(side, width, density) {
+        PanelSwipe(side, with(density) { width.toPx() }, density.density)
+    }
     return draggable(
-        state = rememberDraggableState {},
+        state = rememberDraggableState { onMove(swipe.opennessAfter(it, openness())) },
         orientation = Orientation.Horizontal,
-        onDragStopped = { velocity -> if (velocity * side.outward > fast) onClose() }
+        onDragStopped = { velocity -> onEnd(swipe.closesAt(openness(), velocity)) }
     )
 }
 
@@ -196,12 +228,14 @@ private fun Day(
     today: TodayState,
     area: Area?,
     onAreaChoose: (Area?) -> Unit,
+    visit: Int,
     onAction: (TaskAction) -> Unit,
     onAppOpen: () -> Unit,
     onEventOpen: (EventLink) -> Unit,
+    modifier: Modifier = Modifier,
     bottom: @Composable ColumnScope.() -> Unit
 ) {
-    Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
+    Column(modifier.windowInsetsPadding(WindowInsets.safeDrawing)) {
         Header(today, onAppOpen)
         DayList(
             today = today,
@@ -209,7 +243,8 @@ private fun Day(
             onAreaChoose = onAreaChoose,
             onAction = onAction,
             contentPadding = PaddingValues(horizontal = Spacing.l, vertical = Spacing.s),
-            modifier = Modifier.weight(1f)
+            modifier = Modifier.weight(1f),
+            visit = visit
         ) {
             calendar(today, onAppOpen, onEventOpen)
         }

@@ -35,10 +35,11 @@ fun PanelRoute(
     val message by promptsViewModel.message.collectAsStateWithLifecycle()
 
     LaunchedEffect(state.goal) {
+        val wasIn = state.isIn
         state.goal?.let { state.moveTo(it) }
-        if (state.isOpen && todayViewModel.state.value?.isEmpty == true && state.draft == null) {
-            state.draft = QuickAddInput()
-        }
+        val comesIn = state.isIn && !wasIn
+        val isEmpty = todayViewModel.state.value?.isEmpty == true
+        if (comesIn && isEmpty && state.draft == null) state.draft = QuickAddInput()
     }
     CheerHost(promptsViewModel.cheers, modifier) {
         PanelScreen(
@@ -47,17 +48,19 @@ fun PanelRoute(
             today = today,
             prompt = prompt,
             draft = state.draft,
+            takesKeyboard = state.isIn,
+            visit = state.visits,
             onAnswer = promptsViewModel::answer,
             onDraftChange = { state.draft = it },
-            onAdd = {
-                state.draft = null
-                todayViewModel.add(it)
-            },
+            onDraftLeave = { state.leaveForm(state::close) },
+            onAdd = { state.add(it, todayViewModel) },
             onAction = {
                 if (it is TaskAction.Open) onAppOpen(it.id) else promptsViewModel.act(it)
             },
             onAppOpen = { onAppOpen(null) },
             onEventOpen = onEventOpen,
+            onSwipe = state::follow,
+            onSwipeBack = state::stay,
             onClose = state::close
         ) {
             MessageBar(message, promptsViewModel::undo, promptsViewModel::forget)

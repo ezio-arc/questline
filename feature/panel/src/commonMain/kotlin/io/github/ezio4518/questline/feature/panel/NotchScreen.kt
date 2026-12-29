@@ -128,6 +128,8 @@ fun NotchScreen(
                             today.date,
                             onDraftChange,
                             onAdd,
+                            onLeave = { onDraftChange(null) },
+                            takesKeyboard = true,
                             Modifier.inside(place)
                         )
                     }
