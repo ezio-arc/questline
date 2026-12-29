@@ -5,6 +5,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -12,18 +13,28 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import io.github.ezio4518.questline.core.model.TaskId
 import kotlinx.coroutines.delay
 import sh.calvin.reorderable.ReorderableLazyListState
 import sh.calvin.reorderable.rememberReorderableLazyListState
 
 /** Longer than saving takes. */
-private const val SAVED_BY_NOW_MS = 1_000L
+internal const val SAVED_BY_NOW_MS = 1_000L
 
 /** The order that the finger makes, and the list that it is made in. */
 @Stable
 class SectionDrag<K> internal constructor(sections: List<Section<K>>) {
     internal var sections by mutableStateOf(sections)
     internal var isWaiting by mutableStateOf(false)
+    internal var lifted by mutableStateOf<TaskId?>(null)
+    private val saved = sections
+
+    /** The section that the lifted row would go to, or null while that is its own one. */
+    internal val landing: K? by derivedStateOf {
+        val key = lifted?.value
+        val spot = key?.let { this.sections.spotOf(it) }
+        spot?.key.takeIf { it != key?.let(saved::spotOf)?.key }
+    }
 
     /**
      * These keep the room of their empty text during a drag, and no other section gets one. The list
@@ -31,7 +42,10 @@ class SectionDrag<K> internal constructor(sections: List<Section<K>>) {
      */
     internal val emptyAtFirst = sections.filter { it.tasks.isEmpty() }.map { it.key }.toSet()
     internal lateinit var lazyList: ReorderableLazyListState
-    internal lateinit var onDropped: (Any) -> Unit
+    internal lateinit var onDropped: (TaskId) -> Unit
+
+    /** Whether no task is in the section [key], where the finger holds one now too. */
+    fun isEmpty(key: K): Boolean = sections.first { it.key == key }.tasks.isEmpty()
 }
 
 /**
@@ -57,8 +71,10 @@ fun <K> rememberSectionDrag(
         drag.sections.tickFor(from.key, moved)?.let(haptics::performHapticFeedback)
         drag.sections = moved
     }
-    drag.onDropped = { key ->
-        val task = sections.flatMap { it.tasks }.find { it.id.value == key }
+    drag.onDropped = { id ->
+        val key = id.value
+        drag.lifted = null
+        val task = sections.flatMap { it.tasks }.find { it.id == id }
         val spot = drag.sections.spotOf(key)
         val changes = task != null &&
             spot != null &&
