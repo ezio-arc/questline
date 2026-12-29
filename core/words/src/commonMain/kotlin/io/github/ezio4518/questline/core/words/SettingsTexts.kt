@@ -6,11 +6,12 @@ import io.github.ezio4518.questline.core.model.WordingMode
 
 /** The texts of the Settings screen. They are plain in every wording mode. */
 class SettingsTexts internal constructor(words: Words) {
-    val title = "Settings"
-
     val day = "Day"
     val dayBoundary = "Day starts at"
     val dayBoundaryDetail = "Unfinished tasks move on at this time"
+    val dayBoundaryLimit =
+        "The latest time is when you wake up, or noon. A later one would leave your morning in " +
+            "the day before."
     val wake = "Wake up"
     val sleep = "Sleep"
     val mainCap = "${words.tier(Tier.MAIN)} limit"
@@ -53,6 +54,10 @@ class SettingsTexts internal constructor(words: Words) {
     }
 
     fun version(name: String): String = "Questline $name"
+
+    companion object {
+        const val TITLE = "Settings"
+    }
 }
 
 val Words.settings: SettingsTexts get() = SettingsTexts(this)

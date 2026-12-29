@@ -91,29 +91,32 @@ fun SwitchRow(
     }
 }
 
-/** @param fewer what TalkBack says for the minus, and [more] for the plus. */
+/**
+ * @param onStep gets 1 or -1 and not the new number, because [value] can be behind after quick taps.
+ * @param fewer what TalkBack says for the minus, and [more] for the plus, before the title.
+ */
 @Composable
 fun NumberRow(
     title: String,
     value: Int,
     range: IntRange,
-    onValueChange: (Int) -> Unit,
+    onStep: (Int) -> Unit,
     fewer: String,
     more: String,
     modifier: Modifier = Modifier,
     detail: String? = null
 ) {
     RowFrame(title, detail, modifier) {
-        IconButton(onClick = { onValueChange(value - 1) }, enabled = value > range.first) {
-            Icon(QuestlineIcons.Remove, contentDescription = fewer)
+        IconButton(onClick = { onStep(-1) }, enabled = value > range.first) {
+            Icon(QuestlineIcons.Remove, contentDescription = "$fewer, $title")
         }
         Text(
             text = value.toString(),
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             style = MaterialTheme.typography.titleMedium
         )
-        IconButton(onClick = { onValueChange(value + 1) }, enabled = value < range.last) {
-            Icon(QuestlineIcons.Add, contentDescription = more)
+        IconButton(onClick = { onStep(1) }, enabled = value < range.last) {
+            Icon(QuestlineIcons.Add, contentDescription = "$more, $title")
         }
     }
 }
