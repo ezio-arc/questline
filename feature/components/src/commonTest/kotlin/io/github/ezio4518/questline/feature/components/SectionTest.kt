@@ -1,5 +1,6 @@
 package io.github.ezio4518.questline.feature.components
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.Tier
@@ -74,7 +75,7 @@ class SectionTest {
 
     @Test
     fun onlyWhatWasEmptyBeforeTheDragKeepsItsRoom() {
-        val drag = SectionDrag(start)
+        val drag = SectionDrag(start, inHand = mutableStateOf(null))
         assertEquals(setOf(Tier.BONUS), drag.emptyAtFirst)
         drag.sections = drag.sections.moved("c", "BONUS")
         assertTrue(drag.isEmpty(Tier.SIDE))
