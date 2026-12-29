@@ -1,8 +1,17 @@
 package io.github.ezio4518.questline.feature.settings
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import io.github.ezio4518.questline.core.model.HandleColor
@@ -21,32 +30,68 @@ import io.github.ezio4518.questline.feature.components.SwitchRow
 import io.github.ezio4518.questline.feature.components.ValueRow
 import io.github.ezio4518.questline.feature.components.theme.Spacing
 
-/** The switch of the edge panel, and the handle once there is one to look at. */
+/**
+ * The switch of the edge panel, and the handle once there is one to look at.
+ *
+ * @param comesFirst scrolls to the switch and to what is wrong.
+ */
 @Composable
 internal fun PanelRows(
     state: SettingsState,
     onChange: OnChange,
-    onAsk: () -> Unit,
-    onBatteryOpen: () -> Unit
+    actions: PanelActions,
+    comesFirst: Boolean
 ) {
     val panel = state.settings.panel
     val health = state.panelHealth
+    val hasHandle = panel.isOn && health.isAllowed
+    val place = remember { BringIntoViewRequester() }
+    val onShow by rememberUpdatedState(actions.onShow)
+    if (comesFirst) {
+        LaunchedEffect(place) {
+            // Before the first frame, the rows have no place yet.
+            withFrameNanos {}
+            place.bringIntoView()
+            onShow()
+        }
+    }
+    Column(
+        modifier = Modifier.bringIntoViewRequester(place),
+        verticalArrangement = Arrangement.spacedBy(Spacing.xl)
+    ) {
+        PanelSwitch(panel.isOn, health, actions.onSwitch, actions.onAsk)
+        if (hasHandle && health.wasStopped) Health(health, actions.onBatteryOpen)
+    }
+    if (hasHandle) {
+        RowGroup(PanelTexts.HANDLE) {
+            Place(panel.handle, onChange, hasTouchWidth = !health.isFoundByTouch)
+            Look(panel.handle, onChange)
+            if (state.about.handleCanHide) Hiding(panel, onChange)
+        }
+        if (!health.wasStopped) Health(health, actions.onBatteryOpen)
+    }
+}
+
+@Composable
+private fun PanelSwitch(
+    isOn: Boolean,
+    health: PanelHealth,
+    onSwitch: (Boolean) -> Unit,
+    onAsk: () -> Unit
+) {
     RowGroup(PanelTexts.TITLE) {
         SwitchRow(
             title = PanelTexts.TITLE,
-            checked = panel.isOn,
-            onCheckedChange = { on ->
-                onChange.panel { it.answered(isOn = on) }
-                if (on && !health.isAllowed) onAsk()
-            },
+            checked = isOn,
+            onCheckedChange = onSwitch,
             detail = PanelTexts.DETAIL
         )
-        if (panel.isOn && health.isPaused) {
+        if (isOn && health.isPaused) {
             PanelTexts.problem(PanelProblem.PAUSED)?.let {
                 Notice(it, QuestlineIcons.Warning, Modifier.padding(Spacing.l))
             }
         }
-        if (panel.isOn && !health.isAllowed) {
+        if (isOn && !health.isAllowed) {
             Notice(
                 text = PanelTexts.NOT_ALLOWED,
                 icon = QuestlineIcons.Warning,
@@ -55,14 +100,6 @@ internal fun PanelRows(
                     .padding(Spacing.l)
             )
         }
-    }
-    if (panel.isOn && health.isAllowed) {
-        RowGroup(PanelTexts.HANDLE) {
-            Place(panel.handle, onChange, hasTouchWidth = !health.isFoundByTouch)
-            Look(panel.handle, onChange)
-            if (state.about.handleCanHide) Hiding(panel, onChange)
-        }
-        Health(health, onBatteryOpen)
     }
 }
 
@@ -114,14 +151,16 @@ private fun Place(handle: HandleSettings, onChange: OnChange, hasTouchWidth: Boo
         title = PanelTexts.LENGTH,
         value = handle.length,
         range = HandleSettings.LENGTHS,
-        onValueChange = { length -> onChange.handle { it.copy(length = length) } }
+        onValueChange = { length -> onChange.handle { it.copy(length = length) } },
+        text = PanelTexts::size
     )
     if (hasTouchWidth) {
         SliderRow(
             title = PanelTexts.TOUCH_WIDTH,
             value = handle.touchWidth,
             range = HandleSettings.TOUCH_WIDTHS,
-            onValueChange = { width -> onChange.handle { it.copy(touchWidth = width) } }
+            onValueChange = { width -> onChange.handle { it.copy(touchWidth = width) } },
+            text = PanelTexts::size
         )
     }
 }
@@ -132,7 +171,8 @@ private fun Look(handle: HandleSettings, onChange: OnChange) {
         title = PanelTexts.VISIBLE_WIDTH,
         value = handle.visibleWidth,
         range = HandleSettings.VISIBLE_WIDTHS,
-        onValueChange = { width -> onChange.handle { it.copy(visibleWidth = width) } }
+        onValueChange = { width -> onChange.handle { it.copy(visibleWidth = width) } },
+        text = PanelTexts::size
     )
     SliderRow(
         title = PanelTexts.OPACITY,

@@ -11,6 +11,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.ezio4518.questline.core.model.AppSettings
 import io.github.ezio4518.questline.core.model.CalendarProblem
@@ -35,12 +38,12 @@ import io.github.ezio4518.questline.feature.components.theme.Spacing
 
 internal typealias OnChange = ((AppSettings) -> AppSettings) -> Unit
 
+/** @param showsPanelFirst for a user who comes because of a problem with the panel. */
 @Composable
 fun SettingsScreen(
     state: SettingsState,
     onChange: ((AppSettings) -> AppSettings) -> Unit,
-    onPanelAsk: () -> Unit,
-    onBatteryOpen: () -> Unit,
+    panelActions: PanelActions,
     onNoticesOpen: () -> Unit,
     onAlarmsOpen: () -> Unit,
     onCalendarConnect: () -> Unit,
@@ -51,12 +54,16 @@ fun SettingsScreen(
     connectionRows: @Composable () -> Unit = {},
     onExport: (ExportFormat) -> Unit = {},
     onStartAtLoginChange: (Boolean) -> Unit = {},
+    showsPanelFirst: Boolean = false,
     messageBar: @Composable () -> Unit = {}
 ) {
     val words = QuestlineTheme.words
     val texts = remember(words) { words.settings }
     val groups = state.about.groups
-    Scaffold(modifier = modifier, snackbarHost = messageBar) { insets ->
+    Scaffold(
+        modifier = modifier,
+        snackbarHost = { Bottom(state.notSaved, messageBar) }
+    ) { insets ->
         Column(
             modifier = Modifier
                 .padding(insets)
@@ -64,8 +71,7 @@ fun SettingsScreen(
                 .padding(horizontal = Spacing.xl, vertical = Spacing.l),
             verticalArrangement = Arrangement.spacedBy(Spacing.xl)
         ) {
-            ScreenHeader(texts.title)
-            if (state.notSaved) Notice(words.notSaved, QuestlineIcons.Warning)
+            ScreenHeader(SettingsTexts.TITLE)
             if (SettingsGroup.BACKUP in groups) AccountRows(account, accountActions)
             connectionRows()
             DayRows(state.settings.rules, onChange = { onChange.rules(it) })
@@ -91,7 +97,7 @@ fun SettingsScreen(
                 )
             }
             if (SettingsGroup.EDGE_PANEL in groups) {
-                PanelRows(state, onChange, onPanelAsk, onBatteryOpen)
+                PanelRows(state, onChange, panelActions, comesFirst = showsPanelFirst)
             }
             if (SettingsGroup.NOTCH in groups) {
                 NotchRows(state.settings.notch, state.startsAtLogin, onChange, onStartAtLoginChange)
@@ -108,6 +114,22 @@ fun SettingsScreen(
         }
     }
 }
+
+/** The list can be scrolled to any place, but this stays in sight. */
+@Composable
+private fun Bottom(notSaved: Boolean, messageBar: @Composable () -> Unit) =
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        if (notSaved) {
+            Notice(
+                text = QuestlineTheme.words.notSaved,
+                icon = QuestlineIcons.Warning,
+                modifier = Modifier
+                    .padding(horizontal = Spacing.l)
+                    .semantics { liveRegion = LiveRegionMode.Polite }
+            )
+        }
+        messageBar()
+    }
 
 private fun OnChange.rules(change: (Settings) -> Settings) =
     invoke { it.copy(rules = change(it.rules)) }
@@ -223,10 +245,18 @@ private fun About(about: AboutApp, texts: SettingsTexts, onChange: OnChange) {
 private fun SettingsPreview() {
     QuestlineTheme {
         SettingsScreen(
-            state = SettingsState(AppSettings(), AboutApp("1.0", hasWallpaperColors = true)),
+            state = SettingsState(
+                AppSettings(),
+                AboutApp(
+                    version = "1.0",
+                    hasWallpaperColors = true,
+                    handleCanHide = true,
+                    alarmsNeedPermission = true,
+                    recordsScreens = true
+                )
+            ),
             onChange = {},
-            onPanelAsk = {},
-            onBatteryOpen = {},
+            panelActions = PanelActions(),
             onNoticesOpen = {},
             onAlarmsOpen = {},
             onCalendarConnect = {},

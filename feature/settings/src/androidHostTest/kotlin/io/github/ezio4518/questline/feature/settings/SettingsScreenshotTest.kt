@@ -34,19 +34,17 @@ class SettingsScreenshotTest {
         notices: NoticeHealth = NoticeHealth(),
         calendar: CalendarState = CalendarState(CalendarSnapshot.Off),
         account: AccountState = AccountState(),
-        groups: Set<SettingsGroup> = AboutApp("", false).groups
+        about: AboutApp = ON_ANDROID
     ) = paparazzi.snapshot {
         QuestlineTheme(
             dark = settings.theme != ThemeMode.LIGHT,
             words = settings.wording.words
         ) {
-            val about = AboutApp("1.0", hasWallpaperColors = true, groups = groups)
             val state = SettingsState(settings, about, notSaved, health, notices, calendar)
             SettingsScreen(
                 state = state,
                 onChange = {},
-                onPanelAsk = {},
-                onBatteryOpen = {},
+                panelActions = PanelActions(),
                 onNoticesOpen = {},
                 onAlarmsOpen = {},
                 onCalendarConnect = {},
@@ -106,8 +104,8 @@ class SettingsScreenshotTest {
 
     @Test
     fun onAMac() {
-        paparazzi.unsafeUpdateConfig(TALL.copy(screenHeight = 5000))
-        shoot(groups = SettingsGroup.entries.toSet() - SettingsGroup.EDGE_PANEL)
+        paparazzi.unsafeUpdateConfig(TALL.copy(screenHeight = 6200))
+        shoot(about = ON_A_MAC)
     }
 
     @Test
@@ -141,7 +139,29 @@ class SettingsScreenshotTest {
         shoot()
     }
 
+    @Test
+    fun handleWithTheLargestFont() {
+        paparazzi.unsafeUpdateConfig(TALL.copy(screenHeight = 12_000, fontScale = 2f))
+        shoot(AppSettings(panel = PanelSettings(isOn = true)), health = PanelHealth())
+    }
+
     private companion object {
+        val ON_ANDROID = AboutApp(
+            version = "1.0",
+            hasWallpaperColors = true,
+            handleCanHide = true,
+            alarmsNeedPermission = true,
+            recordsScreens = true
+        )
+        val ON_A_MAC = AboutApp(
+            version = "1.0",
+            hasWallpaperColors = false,
+            handleCanHide = false,
+            alarmsNeedPermission = false,
+            recordsScreens = false,
+            groups = SettingsGroup.entries.toSet() - SettingsGroup.EDGE_PANEL
+        )
+
         /** High enough for the whole list. */
         val TALL = DeviceConfig.PIXEL_6A.copy(screenHeight = 4900)
     }

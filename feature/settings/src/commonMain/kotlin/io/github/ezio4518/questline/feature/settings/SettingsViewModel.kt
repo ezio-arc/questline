@@ -38,9 +38,9 @@ enum class SettingsGroup { BACKUP, CALENDAR, NOTICES, EDGE_PANEL, NOTCH, USAGE }
 data class AboutApp(
     val version: String,
     val hasWallpaperColors: Boolean,
-    val handleCanHide: Boolean = true,
-    val alarmsNeedPermission: Boolean = true,
-    val recordsScreens: Boolean = true,
+    val handleCanHide: Boolean,
+    val alarmsNeedPermission: Boolean,
+    val recordsScreens: Boolean,
     val groups: Set<SettingsGroup> = SettingsGroup.entries.toSet() - SettingsGroup.NOTCH
 ) {
     internal val noticeKinds: List<NoticeKind>
@@ -70,7 +70,7 @@ class SettingsViewModel(
     private val repository: SettingsRepository,
     private val panelCare: PanelCare,
     private val noticeCare: NoticeCare,
-    private val calendar: CalendarFeed,
+    calendar: CalendarFeed,
     about: AboutApp,
     private val loginItem: LoginItem? = null,
     worker: CoroutineDispatcher = Dispatchers.Default
@@ -92,6 +92,11 @@ class SettingsViewModel(
 
     fun askForPanel() = panelCare.askToShow()
 
+    fun turnPanel(isOn: Boolean) {
+        change { it.copy(panel = it.panel.answered(isOn)) }
+        if (isOn && !panelCare.health.value.isAllowed) askForPanel()
+    }
+
     fun openBatterySettings() = panelCare.openBatterySettings()
 
     fun openNotificationSettings() = noticeCare.openNotificationSettings()
@@ -105,7 +110,6 @@ class SettingsViewModel(
     fun checkDevice() {
         panelCare.check()
         noticeCare.check()
-        calendar.check()
         loginItem?.check()
     }
 

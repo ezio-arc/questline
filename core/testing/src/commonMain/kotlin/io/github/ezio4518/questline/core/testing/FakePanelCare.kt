@@ -10,11 +10,17 @@ class FakePanelCare(health: PanelHealth = PanelHealth()) : PanelCare {
     var checks = 0
         private set
 
+    /** How often the phone was asked to show the panel. */
+    var asks = 0
+        private set
+
     override fun check() {
         checks++
     }
 
-    override fun askToShow() = Unit
+    override fun askToShow() {
+        asks++
+    }
 
     override fun openBatterySettings() = Unit
 }

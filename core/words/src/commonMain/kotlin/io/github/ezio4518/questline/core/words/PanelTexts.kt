@@ -68,4 +68,6 @@ object PanelTexts {
     }
 
     fun percent(number: Int): String = "$number%"
+
+    fun size(dp: Int): String = "$dp dp"
 }

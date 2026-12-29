@@ -20,7 +20,9 @@ fun SettingsRoute(
     onExport: (ExportFormat) -> Unit,
     onLinkOpen: (String) -> Unit,
     messageBar: @Composable () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    showsPanelFirst: Boolean = false,
+    onPanelShow: () -> Unit = {}
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val account by accountViewModel.state.collectAsStateWithLifecycle()
@@ -28,8 +30,17 @@ fun SettingsRoute(
         AccountActions(
             onSignIn = { accountViewModel.signIn(google) },
             onBackUp = accountViewModel::backUp,
-            onSignOut = accountViewModel::signOut,
-            onDelete = accountViewModel::deleteAccount
+            onSignOut = { accountViewModel.signOut(google, it) },
+            onDelete = { accountViewModel.deleteAccount(google) },
+            onOtherUserAnswer = accountViewModel::answerOtherUser
+        )
+    }
+    val panelActions = remember(viewModel, onPanelShow) {
+        PanelActions(
+            onSwitch = viewModel::turnPanel,
+            onAsk = viewModel::askForPanel,
+            onBatteryOpen = viewModel::openBatterySettings,
+            onShow = onPanelShow
         )
     }
     val connections by connectionsViewModel.state.collectAsStateWithLifecycle()
@@ -50,8 +61,7 @@ fun SettingsRoute(
         SettingsScreen(
             state = it,
             onChange = viewModel::change,
-            onPanelAsk = viewModel::askForPanel,
-            onBatteryOpen = viewModel::openBatterySettings,
+            panelActions = panelActions,
             onNoticesOpen = viewModel::openNotificationSettings,
             onAlarmsOpen = viewModel::openAlarmSettings,
             onCalendarConnect = onCalendarConnect,
@@ -65,6 +75,7 @@ fun SettingsRoute(
             },
             onExport = onExport,
             onStartAtLoginChange = viewModel::startAtLogin,
+            showsPanelFirst = showsPanelFirst,
             messageBar = messageBar
         )
     }
