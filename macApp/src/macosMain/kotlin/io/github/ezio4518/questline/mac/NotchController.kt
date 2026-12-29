@@ -58,6 +58,7 @@ class NotchController(
     private val start = TimeSource.Monotonic.markNow()
     private var intent: NotchIntent = NotchIntent.Closed()
     private var nextLook: Job? = null
+    private var isStarted = false
 
     private val displays = Displays(scope)
     private val window = pointer().let { (x, y) ->
@@ -65,6 +66,7 @@ class NotchController(
     }
 
     fun start() {
+        isStarted = true
         val moves = NSEventMaskMouseMoved or NSEventMaskLeftMouseDragged or NSEventMaskLeftMouseUp
         val presses = NSEventMaskLeftMouseDown or NSEventMaskRightMouseDown
         // The global ones hear of the other apps, and the local one of our own window.
@@ -131,6 +133,8 @@ class NotchController(
 
     /** Asks again what the pointer means, because something around it has changed. */
     fun look() {
+        // The content can already ask while the window is still being made.
+        if (!isStarted) return
         val before = intent
         val isBusy = isAsking() || state.draft?.isBlank == false
         val after = before.next(whereIsThePointer(), start.elapsedNow(), isBusy)
