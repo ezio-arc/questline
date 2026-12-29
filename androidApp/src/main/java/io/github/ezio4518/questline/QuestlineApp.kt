@@ -47,7 +47,9 @@ class QuestlineApp : Application() {
             RegularSync.follow(this@QuestlineApp, koin.get(), koin.get())
         }
         scope.launch(Dispatchers.IO) {
-            koin.get<OwnChanges>().follow { SoonSync.schedule(this@QuestlineApp) }
+            koin.get<OwnChanges>().follow { isNew ->
+                SoonSync.schedule(this@QuestlineApp, isNew)
+            }
         }
     }
 

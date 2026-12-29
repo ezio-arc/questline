@@ -29,24 +29,30 @@ private const val MAX_TRIES = 5
 
 private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
+/** Only the user can help with the other problems. */
+internal fun SyncOutcome?.isWorthARetry(triesBefore: Int): Boolean {
+    val problem = (this as? SyncOutcome.Failed)?.problem
+    val canPass = problem == SyncProblem.OFFLINE || problem == SyncProblem.OTHER
+    return canPass && triesBefore < MAX_TRIES
+}
+
 /** Sends what the user changed, as soon as the phone is online, also after the app was closed. */
 class SoonSync(context: Context, parameters: WorkerParameters) :
     CoroutineWorker(context, parameters),
     KoinComponent {
     private val backup: Backup by inject()
 
-    override suspend fun doWork(): Result {
-        val problem = (backup.sync() as? SyncOutcome.Failed)?.problem
-        val canPass = problem == SyncProblem.OFFLINE || problem == SyncProblem.OTHER
-        return if (canPass && runAttemptCount < MAX_TRIES) Result.retry() else Result.success()
-    }
+    override suspend fun doWork(): Result =
+        if (backup.sync().isWorthARetry(runAttemptCount)) Result.retry() else Result.success()
 
     companion object {
-        fun schedule(context: Context) {
+        /** @param isNew something changed since the app started. */
+        fun schedule(context: Context, isNew: Boolean) {
             val sync = OneTimeWorkRequestBuilder<SoonSync>().setConstraints(online).build()
-            // One that waits offline is replaced, or each change would add another one.
-            WorkManager.getInstance(context)
-                .enqueueUniqueWork(SOON, ExistingWorkPolicy.REPLACE, sync)
+            // A new change replaces the one that waits offline, and gets all its tries. What is left
+            // from before must not start them again with each start of the app.
+            val policy = if (isNew) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.KEEP
+            WorkManager.getInstance(context).enqueueUniqueWork(SOON, policy, sync)
         }
     }
 }

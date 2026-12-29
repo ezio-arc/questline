@@ -40,6 +40,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -343,6 +344,21 @@ class BackupTest {
         asked = CompletableDeferred()
         mine.settings.update { it.copy(theme = ThemeMode.LIGHT) }
         withTimeout(LONG_ENOUGH) { asked.await() }
+        follow.cancel()
+        scope.coroutineContext[Job]!!.cancel()
+    }
+
+    @Test
+    fun whatIsLeftFromTheLastStartIsNoNewChange() = runBlocking {
+        val scope = CoroutineScope(coroutineContext + SupervisorJob())
+        val phone = Phone(scope)
+        phone.add("Visa")
+        val found = Channel<Boolean>(Channel.UNLIMITED)
+        val follow = scope.launch { phone.changes.follow(found::send) }
+        assertEquals(false, withTimeout(LONG_ENOUGH) { found.receive() })
+
+        phone.add("Gym")
+        assertEquals(true, withTimeout(LONG_ENOUGH) { found.receive() })
         follow.cancel()
         scope.coroutineContext[Job]!!.cancel()
     }

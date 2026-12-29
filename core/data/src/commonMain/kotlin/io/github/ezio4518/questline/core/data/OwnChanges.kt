@@ -9,6 +9,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.withIndex
 
 /** Several quick changes go to the server together. */
 private val PAUSE = 2.seconds
@@ -23,15 +24,18 @@ class OwnChanges(
     private val logger: Logger,
     private val pause: Duration = PAUSE
 ) {
-    /** Calls [onChange] for as long as the caller waits. */
-    suspend fun follow(onChange: suspend () -> Unit) =
+    /**
+     * Calls [onChange] for as long as the caller waits. It gets false for what was left from before
+     * the app started.
+     */
+    suspend fun follow(onChange: suspend (isNew: Boolean) -> Unit) =
         combine(tasks.state, settings.settings, inbox.changes, backup.isOn) { _, _, _, isOn ->
             isOn
         }
-            .collectLatest { isOn ->
+            .withIndex().collectLatest { (index, isOn) ->
                 if (!isOn) return@collectLatest
                 delay(pause)
-                if (hasChanges()) onChange()
+                if (hasChanges()) onChange(index > 0)
             }
 
     // It runs for as long as the app, so one row that can't be read must not end the app.
