@@ -74,10 +74,6 @@ interface Words {
         get() = "Type ! for ${tier(Tier.MAIN)}, ? for ${tier(Tier.BONUS)}, " +
             "#work or #personal for its area"
     val fromCopied: String get() = "Fill from what I copied"
-    val titlesByAi: String get() = "Let AI on this phone write the title"
-    val titlesDownloading: String get() = "Downloading the model…"
-    val titlesByAiHelp: String
-        get() = "This downloads a model once, which can be large. Your messages stay on the phone."
     val allAreas: String get() = "All"
     val titleTooLong: String
         get() = "A title can have ${Task.MAX_TITLE_LENGTH} characters at most"
