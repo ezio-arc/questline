@@ -87,6 +87,9 @@ val compileTitle = tasks.register<Exec>("compileTitle") {
     )
 }
 
+val macFont = configurations.create("macFont") { isCanBeConsumed = false }
+dependencies { macFont(project(path = ":feature:components", configuration = macFont.name)) }
+
 // The program, its font and its description, in the folder that macOS calls an app.
 val contents = layout.buildDirectory.dir("Questline.app/Contents")
 val layOutApp = tasks.register<Sync>("layOutApp") {
@@ -100,7 +103,7 @@ val layOutApp = tasks.register<Sync>("layOutApp") {
     inputs.property("tokens", tokens)
     from("src/bundle/Info.plist") { filter<ReplaceTokens>("tokens" to tokens) }
     from("src/bundle/Questline.icns") { into("Resources") }
-    from("../feature/components/src/androidMain/res/font/space_grotesk.ttf") { into("Resources") }
+    from(macFont) { into("Resources") }
     from(tasks.named("linkReleaseExecutableMacosArm64")) {
         include("Questline.kexe")
         rename { "Questline" }
