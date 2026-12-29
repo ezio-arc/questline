@@ -108,7 +108,9 @@ class NoticeEngine(
         if (due.isNotEmpty()) reports.due(due.size, late = now.instant - due.first().at)
         val after = say(due.map { it.notice }, log, now, settings)
 
-        val next = coming.minOfOrNull { it.at }?.coerceAtMost(now.nextDayStart) ?: now.nextDayStart
+        // "in 10" is wrong once the meeting has begun, so what says it has to go then.
+        val begins = past.filter { it.notice is Notice.EventSoon }.map { it.until }
+        val next = (coming.map { it.at } + begins + now.nextDayStart).min()
         val stillSnoozed = coming.mapNotNull { (it.notice as? Notice.Reminder)?.task?.id }
         store.write(
             after.copy(next = next, snoozed = log.snoozed.filterKeys(stillSnoozed::contains))
