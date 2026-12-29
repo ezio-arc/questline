@@ -15,7 +15,7 @@ import kotlinx.datetime.LocalTime
  * @property pushCount how often the task was pushed since the user last decided on it.
  * @property needsDecision true from the third push until the user picks one of the four choices.
  * @property overdue true once a Main Quest task was pushed. It drives the red tag.
- * @property untouchedDays how many days a Bonus task rolled over with no change by the user.
+ * @property untouchedDays how many days the task rolled over with no change by the user.
  * @property area null for a task that the user gave none.
  * @property repeatOf the finished task that this one repeats.
  */

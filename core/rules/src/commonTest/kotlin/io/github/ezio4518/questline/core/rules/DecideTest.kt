@@ -5,6 +5,7 @@ import io.github.ezio4518.questline.core.model.DayState
 import io.github.ezio4518.questline.core.model.Outcome
 import io.github.ezio4518.questline.core.model.Rank
 import io.github.ezio4518.questline.core.model.RepeatRule
+import io.github.ezio4518.questline.core.model.Ritual
 import io.github.ezio4518.questline.core.model.Settings
 import io.github.ezio4518.questline.core.model.Task
 import io.github.ezio4518.questline.core.model.TaskId
@@ -15,8 +16,10 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.hours
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
 
 class DecideTest {
     private val openedToday = DayState(lastRolloverDate = TODAY, lastActiveDate = TODAY)
@@ -30,6 +33,7 @@ class DecideTest {
         decide(this, command, context()).filterIsInstance<Effect.Show>()
 
     private val a = TaskId("a")
+    private val daily = RepeatRule(DayOfWeek.entries.toSet())
     private val finalBoss = task("a", Tier.MAIN)
         .copy(pushCount = 3, needsDecision = true, overdue = true)
 
@@ -55,9 +59,23 @@ class DecideTest {
     }
 
     @Test
+    fun theWinsOfTodayAreCounted() {
+        val done = { day: Int -> TaskStatus.Done(context(day).now.instant, Outcome.ON_TIME) }
+        val state = state(
+            task("a"),
+            task("earlier").copy(status = done(0)),
+            task("yesterday").copy(status = done(-1))
+        )
+
+        val shown = state.shownBy(Command.Complete(a))
+
+        assertEquals(2, shown.filterIsInstance<CelebrateDone>().single().doneToday)
+    }
+
+    @Test
     fun whatIsFinishedOutsideIsDoneWithoutACelebration() {
-        val daily = task("a").copy(repeatRule = RepeatRule(DayOfWeek.entries.toSet()))
-        val state = state(daily)
+        val repeating = task("a").copy(repeatRule = daily)
+        val state = state(repeating)
         val effects = decide(state, Command.FinishedOutside(a), context())
 
         assertTrue(effects.all { it is SaveTask })
@@ -151,13 +169,35 @@ class DecideTest {
 
     @Test
     fun theVaultComesBackAsSideQuest() {
-        val state = state(task("b"), task("a", Tier.MAIN, planned = null))
-            .run(Command.PickDate(a, TODAY))
+        val state = state(task("b"), task("a", Tier.MAIN))
+            .run(Command.SendToVault(a)).run(Command.PickDate(a, TODAY))
 
         assertEquals(listOf("b", "a"), state.ids(Tier.SIDE, TODAY))
         assertEquals(
             listOf<Effect>(Refuse(Refusal.DATE_IN_PAST)),
             state.shownBy(Command.PickDate(a, day(-1)))
+        )
+    }
+
+    @Test
+    fun aTierTypedInTheVaultIsKept() {
+        val passport = parseQuickAdd("renew passport !", TODAY).toNewTaskForVault()
+        val state = state().run(Command.Add(passport))
+            .run(Command.PickDate(TaskId("new-0-1"), TODAY))
+
+        assertEquals(Tier.MAIN, state.tasks.single().tier)
+    }
+
+    @Test
+    fun whatCameLastIsOnTopOfTheVault() {
+        val state = state(task("old", Tier.MAIN), task("first"), task("second", Tier.BONUS))
+            .run(Command.SendAllToVault(listOf(TaskId("first"), TaskId("second"))))
+            .run(Command.Add(NewTask(TaskDetails("typed"), plannedDate = null)))
+            .run(Command.SendToVault(TaskId("old")))
+
+        assertEquals(
+            listOf("old", "new-0-1", "first", "second"),
+            state.tasks.inVault().map { it.id.value }
         )
     }
 
@@ -175,15 +215,41 @@ class DecideTest {
     }
 
     @Test
+    fun whatAnEarlierDayLeftKeepsTheDayFromBeingSwept() {
+        val state = state(task("old", Tier.MAIN, day(-1)), task("a", Tier.MAIN))
+            .copy(settings = Settings(autoRollover = false))
+
+        val effects = decide(state, Command.Complete(a), context())
+        assertFalse(effects.any { it is CelebrateCleanSweep })
+        val oneLeft = state.after(effects)
+        assertEquals(DayRecord(TODAY, 2, 1), oneLeft.dayRecord(TODAY, context().now))
+        assertEquals(listOf(DayRecord(TODAY, 2, 1)), oneLeft.run(Command.OpenApp, 1).records)
+
+        val shown = oneLeft.shownBy(Command.Complete(TaskId("old")))
+        assertTrue(CelebrateCleanSweep(mainCount = 1) in shown)
+    }
+
+    @Test
+    fun aFlightWestKeepsTheCleanSweep() {
+        val newYork = TimeZone.of("America/New_York")
+        val swept = state(task("a", Tier.MAIN)).run(Command.Complete(a))
+
+        val landed = Now(context().now.instant + 12.hours, newYork, LocalTime(4, 0))
+
+        assertEquals(TODAY, landed.today)
+        assertEquals(DayRecord(TODAY, 1, 1), swept.dayRecord(TODAY, landed))
+    }
+
+    @Test
     fun aTaskDoneAheadDoesNotSweepItsDay() {
         val ahead = state(task("a", Tier.MAIN, day(1))).run(Command.Complete(a))
             .run(Command.OpenApp, 1)
-        assertEquals(DayRecord(day(1), 0, 0), ahead.tasks.dayRecord(day(1), context(1).now))
+        assertEquals(DayRecord(day(1), 0, 0), ahead.dayRecord(day(1), context(1).now))
         assertEquals(emptyList(), ahead.run(Command.OpenApp, 2).records)
 
         val onItsDay = state(task("a", Tier.MAIN, day(1))).run(Command.OpenApp, 1)
             .run(Command.Complete(a), 1)
-        assertEquals(DayRecord(day(1), 1, 1), onItsDay.tasks.dayRecord(day(1), context(1).now))
+        assertEquals(DayRecord(day(1), 1, 1), onItsDay.dayRecord(day(1), context(1).now))
     }
 
     @Test
@@ -211,6 +277,22 @@ class DecideTest {
     }
 
     @Test
+    fun aNextRepeatThatTheUserWorkedOnStays() {
+        val next = TaskId("new-0-1")
+        val done = state(task("a").copy(repeatRule = daily)).run(Command.Complete(a))
+        val worked = listOf(
+            Command.Edit(next) { it.copy(notes = "Bring the form") },
+            Command.AddItem(next, "Step"),
+            Command.Move(next, Tier.MAIN, null)
+        )
+        for (command in worked) {
+            val reopened = done.run(command).run(Command.Reopen(a))
+            assertEquals(daily, reopened.task("new-0-1").repeatRule, "$command")
+            assertNull(reopened.task("a").repeatRule, "$command")
+        }
+    }
+
+    @Test
     fun theNextRepeatIsNeverInThePast() {
         val old = task("a", planned = day(-10))
             .copy(repeatRule = RepeatRule(setOf(DayOfWeek.MONDAY)))
@@ -220,8 +302,8 @@ class DecideTest {
 
     @Test
     fun reopeningAnOldRepeatDoesNotStartASecondSeries() {
-        val daily = task("a").copy(repeatRule = RepeatRule(DayOfWeek.entries.toSet()))
-        val twoDone = state(daily).run(Command.Complete(a))
+        val repeating = task("a").copy(repeatRule = daily)
+        val twoDone = state(repeating).run(Command.Complete(a))
             .run(Command.Complete(TaskId("new-0-1")), 1)
 
         val reopened = twoDone.run(Command.Reopen(a), 1)
@@ -235,8 +317,8 @@ class DecideTest {
 
     @Test
     fun deletingAFinishedRepeatDoesNotCutTheSeries() {
-        val daily = task("a").copy(repeatRule = RepeatRule(DayOfWeek.entries.toSet()))
-        val twoDone = state(daily).run(Command.Complete(a))
+        val repeating = task("a").copy(repeatRule = daily)
+        val twoDone = state(repeating).run(Command.Complete(a))
             .run(Command.Complete(TaskId("new-0-1")), 1)
 
         val state = twoDone.run(Command.Delete(TaskId("new-0-1")), 1).run(Command.Reopen(a), 1)
@@ -296,11 +378,39 @@ class DecideTest {
 
     @Test
     fun aTaskThatStartsToRepeatLosesItsCount() {
-        val daily = RepeatRule(DayOfWeek.entries.toSet())
-        val state = state(finalBoss).run(Command.Edit(a) { TaskDetails("a", repeatRule = daily) })
+        val twice = finalBoss.copy(pushCount = 2, needsDecision = false, untouchedDays = 1)
+        val state = state(twice).run(Command.Edit(a) { it.copy(repeatRule = daily) })
 
-        assertEquals(0, state.task("a").pushCount)
-        assertFalse(state.task("a").needsDecision)
+        assertEquals(
+            twice.copy(pushCount = 0, overdue = false, untouchedDays = 0, repeatRule = daily),
+            state.task("a")
+        )
+    }
+
+    @Test
+    fun aRepeatIsNoWayAroundFinalBoss() {
+        val edit = Command.Edit(a) { it.copy(title = "New title", repeatRule = daily) }
+
+        assertEquals(listOf<Effect>(AskFinalBoss(a)), state(finalBoss).shownBy(edit))
+        assertEquals(finalBoss.copy(title = "New title"), state(finalBoss).run(edit).task("a"))
+    }
+
+    @Test
+    fun anEditStartsFromWhatTheTaskIs() {
+        val before = task("a").copy(notes = "old", estimateMin = 30, dueDate = day(3))
+        val state = state(before).run(Command.Edit(a) { it.copy(title = "New title") })
+
+        assertEquals(before.copy(title = "New title"), state.task("a"))
+    }
+
+    @Test
+    fun charactersThatABackupRefusesAreLeftOut() {
+        val typed = TaskDetails("Call\u0000 mum", notes = "Ring\u0007 twice\n")
+        val expected = TaskDetails("Call mum", notes = "Ring twice\n")
+
+        val added = state().run(Command.Add(NewTask(typed, TODAY))).tasks.single()
+        assertEquals(expected, added.details)
+        assertEquals(expected, state(task("a")).run(Command.Edit(a) { typed }).task("a").details)
     }
 
     @Test
@@ -311,6 +421,30 @@ class DecideTest {
         assertEquals("Title of a" to "n", copy.title to copy.notes)
         assertEquals(0, copy.pushCount)
         assertEquals(listOf("a", "new-0-1"), state.ids(Tier.MAIN, TODAY))
+        assertEquals(day(1), state.run(Command.Duplicate(a), 1).task("new-1-1").plannedDate)
+    }
+
+    @Test
+    fun aDecisionLeavesNothingOfTheOldCount() {
+        val old = finalBoss.copy(untouchedDays = 2)
+
+        val picked = state(old).run(Command.PickDate(a, day(3))).task("a")
+        assertEquals(task("a", Tier.MAIN, day(3)), picked.copy(rank = old.rank))
+
+        val vault = state(old).run(Command.SendToVault(a)).task("a")
+        assertEquals(task("a", planned = null), vault.copy(rank = old.rank))
+
+        val moved = state(old.copy(needsDecision = false)).run(Command.Move(a, Tier.SIDE, null))
+        assertEquals(task("a").copy(pushCount = 3), moved.task("a").copy(rank = old.rank))
+    }
+
+    @Test
+    fun aRitualIsFinishedOnce() {
+        val command = Command.FinishRitual(Ritual.LOCK_IN, seconds = 20)
+        val finished = state().run(command)
+
+        assertEquals(TODAY, finished.day.lastLockInDate)
+        assertEquals(emptyList(), decide(finished, command, context()))
     }
 
     @Test

@@ -29,15 +29,16 @@ internal fun complete(task: Task, state: State, context: RuleContext): List<Effe
     val outcome = outcome(task.dueDate, today)
     val changes = finish(task, state, context)
 
-    val tasks = state.after(changes).tasks
-    val score = tasks.dayRecord(today, context.now)
-    val sweeps = task.tier == Tier.MAIN && task.plannedDate == today && score.isCleanSweep
+    val after = state.after(changes)
+    val score = after.dayRecord(today, context.now)
+    val isOfToday = task.plannedDate?.let { it <= today } ?: false
+    val sweeps = task.tier == Tier.MAIN && isOfToday && score.isCleanSweep
     val celebrateSweep = if (sweeps && state.day.lastSweepDate != today) {
         listOf(SaveDay(state.day.copy(lastSweepDate = today)), CelebrateCleanSweep(score.mainTotal))
     } else {
         emptyList()
     }
-    val doneToday = tasks.doneToday(context.now).size
+    val doneToday = after.tasks.doneToday(context.now).size
     return changes + CelebrateDone(task.id, outcome, doneToday) + celebrateSweep
 }
 

@@ -19,7 +19,7 @@ private enum class Choice { TODAY, DATE, VAULT, DROP }
 
 /** What happened in this decision. Nothing did when the rules refused it or only asked back. */
 internal fun Decision.events(surface: Surface): List<AnalyticsEvent> {
-    val ofRitual = (command as? Command.FinishRitual)?.event()
+    val ofRitual = (command as? Command.FinishRitual)?.takeIf { effects.isNotEmpty() }?.event()
     val ofCommand = (command as? Command.ByUser)?.let { event(it, surface) }
     val ofEffects = effects.mapNotNull { effect ->
         when (effect) {
@@ -43,7 +43,7 @@ internal fun Decision.events(surface: Surface): List<AnalyticsEvent> {
             }
 
             is ShowCatchUp -> AnalyticsEvent(EventName.CATCHUP_SHOWN) {
-                put(Property.DAYS_MISSED, effect.missedDays)
+                effect.missedDays?.let { put(Property.DAYS_MISSED, it) }
                 put(Property.ITEMS_COUNT, effect.tasksByDay.values.sumOf { it.size })
             }
 
@@ -59,7 +59,7 @@ private fun Decision.event(command: Command.ByUser, surface: Surface): Analytics
         is Command.Add -> AnalyticsEvent(EventName.TASK_CREATED) {
             put(Property.SURFACE, surface)
             put(Property.TIER, saved.tier)
-            put(Property.PARSED_TOKENS_COUNT, command.task.tokenCount)
+            command.task.tokenCount?.let { put(Property.PARSED_TOKENS_COUNT, it) }
         }
 
         is Command.Move -> AnalyticsEvent(EventName.TASK_REORDERED) {
@@ -88,7 +88,7 @@ private fun Decision.finalBoss(id: TaskId, choice: Choice): AnalyticsEvent? =
     }
 
 /**
- * The third push moves nothing and is no line in the history, so the history alone would miss the
+ * A push of a Bonus or a repeating task is no line in the history, so the history alone would miss
  * pushes that the ghost rate counts.
  */
 private fun Decision.pushes(surface: Surface): List<AnalyticsEvent> {
