@@ -91,7 +91,7 @@ import org.koin.dsl.module
 /** Who gets what. Each `single` is made once, when somebody first asks for it. */
 val appModule = module {
     single<Logger> {
-        val logcat = LogcatLogger()
+        val logcat = LogcatLogger(showsDebug = androidContext().isDebuggable)
         CrashReports.of(androidContext())?.loggerAbove(logcat) ?: logcat
     }
     single { CoroutineScope(SupervisorJob() + Dispatchers.Default) }

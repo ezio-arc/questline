@@ -3,7 +3,7 @@ package io.github.ezio4518.questline.core.logging
 /**
  * The values on a log line. There is no overload for text on purpose: task titles, notes and
  * calendar content must never reach a log, so passing a String here does not compile. A name is an
- * enum too, because a name could carry a title just as well.
+ * enum too, because a name could carry a title just as well. A number has to be a whole one.
  */
 class LogFields internal constructor() {
     private val values = linkedMapOf<String, String>()
