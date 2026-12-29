@@ -9,5 +9,8 @@ object UpdateTexts {
             "A new version is ready. Allow Questline to install it, and it stays up to date by itself."
 
         UpdateStep.CONFIRM -> "A new version is ready. Tap to install it."
+
+        UpdateStep.BY_HAND ->
+            "A new version is ready, but Questline can't install it where it is. Tap to get it."
     }
 }

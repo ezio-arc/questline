@@ -103,9 +103,12 @@ private class QuestlineOnMac(private val koin: Koin) {
         lazy { AppWindow(::look, answers::appLeft) { WithCopied { InWindow() } } }
     private val window by laterWindow
     private val google = GoogleOnMac(koin.get(), koin.get()) { window.window }
-    private val updates = UpdatesOnMac(scope, koin.get()) {
-        notch.state.openness > 0f || laterWindow.isInitialized() && window.isOpen
-    }
+    private val updates = UpdatesOnMac(
+        scope = scope,
+        logger = koin.get(),
+        isBusy = { notch.state.openness > 0f || notch.state.draft != null },
+        isSeen = { laterWindow.isInitialized() && window.isOpen }
+    )
     private val export = ExportOnMac(koin.get(), quests, koin.get(), scope)
     private val menuBarItem = MenuBarItem(notch::show, ::addCopied, { open() }, ::openSettings)
     private val mainMenu = MainMenu(notch::add, ::openSettings)
@@ -234,6 +237,7 @@ private class QuestlineOnMac(private val koin: Koin) {
         val stored by repository.settings.collectAsStateWithLifecycle(null)
         val settings = stored ?: return
         val problem by noticeProblem.collectAsStateWithLifecycle(null)
+        val updateStep by updates.step.collectAsStateWithLifecycle()
         val isDark = settings.isDark(look.isDark)
         QuestlineTheme(dark = isDark, words = settings.wording.words) {
             val background = MaterialTheme.colorScheme.background
@@ -249,6 +253,8 @@ private class QuestlineOnMac(private val koin: Koin) {
                     onOfferAnswer = ::answer,
                     noticeProblem = problem,
                     onNoticeFix = { noticeCare.openNotificationSettings() },
+                    updateStep = updateStep,
+                    onUpdate = updates::goOn,
                     hasKeyboard = true,
                     state = shell,
                     prompts = prompts,

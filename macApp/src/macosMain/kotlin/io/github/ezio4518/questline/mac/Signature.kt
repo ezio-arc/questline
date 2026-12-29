@@ -27,7 +27,7 @@ import platform.Security.kSecCSCheckAllArchitectures
 import platform.Security.kSecCSStrictValidate
 
 /** An app without a certificate is known by its own bytes only, so no other one is like it. */
-internal fun hasReleaseSignature(): Boolean = withOwnRule { rule ->
+internal fun hasReleaseSignature(): Boolean = withRuleOf(ownPath) { rule ->
     memScoped {
         val text = alloc<platform.CoreFoundation.CFStringRefVar>()
         SecRequirementCopyString(rule, 0u, text.ptr) == errSecSuccess &&
@@ -35,22 +35,24 @@ internal fun hasReleaseSignature(): Boolean = withOwnRule { rule ->
     }
 } ?: false
 
-/** Whether nobody changed [app], and it has the same name and the same certificate as this one. */
-internal fun isSignedLikeThis(app: String): Boolean = withOwnRule { rule ->
-    withCode(app) { code ->
-        val flags = kSecCSCheckAllArchitectures or kSecCSStrictValidate
-        SecStaticCodeCheckValidity(code, flags, rule) == errSecSuccess
-    }
-} ?: false
-
-private fun <T> withOwnRule(use: (SecRequirementRef) -> T): T? =
-    withCode(NSBundle.mainBundle.bundlePath) { code ->
-        memScoped {
-            val rule = alloc<SecRequirementRefVar>()
-            SecCodeCopyDesignatedRequirement(code, 0u, rule.ptr)
-            rule.value?.let { ref -> use(ref).also { CFRelease(ref) } }
+/** Whether nobody changed [app], and it has the same name and the same certificate as [own]. */
+internal fun isSignedLikeThis(app: String, own: String = ownPath): Boolean =
+    withRuleOf(own) { rule ->
+        withCode(app) { code ->
+            val flags = kSecCSCheckAllArchitectures or kSecCSStrictValidate
+            SecStaticCodeCheckValidity(code, flags, rule) == errSecSuccess
         }
+    } ?: false
+
+private val ownPath get() = NSBundle.mainBundle.bundlePath
+
+private fun <T> withRuleOf(app: String, use: (SecRequirementRef) -> T): T? = withCode(app) { code ->
+    memScoped {
+        val rule = alloc<SecRequirementRefVar>()
+        SecCodeCopyDesignatedRequirement(code, 0u, rule.ptr)
+        rule.value?.let { ref -> use(ref).also { CFRelease(ref) } }
     }
+}
 
 private fun <T> withCode(app: String, use: (SecStaticCodeRef) -> T): T? = memScoped {
     val url: CFURLRef = CFBridgingRetain(NSURL.fileURLWithPath(app))!!.reinterpret()
