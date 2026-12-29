@@ -34,9 +34,13 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import io.github.ezio4518.questline.core.model.ChecklistItem
+import io.github.ezio4518.questline.core.model.Task
+import io.github.ezio4518.questline.core.rules.Refusal
 import io.github.ezio4518.questline.core.words.DetailsTexts
+import io.github.ezio4518.questline.core.words.refusal
 import io.github.ezio4518.questline.feature.components.QuestlineIcons
 import io.github.ezio4518.questline.feature.components.RowGroup
+import io.github.ezio4518.questline.feature.components.onOneLine
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.Spacing
 import io.github.ezio4518.questline.feature.components.withLinks
@@ -50,7 +54,18 @@ internal fun Checklist(
 ) {
     RowGroup(DetailsTexts.CHECKLIST, modifier) {
         for (step in steps) Step(step, canEdit, actions)
-        if (canEdit && steps.size < ChecklistItem.MAX_PER_TASK) NewStep(steps.size, actions.onAdd)
+        if (canEdit) {
+            if (steps.size < ChecklistItem.MAX_PER_TASK) {
+                NewStep(steps.size, actions.onAdd)
+            } else {
+                Text(
+                    text = QuestlineTheme.words.refusal(Refusal.CHECKLIST_FULL),
+                    modifier = Modifier.padding(Spacing.l),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
     }
 }
 
@@ -88,30 +103,39 @@ private fun Step(step: ChecklistItem, canEdit: Boolean, actions: StepActions) {
  * pushes the field down, so it comes back above the keyboard.
  */
 @Composable
-private fun NewStep(count: Int, onAdd: (String) -> Unit) {
+private fun NewStep(count: Int, onAdd: (String, () -> Unit) -> Unit) {
     var typed by rememberSaveable { mutableStateOf("") }
     var hasFocus by remember { mutableStateOf(false) }
     val intoView = remember { BringIntoViewRequester() }
     LaunchedEffect(count) { if (hasFocus) intoView.bringIntoView() }
+    val isTooLong = typed.trim().length > Task.MAX_TITLE_LENGTH
+    val isReady = typed.isNotBlank() && !isTooLong
     val add = {
-        if (typed.isNotBlank()) {
-            onAdd(typed)
+        if (isReady) {
+            val step = typed
+            onAdd(step) { if (typed.isEmpty()) typed = step }
             typed = ""
         }
     }
     TextField(
         value = typed,
-        onValueChange = { typed = it },
+        onValueChange = { typed = it.onOneLine() },
         modifier = Modifier
             .fillMaxWidth()
             .bringIntoViewRequester(intoView)
             .onFocusChanged { hasFocus = it.isFocused },
         placeholder = { Text(DetailsTexts.ADD_STEP) },
         trailingIcon = {
-            IconButton(onClick = add, enabled = typed.isNotBlank()) {
+            IconButton(onClick = add, enabled = isReady) {
                 Icon(QuestlineIcons.Add, QuestlineTheme.words.add)
             }
         },
+        supportingText = if (isTooLong) {
+            { Text(QuestlineTheme.words.titleTooLong) }
+        } else {
+            null
+        },
+        isError = isTooLong,
         keyboardOptions = KeyboardOptions(
             capitalization = KeyboardCapitalization.Sentences,
             imeAction = ImeAction.Done

@@ -17,6 +17,8 @@ object DetailsTexts {
     const val REPEAT = "Repeat"
     const val AREA = "Area"
     const val NONE = "None"
+    const val COUNT_IS_GONE = "The push count starts again"
+    const val NEEDS_DAY = "Needs a day first"
     const val NOTES = "Notes"
     const val ADD_NOTES = "Add notes"
     const val EDIT_NOTES = "Edit notes"

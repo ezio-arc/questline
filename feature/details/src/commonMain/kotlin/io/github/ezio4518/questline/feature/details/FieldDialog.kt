@@ -109,11 +109,9 @@ private val ESTIMATES = listOf(5, 10, 15, 30, 45, 60, 90, 120, 180, 240, Task.MA
 internal fun estimatesWith(current: Int?): List<Int?> =
     listOf(null) + (ESTIMATES + listOfNotNull(current)).distinct().sorted()
 
-private val WEEKEND = setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY)
-
 /** The same repeats that quick-add understands. */
 private val REPEATS: List<RepeatRule?> = listOf(
     null,
     RepeatRule(DayOfWeek.entries.toSet()),
-    RepeatRule(DayOfWeek.entries.toSet() - WEEKEND)
+    RepeatRule(RepeatRule.WEEKDAYS)
 ) + DayOfWeek.entries.map { RepeatRule(setOf(it)) }

@@ -5,6 +5,7 @@ import io.github.ezio4518.questline.core.data.Snapshot
 import io.github.ezio4518.questline.core.model.ChecklistItem
 import io.github.ezio4518.questline.core.model.PushEvent
 import io.github.ezio4518.questline.core.model.TaskId
+import io.github.ezio4518.questline.core.model.TaskStatus
 import io.github.ezio4518.questline.core.rules.TaskDetails
 import io.github.ezio4518.questline.core.rules.details
 import io.github.ezio4518.questline.core.rules.of
@@ -14,7 +15,7 @@ import kotlinx.datetime.LocalDate
 
 @Immutable
 sealed interface DetailsState {
-    /** The task was deleted. */
+    /** The task was deleted or let go. */
     data object Gone : DetailsState
 
     /**
@@ -33,7 +34,8 @@ sealed interface DetailsState {
 
 internal fun detailsState(id: TaskId, snapshot: Snapshot, pushes: List<PushEvent>): DetailsState {
     val (state, now) = snapshot
-    val task = state.tasks.find { it.id == id } ?: return DetailsState.Gone
+    val task = state.tasks.find { it.id == id }?.takeIf { it.status !is TaskStatus.Dropped }
+        ?: return DetailsState.Gone
     return DetailsState.Shown(
         today = now.today,
         task = task.toRowState(now.today),

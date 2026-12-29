@@ -66,8 +66,17 @@ sealed interface Command {
     /** Final Boss: "Let it go". */
     data class LetGo(override val id: TaskId) : OnOpenTask
 
-    /** A drag inside one day. The task lands below [below], or on top when that is null. */
-    data class Move(override val id: TaskId, val tier: Tier, val below: TaskId?) : OnOpenTask
+    /**
+     * A drag inside one day. The task lands below [below], or on top when that is null.
+     *
+     * @property isStep one step without a drag, so somebody may not see it. No rule looks at it.
+     */
+    data class Move(
+        override val id: TaskId,
+        val tier: Tier,
+        val below: TaskId?,
+        val isStep: Boolean = false
+    ) : OnOpenTask
 
     /**
      * @property change gets the newest details, so it can't take back what another surface changed.
@@ -108,6 +117,7 @@ data class TaskDetails(
     internal fun problem(): Refusal? = when {
         title.isBlank() -> Refusal.TITLE_BLANK
         title.length > Task.MAX_TITLE_LENGTH -> Refusal.TITLE_TOO_LONG
+        notes.orEmpty().length > Task.MAX_NOTES_LENGTH -> Refusal.NOTES_TOO_LONG
         estimateMin != null && estimateMin !in Task.MIN_ESTIMATE_MIN..Task.MAX_ESTIMATE_MIN ->
             Refusal.ESTIMATE_OUT_OF_RANGE
 
