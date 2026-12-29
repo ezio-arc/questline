@@ -15,6 +15,7 @@ import io.github.ezio4518.questline.core.analytics.Permission
 import io.github.ezio4518.questline.core.analytics.PermissionAnswers
 import io.github.ezio4518.questline.core.analytics.offerAnswered
 import io.github.ezio4518.questline.core.data.CalendarFeed
+import io.github.ezio4518.questline.core.data.LoginItem
 import io.github.ezio4518.questline.core.data.NoticeCare
 import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.data.RemoteStops
@@ -76,6 +77,7 @@ private class QuestlineOnMac(private val koin: Koin) {
     private val calendar: CalendarAccessOnMac = koin.get()
     private val notices: NoticesOnMac = koin.get()
     private val noticeCare: NoticeCare = koin.get()
+    private val loginItem: LoginItem = koin.get()
     private val answers: PermissionAnswers = koin.get()
     private val analytics: AnalyticsTracker = koin.get()
     private val noticeProblem = noticeCare.problems(quests, repository)
@@ -141,6 +143,7 @@ private class QuestlineOnMac(private val koin: Koin) {
         sync.refresh()
         noticeCare.check()
         calendar.check()
+        loginItem.check()
     }
 
     private fun follow(answer: NoticeAnswer) {
