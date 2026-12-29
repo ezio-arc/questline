@@ -2,4 +2,8 @@ root = true
 
 [*.{kt,kts}]
 ktlint_code_style = android_studio
+max_line_length = 100
+# These two came with a newer ktlint. The code was written without them.
+ktlint_standard_blank-line-between-when-conditions = disabled
+ktlint_standard_mixed-condition-operators = disabled
 ktlint_function_naming_ignore_when_annotated_with = Composable

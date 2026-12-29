@@ -5,7 +5,7 @@ import android.view.accessibility.AccessibilityManager
 import android.view.accessibility.AccessibilityManager.TouchExplorationStateChangeListener
 
 /** Whether the user finds things by touch, as with TalkBack. It calls [onChange] on every switch. */
-internal class TouchWatch(context: Context, private val onChange: () -> Unit) {
+internal class TouchWatch(context: Context, onChange: () -> Unit) {
     private val manager = context.getSystemService(AccessibilityManager::class.java)
     private val listener = TouchExplorationStateChangeListener { onChange() }
 

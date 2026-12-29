@@ -13,27 +13,33 @@ import io.github.ezio4518.questline.feature.components.QuickAddInput
 import io.github.ezio4518.questline.feature.components.theme.Spacing
 import kotlinx.datetime.LocalDate
 
-/** The quick-add line above the keyboard, which opens with it. */
+/**
+ * The quick-add line above the keyboard, which opens with it.
+ *
+ * @param takesKeyboard turns true each time the user can start to type.
+ * @param onLeave a tap beside the form, which is easily an accident.
+ */
 @Composable
 internal fun PanelQuickAdd(
     draft: QuickAddInput,
     today: LocalDate,
     onDraftChange: (QuickAddInput?) -> Unit,
     onAdd: (QuickAdd) -> Unit,
+    onLeave: () -> Unit,
+    takesKeyboard: Boolean,
     modifier: Modifier = Modifier
 ) {
     val focus = remember { FocusRequester() }
-    val cancel = { onDraftChange(null) }
-    PanelSheet(cancel, modifier) {
+    PanelSheet(onLeave, modifier) {
         QuickAddForm(
             input = draft,
             today = today,
             onInputChange = onDraftChange,
             onAdd = onAdd,
-            onCancel = cancel,
+            onCancel = { onDraftChange(null) },
             modifier = Modifier.padding(vertical = Spacing.l),
             fieldModifier = Modifier.focusRequester(focus)
         )
-        LaunchedEffect(Unit) { focus.requestFocus() }
+        LaunchedEffect(takesKeyboard) { if (takesKeyboard) focus.requestFocus() }
     }
 }

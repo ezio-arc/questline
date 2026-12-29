@@ -10,6 +10,7 @@ object NoticeTexts {
     const val REMINDERS = "Reminders"
     const val PANEL = "Edge panel stopped"
     const val PANEL_STOPPED = "Panel got switched off by your phone. Fix it?"
+    const val PANEL_WORKS = "The panel works again. Open the app to get it back."
     const val FIX = "Fix"
     const val EVENTS = "Before a meeting"
     const val CALENDAR = "Calendar stopped"

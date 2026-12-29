@@ -34,6 +34,7 @@ class CatchUpViewModelTest {
     private val clock = FakeClock(Instant.parse("2026-12-24T10:00:00Z"))
     private lateinit var quests: Quests
     private lateinit var missed: MissedDays
+    private val shown = mutableListOf<Pair<Int, Int>>()
 
     @BeforeTest
     fun setMain() = Dispatchers.setMain(main)
@@ -57,7 +58,8 @@ class CatchUpViewModelTest {
     }
 
     private fun TestScope.open(): CatchUpViewModel {
-        val viewModel = CatchUpViewModel(quests, missed, main)
+        val viewModel =
+            CatchUpViewModel(quests, missed, { days, tasks -> shown += days to tasks }, main)
         backgroundScope.launch { viewModel.state.collect() }
         runCurrent()
         return viewModel
@@ -84,6 +86,18 @@ class CatchUpViewModelTest {
             "2026-12-25" to listOf("Call mum")
         )
         assertEquals(expected, open().titles)
+    }
+
+    @Test
+    fun itIsCountedOnceAndOnlyWhenTheUserSeesIt() = runAfter(days = 5) {
+        val catchUp = open()
+        assertEquals(emptyList(), shown)
+
+        catchUp.shown()
+        catchUp.shown()
+        runCurrent()
+
+        assertEquals(listOf(4 to 3), shown)
     }
 
     @Test

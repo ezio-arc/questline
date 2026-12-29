@@ -1,20 +1,32 @@
 package io.github.ezio4518.questline.logging
 
-private const val MAX_CAUSES = 10
+import java.util.Collections
+import java.util.IdentityHashMap
+
+/** Also ends the copy of an exception that names itself as its cause. */
+private const val MAX_EXCEPTIONS = 20
 
 /** What went wrong and where, without the messages, because those can repeat a task title. */
 internal fun Throwable.stackWithoutMessages(): String =
-    causes().joinToString("\nCaused by: ") { cause ->
-        (listOf(cause.javaClass.name) + cause.stackTrace.map { "    at $it" }).joinToString("\n")
-    }
+    withoutMessages().stackTraceToString().trimEnd()
 
 /** The same for a report that needs a [Throwable]. Its message is only the type. */
-internal fun Throwable.withoutMessages(): Throwable =
-    causes().toList().foldRight(null as Throwable?) { crash, cause ->
-        CrashWithoutMessage(crash.javaClass.name, cause).apply { stackTrace = crash.stackTrace }
-    } ?: this
+internal fun Throwable.withoutMessages(): Throwable = if (this is CrashWithoutMessage) {
+    this
+} else {
+    copy(Collections.newSetFromMap(IdentityHashMap())) ?: this
+}
 
-private class CrashWithoutMessage(type: String, cause: Throwable?) : Exception(type, cause)
+internal class CrashWithoutMessage(private val type: String, cause: Throwable? = null) :
+    Exception(type, cause) {
+    override fun toString(): String = type
+}
 
-private fun Throwable.causes(): Sequence<Throwable> =
-    generateSequence(this) { it.cause }.take(MAX_CAUSES)
+/** @return null for one that is in [copied] already. */
+private fun Throwable.copy(copied: MutableSet<Throwable>): Throwable? {
+    if (copied.size == MAX_EXCEPTIONS || !copied.add(this)) return null
+    val copy = CrashWithoutMessage(javaClass.name, cause?.copy(copied))
+    copy.stackTrace = stackTrace
+    suppressed.mapNotNull { it.copy(copied) }.forEach(copy::addSuppressed)
+    return copy
+}

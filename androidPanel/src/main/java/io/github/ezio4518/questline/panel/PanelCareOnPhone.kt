@@ -1,11 +1,14 @@
 package io.github.ezio4518.questline.panel
 
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import android.view.accessibility.AccessibilityManager
+import android.widget.Toast
 import io.github.ezio4518.questline.core.analytics.Permission
 import io.github.ezio4518.questline.core.analytics.PermissionAnswers
 import io.github.ezio4518.questline.core.data.PanelCare
@@ -13,6 +16,7 @@ import io.github.ezio4518.questline.core.data.RemoteStops
 import io.github.ezio4518.questline.core.data.Stoppable
 import io.github.ezio4518.questline.core.model.PanelHealth
 import io.github.ezio4518.questline.core.model.PhoneBrand
+import io.github.ezio4518.questline.core.words.PanelTexts
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -43,10 +47,12 @@ class PanelCareOnPhone(
 
     override fun check() {
         val power = context.getSystemService(PowerManager::class.java)
+        val accessibility = context.getSystemService(AccessibilityManager::class.java)
         val health = current.updateAndGet {
             it.copy(
                 isAllowed = context.canShowPanel(),
-                isSpared = power.isIgnoringBatteryOptimizations(context.packageName)
+                isSpared = power.isIgnoringBatteryOptimizations(context.packageName),
+                isFoundByTouch = accessibility.isTouchExplorationEnabled
             )
         }
         answers.found(Permission.OVERLAY, health.isAllowed)
@@ -60,7 +66,7 @@ class PanelCareOnPhone(
 
     /** The page of the app. Its battery setting is there on every brand, unlike a page of its own. */
     override fun openBatterySettings() {
-        current.update { it.copy(wasStopped = false) }
+        current.update { it.copy(wasStopped = false, isBeingFixed = true) }
         answers.asked(Permission.BATTERY)
         open(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
     }
@@ -69,6 +75,10 @@ class PanelCareOnPhone(
 
     private fun open(screen: String) {
         val intent = Intent(screen, Uri.fromParts("package", context.packageName, null))
-        context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        try {
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(context, PanelTexts.NO_SETTING, Toast.LENGTH_LONG).show()
+        }
     }
 }

@@ -5,6 +5,7 @@ import io.github.ezio4518.questline.core.model.Ritual
 import io.github.ezio4518.questline.core.rules.Notice
 import io.github.ezio4518.questline.core.words.CalendarTexts
 import io.github.ezio4518.questline.core.words.NoticeTexts
+import io.github.ezio4518.questline.core.words.PanelTexts
 import io.github.ezio4518.questline.core.words.Words
 import io.github.ezio4518.questline.core.words.text
 
@@ -56,12 +57,17 @@ internal fun Words.card(notice: Notice): NoticeCard {
             buttons = listOf(NoticeButton(NoticeAction.OPEN, NoticeTexts.RECONNECT))
         )
 
-        Notice.PanelStopped -> NoticeCard(
+        is Notice.PanelStopped -> NoticeCard(
             notice = notice,
             kindName = name,
-            title = NoticeTexts.PANEL,
-            text = NoticeTexts.PANEL_STOPPED,
-            buttons = listOf(NoticeButton(NoticeAction.OPEN, NoticeTexts.FIX))
+            title = if (notice.isOverAgain) PanelTexts.TITLE else NoticeTexts.PANEL,
+            text = if (notice.isOverAgain) NoticeTexts.PANEL_WORKS else NoticeTexts.PANEL_STOPPED,
+            buttons = listOf(
+                NoticeButton(
+                    NoticeAction.OPEN,
+                    if (notice.isOverAgain) PanelTexts.OPEN_APP else NoticeTexts.FIX
+                )
+            )
         )
     }
 }

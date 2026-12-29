@@ -3,12 +3,15 @@ package io.github.ezio4518.questline.core.analytics
 import io.github.ezio4518.questline.core.data.CalendarState
 import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.model.CalendarId
+import io.github.ezio4518.questline.core.model.CalendarProblem
 import io.github.ezio4518.questline.core.model.CalendarSnapshot
+import io.github.ezio4518.questline.core.model.Intro
 import io.github.ezio4518.questline.core.model.IntroStep
 import io.github.ezio4518.questline.core.model.PanelProblem
 import io.github.ezio4518.questline.core.model.PhoneBrand
 import io.github.ezio4518.questline.core.model.Ritual
 import io.github.ezio4518.questline.core.model.Task
+import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.Tier
 import io.github.ezio4518.questline.core.model.WordingMode
 import io.github.ezio4518.questline.core.rules.Command
@@ -28,6 +31,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AnalyticsTrackerTest {
@@ -62,6 +66,13 @@ class AnalyticsTrackerTest {
         send(command)
         return tracked.toList()
     }
+
+    private suspend fun TestScope.sleep() {
+        clock.instant += 1.days
+        send(Command.OpenApp)
+    }
+
+    private val pushes get() = tracked.filter { it.startsWith("task_pushed") }
 
     @Test
     fun anAddedTaskIsCountedWithoutItsTitle() = runTracked {
@@ -101,8 +112,53 @@ class AnalyticsTrackerTest {
 
         assertEquals(
             listOf(
-                "onboarding_step {step=phone, action=done}",
-                "onboarding_step {step=first_task, action=skipped}"
+                "onboarding_step {step=phone, action=done, repeated=false}",
+                "onboarding_step {step=first_task, action=skipped, repeated=false}"
+            ),
+            tracked
+        )
+    }
+
+    @Test
+    fun aSecondLookAtThePagesIsToldApart() = runTracked {
+        settings.update { it.copy(intro = Intro.OPEN_AGAIN) }
+
+        tracker.introStepLeft(IntroStep.TIERS, isDone = true)
+
+        assertEquals(listOf("onboarding_step {step=tiers, action=done, repeated=true}"), tracked)
+    }
+
+    @Test
+    fun aCopyIsATaskOfItsOwn() = runTracked {
+        val task = add("Gym !")
+
+        assertEquals(
+            listOf("task_created {surface=app, tier=main, parsed_tokens_count=0}"),
+            trackedBy(Command.Duplicate(task.id))
+        )
+    }
+
+    @Test
+    fun catchUpIsCountedWhenTheUserSeesItAndNotWhenTheDayOpens() = runTracked {
+        add("Gym")
+        clock.instant += 5.days
+        assertEquals(emptyList(), trackedBy(Command.OpenApp).filter { it.startsWith("catchup") })
+        tracked.clear()
+
+        tracker.catchUpShown(missedDays = 4, tasks = 1)
+
+        assertEquals(listOf("catchup_shown {days_missed=4, items_count=1}"), tracked)
+    }
+
+    @Test
+    fun theAnswerToAnOfferIsCounted() = runTracked {
+        tracker.offerAnswered(Permission.OVERLAY, isWanted = false)
+        tracker.offerAnswered(Permission.CALENDAR, isWanted = true)
+
+        assertEquals(
+            listOf(
+                "offer_answered {permission=overlay, action=not_now}",
+                "offer_answered {permission=calendar, action=turn_on}"
             ),
             tracked
         )
@@ -120,16 +176,12 @@ class AnalyticsTrackerTest {
     }
 
     @Test
-    fun theNightPushesUpToTheThirdTimeAndTheChoiceIsCountedToo() = runTracked {
-        val task = add("Gym")
+    fun theNightPushesUpToTheThirdTime() = runTracked {
+        add("Gym")
         tracked.clear()
 
-        repeat(3) {
-            clock.instant += 1.days
-            send(Command.OpenApp)
-        }
+        repeat(4) { sleep() }
 
-        val pushes = tracked.filter { it.startsWith("task_pushed") }
         assertEquals(
             listOf(
                 "task_pushed {surface=rollover, tier=side, push_count_after=1}",
@@ -138,10 +190,39 @@ class AnalyticsTrackerTest {
             ),
             pushes
         )
-        assertEquals(
-            listOf("final_boss_resolved {choice=vault}"),
-            trackedBy(Command.SendToVault(task.id))
+    }
+
+    @Test
+    fun eachChoiceAtFinalBossIsCounted() = runTracked {
+        val choices = mapOf<String, (TaskId) -> Command>(
+            "today" to { Command.DoItToday(it) },
+            "date" to { Command.PickDate(it, LocalDate(2027, 1, 20)) },
+            "vault" to { Command.SendToVault(it) },
+            "drop" to { Command.LetGo(it) }
         )
+        val tasks = choices.keys.associateWith { add("Gym") }
+        repeat(3) { sleep() }
+
+        for ((name, command) in choices) {
+            assertEquals(
+                listOf("final_boss_resolved {choice=$name}"),
+                trackedBy(command(tasks.getValue(name).id))
+            )
+        }
+    }
+
+    @Test
+    fun aTaskThatStaysAfterItsThirdPushHasNoSecondThirdOne() = runTracked {
+        val task = add("Gym")
+        repeat(3) { sleep() }
+        tracked.clear()
+
+        repeat(3) {
+            send(Command.DoItToday(task.id))
+            sleep()
+        }
+
+        assertEquals(emptyList(), pushes)
     }
 
     @Test
@@ -211,9 +292,27 @@ class AnalyticsTrackerTest {
         turn(CalendarSnapshot.Connected(emptyList()), "work", "home")
         turn(CalendarSnapshot.Connected(emptyList()), "work")
         turn(CalendarSnapshot.Off)
+        turn(CalendarSnapshot.Broken(CalendarProblem.NO_CALENDAR))
+        turn(CalendarSnapshot.Broken(CalendarProblem.NOT_ALLOWED))
 
-        val granted = "calendar_connected {state=granted, calendars_count=2}"
-        val revoked = "calendar_connected {state=revoked, calendars_count=0}"
-        assertEquals(listOf(granted, revoked), tracked)
+        assertEquals(
+            listOf(
+                "calendar_connected {state=granted, calendars_count=2}",
+                "calendar_connected {state=turned_off, calendars_count=0}",
+                "calendar_connected {state=no_calendar, calendars_count=0}",
+                "calendar_connected {state=revoked, calendars_count=0}"
+            ),
+            tracked
+        )
+    }
+
+    @Test
+    fun aPermissionThatIsGoneAtTheStartIsCounted() = runTracked {
+        val calendar =
+            MutableStateFlow(CalendarState(CalendarSnapshot.Broken(CalendarProblem.NOT_ALLOWED)))
+        tracker.watch(calendar, backgroundScope)
+        runCurrent()
+
+        assertEquals(listOf("calendar_connected {state=revoked, calendars_count=0}"), tracked)
     }
 }

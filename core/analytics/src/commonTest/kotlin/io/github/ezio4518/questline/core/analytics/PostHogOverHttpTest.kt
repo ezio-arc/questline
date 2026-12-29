@@ -160,7 +160,8 @@ class PostHogOverHttpTest {
             { throw IOException("offline") },
             { 200 to "<html>" },
             { 500 to "{}" },
-            { 200 to """{"errorsWhileComputingFlags":true,"flags":{}}""" }
+            { 200 to """{"errorsWhileComputingFlags":true,"flags":{}}""" },
+            { 200 to """{"flags":{},"quotaLimited":["feature_flags"]}""" }
         )
         for (next in answers) {
             answer = next

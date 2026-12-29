@@ -33,4 +33,28 @@ class OneWindowTest {
             assertEquals(listOf(1), manager.appTasks.map { it.taskInfo?.numActivities })
         }
     }
+
+    @Test
+    fun theLauncherOpensNoSecondWindowAboveAnotherScreen() {
+        ActivityScenario.launch<MainActivity>(Intent(context, MainActivity::class.java)).use {
+            app.waitForText("Submit visa form")
+            it.onActivity { activity ->
+                activity.startActivity(
+                    Intent(activity, ShareActivity::class.java)
+                        .setAction(Intent.ACTION_SEND)
+                        .putExtra(Intent.EXTRA_TEXT, "Call the bank")
+                )
+            }
+            app.waitForText("Call the bank")
+
+            context.startActivity(
+                context.packageManager.getLaunchIntentForPackage(context.packageName)
+            )
+            Thread.sleep(2_000)
+
+            app.waitForText("Call the bank")
+            val manager = context.getSystemService(ActivityManager::class.java)
+            assertEquals(listOf(2), manager.appTasks.map { it.taskInfo?.numActivities })
+        }
+    }
 }

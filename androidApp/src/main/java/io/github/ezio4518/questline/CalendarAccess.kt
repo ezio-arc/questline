@@ -1,8 +1,8 @@
 package io.github.ezio4518.questline
 
 import android.Manifest.permission.READ_CALENDAR
+import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.lifecycle.lifecycleScope
 import io.github.ezio4518.questline.core.analytics.Permission
 import io.github.ezio4518.questline.core.analytics.PermissionAnswers
@@ -20,6 +20,9 @@ import io.github.ezio4518.questline.system.mayReadCalendar
 import io.github.ezio4518.questline.system.openIfPossible
 import kotlinx.coroutines.launch
 
+private const val CALENDAR = "calendar"
+private const val IS_WAITING = "is_waiting"
+
 /** Asks for the calendar. Only an activity can do that, and only while it is being created. */
 internal class CalendarAccess(
     private val activity: ComponentActivity,
@@ -27,30 +30,35 @@ internal class CalendarAccess(
     private val settings: SettingsRepository,
     private val answers: PermissionAnswers
 ) : CalendarActions {
-    private var waitsForPermission = false
+    /** The user can come back from the phone's settings to an activity that was made again. */
+    private val kept = activity.keep(CALENDAR)
+    private var waitsForPermission: Boolean
+        get() = kept.getBoolean(IS_WAITING)
+        set(value) = kept.putBoolean(IS_WAITING, value)
 
-    private val question = activity.registerForActivityResult(RequestPermission()) { isGiven ->
-        val mayAskAgain = activity.shouldShowRequestPermissionRationale(READ_CALENDAR)
-        when {
-            isGiven -> turnOn()
+    private val question = PermissionQuestion(activity, READ_CALENDAR) { answer ->
+        when (answer) {
+            PermissionAnswer.GIVEN -> {
+                answers.decided(Permission.CALENDAR, isGranted = true)
+                turnOn()
+            }
 
-            mayAskAgain -> change { it.copy(isOffered = false) }
+            PermissionAnswer.REFUSED -> {
+                answers.decided(Permission.CALENDAR, isGranted = false)
+                change { it.copy(isOffered = false) }
+            }
 
-            // Android shows its question only twice. After that, only its settings are left.
-            else -> {
+            PermissionAnswer.CLOSED -> answers.closed(Permission.CALENDAR)
+
+            PermissionAnswer.NOT_SHOWN -> {
                 waitsForPermission = true
+                answers.asked(Permission.CALENDAR)
                 activity.openIfPossible(activity.appSettingsIntent())
             }
         }
-        if (isGiven || mayAskAgain) {
-            answers.decided(Permission.CALENDAR, isGiven)
-        } else {
-            answers.asked(Permission.CALENDAR)
-        }
     }
 
-    override fun connect() =
-        if (activity.mayReadCalendar()) turnOn() else question.launch(READ_CALENDAR)
+    override fun connect() = if (activity.mayReadCalendar()) turnOn() else question.ask()
 
     override fun fix(problem: CalendarProblem) = when (problem) {
         CalendarProblem.NOT_ALLOWED -> connect()

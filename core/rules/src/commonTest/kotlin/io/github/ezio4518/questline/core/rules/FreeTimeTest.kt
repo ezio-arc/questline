@@ -50,7 +50,7 @@ class FreeTimeTest {
         val at11 = LocalTime(11, 0)
         val at12 = LocalTime(12, 0)
         val table: List<Triple<String, List<EventItem>, Duration>> = listOf(
-            Triple("no events", listOf(), 10.hours),
+            Triple("no events", emptyList(), 10.hours),
             Triple("one", listOf(event(at9, at10)), 9.hours),
             Triple("two apart", listOf(event(at11, at12), event(at9, at10)), 8.hours),
             Triple("overlapping", listOf(event(at9, at11), event(at10, at12)), 7.hours),

@@ -1,6 +1,7 @@
 package io.github.ezio4518.questline.feature.rituals
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -73,6 +74,8 @@ fun CatchUpRoute(
     modifier: Modifier = Modifier
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val hasTasks = state?.days?.isNotEmpty() == true
+    LaunchedEffect(viewModel, hasTasks) { if (hasTasks) viewModel.shown() }
     state?.let {
         CatchUpScreen(
             state = it,

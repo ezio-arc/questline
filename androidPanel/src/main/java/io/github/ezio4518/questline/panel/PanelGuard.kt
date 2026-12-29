@@ -19,11 +19,11 @@ internal class PanelGuard(
     private val scope: CoroutineScope,
     private val care: PanelCareOnPhone,
     private val analytics: AnalyticsTracker,
-    private val onPermissionGone: () -> Unit
+    onPermissionGone: () -> Unit
 ) {
-    private val life = PanelLife(context)
+    private val life = panelLife(context)
     private val permission = PermissionWatch(context) {
-        end()
+        end(isPaused = false)
         onPermissionGone()
         report(PanelProblem.NOT_ALLOWED)
     }
@@ -33,17 +33,21 @@ internal class PanelGuard(
         permission.start()
         PanelCheck.schedule(context)
         scope.launch {
-            val problem = withContext(Dispatchers.IO) { life.begin() }
+            val problem = withContext(Dispatchers.IO) { life.begin(userIsHere) }
             // When the panel came back by itself, there is nothing that the user has to do.
             if (userIsHere && problem == PanelProblem.STOPPED) care.phoneStoppedIt()
             problem?.let(::report)
         }
     }
 
-    /** The user ends the panel. Without this call, the next start takes it for a problem. */
-    fun end() {
+    /**
+     * Without this call, the next start takes the end for a problem.
+     *
+     * @param isPaused we end the panel for everybody, and not the user.
+     */
+    fun end(isPaused: Boolean) {
         permission.stop()
-        life.end()
+        if (isPaused) life.pause() else life.end()
     }
 
     /** A service in the foreground alone has another number. */

@@ -16,6 +16,7 @@ private const val TASK = "task"
 private const val RITUAL = "ritual"
 private const val NOTICE = "notice"
 private const val PUSH = "push"
+private const val TODAY = "today"
 
 /** The ways into the app from outside of it. [MainActivity] reads them with the values below. */
 internal class LinksToApp(private val context: Context) : NoticeLinks {
@@ -25,7 +26,7 @@ internal class LinksToApp(private val context: Context) : NoticeLinks {
         is Notice.LockIn -> context.appIntent().putExtra(RITUAL, Ritual.LOCK_IN.name)
         is Notice.WrapUp -> context.appIntent().putExtra(RITUAL, Ritual.WRAP_UP.name)
         is Notice.EventSoon -> eventIntent(notice.event)
-        is Notice.FinalBoss, Notice.CalendarBroken, Notice.PanelStopped -> context.appIntent()
+        is Notice.FinalBoss, Notice.CalendarBroken, is Notice.PanelStopped -> context.appIntent()
     }.putExtra(NOTICE, notice.kind.name)
 
     override fun toPush(id: TaskId): Intent = context.appIntent(id).setAction(PUSH)
@@ -33,7 +34,8 @@ internal class LinksToApp(private val context: Context) : NoticeLinks {
 
 /** The ways out of the edge panel. */
 internal class LinksFromPanel(private val context: Context) : PanelLinks {
-    override fun intentFor(task: TaskId?): Intent = context.appIntent(task)
+    override fun intentFor(task: TaskId?): Intent =
+        context.appIntent(task).putExtra(TODAY, task == null)
 
     override fun open(event: EventLink) = context.openIfPossible(eventIntent(event))
 
@@ -44,7 +46,13 @@ internal class LinksFromPanel(private val context: Context) : PanelLinks {
 internal fun Context.appIntent(task: TaskId? = null): Intent =
     Intent(this, MainActivity::class.java).putExtra(TASK, task?.value)
 
+/** Recents starts the app with the old intent, which the user followed before. */
+internal val Intent.isFromHistory: Boolean
+    get() = flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+
 internal val Intent.task: TaskId? get() = getStringExtra(TASK)?.let(::TaskId)
+
+internal val Intent.asksForToday: Boolean get() = getBooleanExtra(TODAY, false)
 
 internal val Intent.asksForPush: Boolean get() = action == PUSH
 

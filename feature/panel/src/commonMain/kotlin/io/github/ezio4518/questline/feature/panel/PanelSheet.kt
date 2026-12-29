@@ -16,8 +16,13 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
 
 private const val SCRIM = 0.6f
+
+/** Keeps a screen reader away from what a [PanelSheet] covers, as the sheet does with fingers. */
+internal fun Modifier.unreadWhile(isCovered: Boolean): Modifier =
+    if (isCovered) clearAndSetSemantics {} else this
 
 /**
  * A sheet inside the panel. Android opens the usual sheets and dialogs only above a screen of the

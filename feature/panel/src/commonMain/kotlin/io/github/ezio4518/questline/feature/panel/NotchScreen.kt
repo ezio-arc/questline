@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -20,7 +19,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,15 +38,16 @@ import io.github.ezio4518.questline.core.model.Area
 import io.github.ezio4518.questline.core.model.EventLink
 import io.github.ezio4518.questline.core.rules.QuickAdd
 import io.github.ezio4518.questline.core.words.PanelTexts
-import io.github.ezio4518.questline.core.words.countdownText
 import io.github.ezio4518.questline.core.words.longText
+import io.github.ezio4518.questline.feature.components.CalendarNotice
+import io.github.ezio4518.questline.feature.components.Cheer
+import io.github.ezio4518.questline.feature.components.CheerHost
 import io.github.ezio4518.questline.feature.components.LocalRowCursor
 import io.github.ezio4518.questline.feature.components.ProgressRing
 import io.github.ezio4518.questline.feature.components.QuestlineIcons
 import io.github.ezio4518.questline.feature.components.QuickAddBar
 import io.github.ezio4518.questline.feature.components.QuickAddInput
 import io.github.ezio4518.questline.feature.components.RowCursor
-import io.github.ezio4518.questline.feature.components.SmallRing
 import io.github.ezio4518.questline.feature.components.TaskAction
 import io.github.ezio4518.questline.feature.components.UpNextChip
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
@@ -57,6 +56,7 @@ import io.github.ezio4518.questline.feature.components.theme.brandColorScheme
 import io.github.ezio4518.questline.feature.prompts.Prompt
 import io.github.ezio4518.questline.feature.prompts.PromptAnswer
 import io.github.ezio4518.questline.feature.today.TodayState
+import kotlinx.coroutines.flow.Flow
 
 private val SIDE_WIDTH = 248.dp
 
@@ -64,22 +64,14 @@ private val SIDE_WIDTH = 248.dp
 private const val EARS_GONE = 0.25f
 private const val DAY_COMES = 0.4f
 
-/** What is seen beside the closed notch. */
-@Immutable
-data class Ears(val done: Int, val total: Int, val countdown: String?)
-
-/** Null when there is nothing to say, so that the notch looks like any other. */
-fun TodayState.ears(): Ears? {
-    val countdown = upNext?.let { countdownText(it.untilStart) }
-    return Ears(mainDone, mainTotal, countdown).takeIf { mainTotal > 0 || countdown != null }
-}
-
 /**
  * The day out of the notch of a Mac. It fills a window of the size [NOTCH_PANEL] at the top of the
  * screen, and everything around the panel stays clear.
  *
  * @param openness the same as in [PanelScreen].
  * @param ears null to show nothing beside the closed notch.
+ * @param isOpen false from the moment in which the panel starts to close.
+ * @param onDraftLeave the same as in [PanelScreen].
  */
 @Composable
 fun NotchScreen(
@@ -89,8 +81,11 @@ fun NotchScreen(
     today: TodayState?,
     prompt: Prompt?,
     draft: QuickAddInput?,
+    isOpen: Boolean,
+    cheers: Flow<Cheer>,
     onAnswer: (PromptAnswer) -> Unit,
     onDraftChange: (QuickAddInput?) -> Unit,
+    onDraftLeave: () -> Unit,
     onAdd: (QuickAdd) -> Unit,
     onAction: (TaskAction) -> Unit,
     onAppOpen: () -> Unit,
@@ -98,43 +93,63 @@ fun NotchScreen(
     modifier: Modifier = Modifier,
     messageBar: @Composable () -> Unit = {}
 ) {
-    Box(modifier.fillMaxSize().shapedBy(place, ears, openness)) {
+    var chosenArea by rememberSaveable { mutableStateOf<Area?>(null) }
+    val area = chosenArea.takeIf { today?.isEmpty == false }
+    val cursor = remember { RowCursor() }
+    val isAsked = draft != null || prompt != null
+    val isFree = isOpen && !isAsked
+    LaunchedEffect(isFree) { if (isFree) cursor.listen() else cursor.pause() }
+    Box(modifier.fillMaxSize()) {
+        if (place.reducesMotion) ClosedNotch(place, ears)
+        Box(Modifier.fillMaxSize().shapedBy(place, ears, openness)) {
+            CompositionLocalProvider(LocalRowCursor provides cursor) {
+                CheerHost(cheers, Modifier.fillMaxSize().fadedIn(openness)) {
+                    if (today != null) {
+                        Day(
+                            today = today,
+                            area = area,
+                            onAreaChoose = { chosenArea = it },
+                            place = place,
+                            onAction = onAction,
+                            onAppOpen = onAppOpen,
+                            onEventOpen = onEventOpen,
+                            modifier = Modifier
+                                .givesKeysBackTo(cursor, isFree)
+                                .unreadWhile(isCovered = isAsked)
+                        ) {
+                            messageBar()
+                            AddRow(
+                                onAdd = { onDraftChange(QuickAddInput(area = area)) },
+                                onAppOpen = onAppOpen
+                            )
+                        }
+                        if (draft != null) {
+                            PanelQuickAdd(
+                                draft = draft,
+                                today = today.date,
+                                onDraftChange = onDraftChange,
+                                onAdd = onAdd,
+                                onLeave = onDraftLeave,
+                                takesKeyboard = isOpen,
+                                modifier = Modifier.inside(place)
+                            )
+                        }
+                    }
+                    if (prompt != null) PanelPrompt(prompt, onAnswer, Modifier.inside(place))
+                }
+            }
+        }
         if (ears != null && place.notch != null) {
             EarsRow(ears, place.notch, Modifier.align(Alignment.TopCenter).fadedOut(openness))
         }
-        var chosenArea by rememberSaveable { mutableStateOf<Area?>(null) }
-        val area = chosenArea.takeIf { today?.isEmpty == false }
-        val cursor = remember { RowCursor() }
-        CompositionLocalProvider(LocalRowCursor provides cursor) {
-            Box(Modifier.fillMaxSize().fadedIn(openness)) {
-                if (today != null) {
-                    Day(today, area, { chosenArea = it }, place, onAction, onEventOpen) {
-                        messageBar()
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            QuickAddBar(
-                                onClick = { onDraftChange(QuickAddInput(area = area)) },
-                                modifier = Modifier.weight(1f)
-                            )
-                            IconButton(onClick = onAppOpen) {
-                                Icon(QuestlineIcons.OpenApp, PanelTexts.OPEN_APP)
-                            }
-                        }
-                    }
-                    val isFree = draft == null && prompt == null
-                    LaunchedEffect(isFree) { if (isFree) cursor.listen() else cursor.pause() }
-                    if (draft != null) {
-                        PanelQuickAdd(
-                            draft,
-                            today.date,
-                            onDraftChange,
-                            onAdd,
-                            Modifier.inside(place)
-                        )
-                    }
-                }
-                if (prompt != null) PanelPrompt(prompt, onAnswer, Modifier.inside(place))
-            }
-        }
+    }
+}
+
+@Composable
+private fun AddRow(onAdd: () -> Unit, onAppOpen: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        QuickAddBar(onClick = onAdd, modifier = Modifier.weight(1f))
+        IconButton(onClick = onAppOpen) { Icon(QuestlineIcons.OpenApp, PanelTexts.OPEN_APP) }
     }
 }
 
@@ -150,6 +165,14 @@ fun NotchTheme(content: @Composable () -> Unit) {
     }
 }
 
+/** Stays while the open panel fades in above it. */
+@Composable
+private fun ClosedNotch(place: NotchPlace, ears: Ears?) {
+    if (place.notch == null) return
+    Box(Modifier.fillMaxSize().shapedBy(place.copy(reducesMotion = false), ears) { 0f })
+}
+
+@Composable
 private fun Modifier.shapedBy(place: NotchPlace, ears: Ears?, openness: () -> Float): Modifier {
     val closed = when (val notch = place.notch) {
         null -> NOTCH_PANEL
@@ -158,14 +181,14 @@ private fun Modifier.shapedBy(place: NotchPlace, ears: Ears?, openness: () -> Fl
     return graphicsLayer {
         val open = openness()
         // The notch is always there. A card, or a panel that may not grow, comes in by fading.
-        alpha = if (place.notch == null) open else 1f
+        alpha = if (place.notch == null || place.reducesMotion) open else 1f
         clip = true
         shape = NotchShape(
             closed = closed,
             hangs = place.notch != null,
-            openness = if (place.reducesMotion && open > 0f) 1f else open
+            openness = if (place.reducesMotion) 1f else open
         )
-    }.background(Color.Black)
+    }.background(MaterialTheme.colorScheme.background)
 }
 
 private fun Modifier.fadedOut(openness: () -> Float) =
@@ -182,31 +205,6 @@ private val NotchPlace.top: Dp get() = notch?.height ?: Spacing.s
 
 private val NotchPlace.side: Dp get() = if (notch == null) Spacing.s else SHOULDER
 
-@Composable
-private fun EarsRow(ears: Ears, notch: DpSize, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier
-            .size(notch.width + NOTCH_EAR * 2, notch.height)
-            .padding(horizontal = Spacing.l),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (ears.total > 0) {
-            SmallRing(ears.done, ears.total)
-            Spacer(Modifier.width(Spacing.s))
-            Text("${ears.done}/${ears.total}", style = MaterialTheme.typography.bodySmall)
-        }
-        Spacer(Modifier.weight(1f))
-        ears.countdown?.let {
-            Text(
-                text = it,
-                color = MaterialTheme.colorScheme.primary,
-                maxLines = 1,
-                style = MaterialTheme.typography.bodySmall
-            )
-        }
-    }
-}
-
 /** The day itself on the left, near the way of the pointer, and its tasks on the right. */
 @Composable
 private fun Day(
@@ -215,11 +213,13 @@ private fun Day(
     onAreaChoose: (Area?) -> Unit,
     place: NotchPlace,
     onAction: (TaskAction) -> Unit,
+    onAppOpen: () -> Unit,
     onEventOpen: (EventLink) -> Unit,
+    modifier: Modifier = Modifier,
     bottom: @Composable () -> Unit
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .inside(place)
             .fillMaxSize()
             .padding(start = Spacing.m, end = Spacing.m),
@@ -233,6 +233,7 @@ private fun Day(
             verticalArrangement = Arrangement.spacedBy(Spacing.m)
         ) {
             Header(today)
+            today.calendarProblem?.let { CalendarNotice(it, onClick = onAppOpen) }
             today.upNext?.let { UpNextChip(it, onEventOpen) }
             Spacer(Modifier.weight(1f))
             bottom()

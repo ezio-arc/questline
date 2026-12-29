@@ -69,6 +69,26 @@ class NotchIntentTest {
         assertIs<NotchIntent.Closed>(at(5_450, AWAY))
     }
 
+    /** The time before the typing doesn't count. */
+    @Test
+    fun typingStartsTheCountAnew() {
+        intent = NotchIntent.Open(wasInside = true)
+        at(0, AWAY)
+        isBusy = true
+        at(200, AWAY)
+        isBusy = false
+        assertIs<NotchIntent.Open>(at(5_000, AWAY))
+        assertIs<NotchIntent.Closed>(at(5_350, AWAY))
+    }
+
+    @Test
+    fun aPressStartsTheCountAnew() {
+        intent = NotchIntent.Open(wasInside = true)
+        at(0, AWAY)
+        at(200, AWAY.copy(isPressed = true))
+        assertIs<NotchIntent.Open>(at(5_000, AWAY))
+    }
+
     @Test
     fun staysOpenWhileATaskIsDraggedOut() {
         intent = NotchIntent.Open(wasInside = true)

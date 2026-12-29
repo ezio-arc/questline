@@ -20,6 +20,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.ezio4518.questline.core.data.SettingsRepository
 import io.github.ezio4518.questline.core.data.StopSource
@@ -148,6 +149,23 @@ class PanelFlowTest {
     }
 
     @Test
+    fun theAnswerOnTheScreenOfThePhoneIsCountedOnTheWayBack() {
+        allow(isAllowed = false)
+        shell("logcat -c")
+        app.waitForText(OFFER)
+        app.onNodeWithText("Turn on").performClick()
+        waitFor { app.activity.lifecycle.currentState == Lifecycle.State.CREATED }
+        allow(isAllowed = true)
+        shell("input keyevent KEYCODE_BACK")
+
+        waitFor { isRunning() }
+        waitFor {
+            shell("logcat -d -s QuestlineEvents").lines()
+                .count { "permission_result {permission=overlay, granted=true}" in it } == 1
+        }
+    }
+
+    @Test
     fun aHandleOnTheLeftIsPulledToTheRight() {
         allow(isAllowed = true)
         turn(isOn = true, handle = HandleSettings(side = PanelSide.LEFT))
@@ -185,7 +203,7 @@ class PanelFlowTest {
         runBlocking {
             GlobalContext.get().get<SettingsRepository>().update { it.copy(panel = settings) }
         }
-        waitFor { isRunning() && !handleIsHidden() && !keyboardIsAboveTheHandle() }
+        waitFor { isRunning() && !handleIsHidden() }
         app.runOnUiThread {
             val window = app.activity.window
             WindowCompat.getInsetsController(window, window.decorView)

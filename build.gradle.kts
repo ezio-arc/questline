@@ -13,6 +13,16 @@ plugins {
     alias(libs.plugins.ksp) apply false
     alias(libs.plugins.room) apply false
     alias(libs.plugins.paparazzi) apply false
-    alias(libs.plugins.ktlint) apply false
     alias(libs.plugins.detekt) apply false
+    alias(libs.plugins.ktlint)
+}
+
+// The scripts of the root and the plugins in build-logic belong to no module.
+ktlint {
+    version = libs.versions.ktlint
+}
+listOf("ktlintCheck", "ktlintFormat").forEach { name ->
+    tasks.named(name) {
+        dependsOn(gradle.includedBuild("build-logic").task(":convention:$name"))
+    }
 }

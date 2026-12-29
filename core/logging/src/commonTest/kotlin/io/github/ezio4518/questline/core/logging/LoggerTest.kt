@@ -11,11 +11,7 @@ class LoggerTest {
     private enum class Field { MOVED, TOOK_MS, CATCH_UP, LEVEL }
 
     private val entries = mutableListOf<LogEntry>()
-    private val logger = object : Logger {
-        override fun log(entry: LogEntry) {
-            entries += entry
-        }
-    }
+    private val logger = Logger { entries += it }
 
     @Test
     fun textHoldsTheEventThenItsFieldsInOrder() {
@@ -51,11 +47,13 @@ class LoggerTest {
     }
 
     @Test
-    fun errorKeepsItsCause() {
+    fun aWarningAndAnErrorKeepTheirCause() {
         val cause = IllegalStateException()
 
+        logger.warn(Event.PULL_FAILED, cause)
         logger.error(Event.PULL_FAILED, cause)
 
-        assertSame(cause, entries.single().cause)
+        assertEquals(2, entries.size)
+        entries.forEach { assertSame(cause, it.cause) }
     }
 }

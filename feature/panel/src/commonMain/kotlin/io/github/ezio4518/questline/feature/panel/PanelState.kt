@@ -5,9 +5,12 @@ import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.ezio4518.questline.core.rules.QuickAdd
 import io.github.ezio4518.questline.feature.components.QuickAddInput
+import io.github.ezio4518.questline.feature.today.TodayViewModel
 
 private const val MOVE_MS = 250
 
@@ -28,6 +31,14 @@ class PanelState(private val onShownChange: (Boolean) -> Unit, private val onOpe
     internal var goal by mutableStateOf<Goal?>(null)
         private set
 
+    /** Whether the panel has come all the way in and nobody closed it since. */
+    internal var isIn by mutableStateOf(false)
+        private set
+
+    /** Goes up each time the panel is out of sight again. */
+    internal var visits by mutableIntStateOf(0)
+        private set
+
     /** Null while nobody adds a task. It is kept when the panel closes, so no typing is lost. */
     var draft by mutableStateOf<QuickAddInput?>(null)
 
@@ -35,8 +46,19 @@ class PanelState(private val onShownChange: (Boolean) -> Unit, private val onOpe
 
     fun pull(openness: Float) {
         onShownChange(true)
+        isIn = false
+        follow(openness)
+    }
+
+    /** The finger moves the open panel. [stay] or [close] says how that ends. */
+    internal fun follow(openness: Float) {
         goal = null
         this.openness = openness.coerceIn(0f, 1f)
+    }
+
+    /** Back to where the panel was before the finger moved it. */
+    internal fun stay() {
+        goal = Goal(1f)
     }
 
     fun open() {
@@ -46,17 +68,49 @@ class PanelState(private val onShownChange: (Boolean) -> Unit, private val onOpe
     }
 
     fun close() {
-        if (draft?.isBlank == true) draft = null
+        letGo()
         goal = Goal(0f)
+    }
+
+    /** Closes without a move, for a moment in which nothing is drawn. */
+    fun hide() {
+        letGo()
+        follow(0f)
+        leaveSight()
+    }
+
+    private fun letGo() {
+        if (draft?.isBlank == true) draft = null
+        isIn = false
+    }
+
+    private fun leaveSight() {
+        visits++
+        onShownChange(false)
     }
 
     internal suspend fun moveTo(goal: Goal) {
         animate(openness, goal.openness, animationSpec = tween(MOVE_MS)) { value, _ ->
             openness = value
         }
-        if (goal.openness == 0f) onShownChange(false)
+        if (goal.openness == 0f) leaveSight() else isIn = true
     }
 
     /** Not a data class: a second one with the same number starts a move of its own. */
     internal class Goal(val openness: Float)
+}
+
+/**
+ * For Back and for a tap beside the form, which are easily an accident. Only an empty form goes
+ * away. With something typed, the panel closes around it and [close] has to keep the draft.
+ */
+internal fun PanelState.leaveForm(close: () -> Unit) {
+    if (draft?.isBlank == true) draft = null else close()
+}
+
+/** The form goes away at once. It comes back as it was when nothing could be saved. */
+internal fun PanelState.add(typed: QuickAdd, today: TodayViewModel) {
+    val form = draft
+    draft = null
+    today.add(typed, onFail = { if (draft == null) draft = form })
 }

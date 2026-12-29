@@ -12,12 +12,12 @@ private const val IGNORE_XCODE_VERSION =
 
 class KmpLibraryConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) = with(target) {
-        pluginManager.apply("org.jetbrains.kotlin.multiplatform")
-        pluginManager.apply("com.android.kotlin.multiplatform.library")
+        applyPlugin("kotlin-multiplatform")
+        applyPlugin("android-kotlin-multiplatform-library")
         // Without it, `lint` checks only the tests of a shared module and skips androidMain. It never
         // reads commonMain, where the Apple targets below already keep Android and Java APIs out.
-        pluginManager.apply("com.android.lint")
-        pluginManager.apply("questline.code.quality")
+        applyPlugin("android-lint")
+        applyPlugin("questline-code-quality")
 
         // This can only be set where withHostTest is called, so not in KmpFeatureConventionPlugin.
         val hasScreens = path.startsWith(":feature:")
@@ -39,7 +39,7 @@ class KmpLibraryConventionPlugin : Plugin<Project> {
                 compileSdk = libs.intVersion("compileSdk")
                 minSdk = libs.intVersion("minSdk")
                 compilerOptions {
-                    jvmTarget.set(JvmTarget.JVM_11)
+                    jvmTarget.set(JvmTarget.fromTarget(libs.jvmTarget.toString()))
                 }
                 withHostTest {
                     // Paparazzi looks up the font and the other resources through the R classes.
@@ -52,6 +52,7 @@ class KmpLibraryConventionPlugin : Plugin<Project> {
             }
             sourceSets.matching { it.name == "androidHostTest" }.configureEach {
                 dependencies {
+                    // kotlin("test") finds JUnit by itself on other targets, but not on this one.
                     implementation(kotlin("test-junit"))
                 }
             }

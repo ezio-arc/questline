@@ -2,6 +2,7 @@ package io.github.ezio4518.questline.feature.today
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.ezio4518.questline.core.data.CommandResult
 import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.data.Surface
 import io.github.ezio4518.questline.core.model.CalendarSnapshot
@@ -28,7 +29,11 @@ class TodayViewModel(
             todayState(state, calendar, now, name = null)
         }.asScreenState(viewModelScope, worker)
 
-    fun add(typed: QuickAdd) {
-        viewModelScope.launch { quests.send(Command.Add(typed.toNewTask()), surface) }
+    /** @param onFail nothing was saved, so what the user typed is still needed. */
+    fun add(typed: QuickAdd, onFail: () -> Unit = {}) {
+        viewModelScope.launch {
+            val result = quests.send(Command.Add(typed.toNewTask()), surface)
+            if (result is CommandResult.Failed) onFail()
+        }
     }
 }

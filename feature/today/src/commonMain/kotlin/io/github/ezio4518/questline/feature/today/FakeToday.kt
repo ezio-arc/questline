@@ -57,8 +57,10 @@ internal class FakeToday(private val now: Now) {
     }
 }
 
-/** The same day on every run, for previews and screenshots: Thursday 24 December, 1:22 pm. */
-/** Also for the pictures of the edge panel. */
+/**
+ * The same day on every run, for previews and screenshots: Thursday 24 December, 1:22 pm. Also for
+ * the pictures of the edge panel.
+ */
 fun sampleToday(): TodayState = FakeToday(sampleNow()).today
 
 /** The same, with an area for some of the tasks. */

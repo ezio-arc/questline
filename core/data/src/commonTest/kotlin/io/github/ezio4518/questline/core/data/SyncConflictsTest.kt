@@ -353,7 +353,7 @@ internal class SyncConflictsTest : SyncedPhones() {
 
         a.sync()
 
-        val expected = mapOf("PROBLEM" to "APP_TOO_OLD", "ABOUT" to "TASK")
-        assertEquals(expected, a.logger.entries.single().fields)
+        val expected = "SYNC_FAILED PROBLEM=APP_TOO_OLD ABOUT=TASK"
+        assertEquals(expected, a.logger.entries.single().text)
     }
 }

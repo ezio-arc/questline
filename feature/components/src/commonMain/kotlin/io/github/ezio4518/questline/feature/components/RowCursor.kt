@@ -41,7 +41,7 @@ private val BACK_TO_ROWS = setOf(Key.Escape, Key.DirectionUp, Key.DirectionDown)
 @Stable
 class RowCursor {
     internal var spot by mutableStateOf<RowSpot?>(null)
-    internal var isListening = false
+    internal var isListening by mutableStateOf(false)
         private set
 
     /** Goes up with each call of [listen]. */
