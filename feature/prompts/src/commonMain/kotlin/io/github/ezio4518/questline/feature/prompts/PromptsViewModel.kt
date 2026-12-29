@@ -42,7 +42,8 @@ import kotlinx.coroutines.launch
  * Carries out what the user does to a task on any screen, asks when the rules need an answer, and
  * says what happened.
  *
- * @param surface who this one speaks for. It stays silent about what another surface did.
+ * @param surface who this one speaks for. It stays silent about what another surface did. Only the
+ * app also tells about a failure of one that can't speak.
  *
  * [saved] outlives the app being closed by the system, so an open question comes back with it.
  */
@@ -93,7 +94,7 @@ class PromptsViewModel(
             is TaskAction.Push -> send(Command.Push(action.id, toMain = action.toMain))
             is TaskAction.PlanToday ->
                 viewModelScope.launch {
-                    quests.send(Command.PickDate(action.id, quests.today()), surface)
+                    quests.sendForToday(surface) { Command.PickDate(action.id, it) }
                 }
 
             is TaskAction.PickDate -> when (val date = action.date) {
@@ -112,13 +113,16 @@ class PromptsViewModel(
     fun addTask(meeting: MeetingState, isPrep: Boolean) {
         viewModelScope.launch {
             val title = if (isPrep) CalendarTexts.prep(meeting.title) else meeting.title
-            val task = NewTask(
-                details = TaskDetails(title.take(Task.MAX_TITLE_LENGTH)),
-                plannedDate = maxOf(meeting.date, quests.today()),
-                tier = if (isPrep) Tier.MAIN else Tier.SIDE,
-                linkedEventId = meeting.link.id
-            )
-            quests.send(Command.Add(task), surface)
+            quests.sendForToday(surface) { today ->
+                Command.Add(
+                    NewTask(
+                        details = TaskDetails(title.take(Task.MAX_TITLE_LENGTH)),
+                        plannedDate = maxOf(meeting.date, today),
+                        tier = if (isPrep) Tier.MAIN else Tier.SIDE,
+                        linkedEventId = meeting.link.id
+                    )
+                )
+            }
         }
     }
 
@@ -148,12 +152,7 @@ class PromptsViewModel(
     fun undo(message: Message) {
         val decision = message.undo ?: return
         forget(message)
-        viewModelScope.launch {
-            if (!quests.undo(decision, surface)) {
-                mutableMessage.value =
-                    notSaved()
-            }
-        }
+        viewModelScope.launch { quests.undo(decision, surface) }
     }
 
     /** A newer message stays. */
@@ -166,7 +165,9 @@ class PromptsViewModel(
     }
 
     private fun react(result: CommandResult) {
-        val isOurs = result.surface == surface
+        val isLeftToUs =
+            result is CommandResult.Failed && !result.surface.canSpeak && surface == Surface.APP
+        val isOurs = result.surface == surface || isLeftToUs
         val decision = (result as? CommandResult.Saved)?.decision
         val question = decision?.effects?.firstNotNullOfOrNull { it as? AskToConfirmPush }
         if (isOurs && question != null) saved[CONFIRMING] = question.id.value
