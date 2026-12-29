@@ -33,7 +33,7 @@ class AccessibilityTest {
     private fun checkAllTabs() {
         app.checkAccessibility()
         open("Upcoming")
-        app.waitForText("The next 7 days and later. Hold a task to drag it.")
+        app.waitForText("The next 7 days and later. Hold a task and drag it to another day.")
         app.checkAccessibility()
         open("The Vault")
         app.waitForText("Order protein")

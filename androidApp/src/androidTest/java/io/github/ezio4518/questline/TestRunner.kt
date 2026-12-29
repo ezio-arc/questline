@@ -2,7 +2,6 @@ package io.github.ezio4518.questline
 
 import android.app.Application
 import android.content.Context
-import android.content.ContextWrapper
 import android.content.SharedPreferences
 import androidx.test.runner.AndroidJUnitRunner
 import java.io.File
@@ -18,11 +17,13 @@ class TestRunner : AndroidJUnitRunner() {
         loader: ClassLoader,
         className: String,
         context: Context
-    ): Application = super.newApplication(loader, className, FilesOfTheTests(context))
+    ): Application = super.newApplication(loader, AppOnOwnFiles::class.java.name, context)
 }
 
-private class FilesOfTheTests(app: Context) : ContextWrapper(app) {
-    private fun ownName(name: String) = "$OF_THE_TESTS-$name"
+/** Not a wrapper around the context of the app, because Android casts that one for each receiver. */
+class AppOnOwnFiles : QuestlineApp() {
+    /** WorkManager passes a whole path, which already comes from the folder of the tests. */
+    private fun ownName(name: String) = if (File(name).isAbsolute) name else "$OF_THE_TESTS-$name"
 
     private fun ownFolder(parent: File) = File(parent, OF_THE_TESTS).apply { mkdirs() }
 
