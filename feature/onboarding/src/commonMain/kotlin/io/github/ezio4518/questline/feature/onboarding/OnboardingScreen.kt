@@ -36,8 +36,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.paneTitle
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.ezio4518.questline.core.model.AppSettings
@@ -45,11 +48,13 @@ import io.github.ezio4518.questline.core.model.IntroStep
 import io.github.ezio4518.questline.core.model.Task
 import io.github.ezio4518.questline.core.words.AccountTexts
 import io.github.ezio4518.questline.core.words.onboarding
+import io.github.ezio4518.questline.feature.components.Notice
 import io.github.ezio4518.questline.feature.components.QuestlineIcons
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.Spacing
 
-private val PICTURES = setOf(IntroStep.TIERS, IntroStep.PANEL, IntroStep.NOTCH, IntroStep.PUSHES)
+/** Too low for a field between the top, the buttons and a keyboard. */
+private val LOW = 480.dp
 
 @Composable
 fun OnboardingScreen(
@@ -58,20 +63,29 @@ fun OnboardingScreen(
     actions: OnboardingActions,
     modifier: Modifier = Modifier
 ) {
+    val words = QuestlineTheme.words
     var firstTask by rememberSaveable { mutableStateOf("") }
+    val isLow = LocalWindowInfo.current.containerDpSize.height < LOW
+    val wayOn = @Composable { modifier: Modifier ->
+        Column(
+            modifier = modifier,
+            verticalArrangement = Arrangement.spacedBy(Spacing.s),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (state.notSaved) Notice(words.notSaved, QuestlineIcons.Warning)
+            Dots(state)
+            WayOn(state, login, firstTask, actions)
+        }
+    }
     Scaffold(
         modifier = modifier.imePadding(),
         topBar = { TopRow(state, actions) },
         bottomBar = {
-            Column(
-                modifier = Modifier
-                    .windowInsetsPadding(insets(WindowInsetsSides.Bottom))
-                    .padding(horizontal = Spacing.xl, vertical = Spacing.m),
-                verticalArrangement = Arrangement.spacedBy(Spacing.s),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Dots(state)
-                WayOn(state, login, firstTask, actions)
+            val inset = Modifier.windowInsetsPadding(insets(WindowInsetsSides.Bottom))
+            if (isLow && state.step == IntroStep.FIRST_TASK) {
+                Spacer(inset)
+            } else {
+                wayOn(inset.padding(horizontal = Spacing.xl, vertical = Spacing.m))
             }
         }
     ) { insets ->
@@ -81,11 +95,13 @@ fun OnboardingScreen(
         ) { step ->
             Column(
                 modifier = Modifier
+                    .semantics { paneTitle = words.onboarding.title(step) }
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = Spacing.xl, vertical = Spacing.l),
                 verticalArrangement = Arrangement.spacedBy(Spacing.xl)
             ) {
                 Page(step, state, login, firstTask, { firstTask = it }, actions)
+                if (isLow && step == IntroStep.FIRST_TASK) wayOn(Modifier)
             }
         }
     }
@@ -100,13 +116,13 @@ private fun TopRow(state: OnboardingState, actions: OnboardingActions) = Row(
         .padding(horizontal = Spacing.s),
     verticalAlignment = Alignment.CenterVertically
 ) {
-    if (!state.isFirst) {
+    if (state.canGoBack) {
         IconButton(onClick = actions.onBack) {
             Icon(QuestlineIcons.Back, QuestlineTheme.words.back)
         }
     }
     Spacer(Modifier.weight(1f))
-    if (state.step in PICTURES) {
+    if (state.step.isTour) {
         TextButton(onClick = actions.onPicturesSkip) { Text(QuestlineTheme.words.onboarding.skip) }
     }
 }
@@ -154,7 +170,12 @@ private fun WayOn(
             OtherButton(texts.skip, onSkip)
         }
 
-        else -> MainButton(if (state.isLast) texts.start else texts.next, onNext)
+        else -> MainButton(
+            text = if (state.isLast) texts.start else texts.next,
+            onClick = onNext,
+            // Where it leads depends on whether the account has tasks.
+            enabled = state.step != IntroStep.WELCOME || login.isReady
+        )
     }
 }
 

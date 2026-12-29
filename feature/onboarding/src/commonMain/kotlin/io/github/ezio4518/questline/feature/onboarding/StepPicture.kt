@@ -3,6 +3,7 @@ package io.github.ezio4518.questline.feature.onboarding
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
@@ -44,7 +46,7 @@ import io.github.ezio4518.questline.feature.components.theme.mainRow
 
 private const val PUSHES = 3
 
-internal val IntroStep.hasPicture: Boolean get() = this <= IntroStep.PUSHES
+internal val IntroStep.hasPicture: Boolean get() = this == IntroStep.WELCOME || isTour
 
 /** The app itself in small. It takes no touch, and TalkBack reads the text below it. */
 @Composable
@@ -58,7 +60,9 @@ internal fun StepPicture(step: IntroStep) = when (step) {
 }
 
 @Composable
-private fun Picture(content: @Composable () -> Unit) = Box(Modifier.clearAndSetSemantics {}) {
+private fun Picture(content: @Composable () -> Unit) = Box(
+    Modifier.clearAndSetSemantics {}.keepsFocusOut()
+) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -73,6 +77,10 @@ private fun Picture(content: @Composable () -> Unit) = Box(Modifier.clearAndSetS
     }
     Box(Modifier.matchParentSize().pointerInput(Unit) {})
 }
+
+/** A keyboard goes on to what comes after it. Without the group, only the outer targets refuse. */
+private fun Modifier.keepsFocusOut(): Modifier =
+    focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()
 
 @Composable
 private fun TierRows() {

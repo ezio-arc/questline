@@ -2,6 +2,7 @@ package io.github.ezio4518.questline.feature.onboarding
 
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
+import com.android.resources.ScreenOrientation
 import io.github.ezio4518.questline.core.model.AppSettings
 import io.github.ezio4518.questline.core.model.IntroStep
 import io.github.ezio4518.questline.core.model.NoticeHealth
@@ -23,7 +24,8 @@ class OnboardingScreenshotTest {
         settings: AppSettings = AppSettings(),
         login: IntroLogin = IntroLogin(),
         dark: Boolean = true,
-        steps: List<IntroStep> = IntroStep.ON_PHONE
+        steps: List<IntroStep> = IntroStep.ON_PHONE,
+        notSaved: Boolean = false
     ) = paparazzi.snapshot {
         QuestlineTheme(dark = dark, words = settings.wording.words) {
             OnboardingScreen(
@@ -32,7 +34,8 @@ class OnboardingScreenshotTest {
                     steps = steps,
                     settings = settings,
                     panel = PanelHealth(isAllowed = settings.panel.isOn, isSpared = false),
-                    notices = NoticeHealth(isAllowed = true, isExact = false)
+                    notices = NoticeHealth(isAllowed = true, isExact = false),
+                    notSaved = notSaved
                 ),
                 login = login,
                 actions = OnboardingActions()
@@ -79,6 +82,20 @@ class OnboardingScreenshotTest {
 
     @Test
     fun firstTaskClassic() = shoot(IntroStep.FIRST_TASK, CLASSIC)
+
+    @Test
+    fun firstTaskWasNotSaved() = shoot(IntroStep.FIRST_TASK, dark = false, notSaved = true)
+
+    @Test
+    fun tiersSideways() = shootSideways(IntroStep.TIERS)
+
+    @Test
+    fun firstTaskSideways() = shootSideways(IntroStep.FIRST_TASK)
+
+    private fun shootSideways(step: IntroStep) {
+        paparazzi.unsafeUpdateConfig(PHONE.copy(orientation = ScreenOrientation.LANDSCAPE))
+        shoot(step)
+    }
 
     @Test
     fun welcomeLargestFont() = shootLargest(IntroStep.WELCOME)
