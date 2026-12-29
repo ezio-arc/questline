@@ -8,16 +8,26 @@ interface TitleWriter {
     /** @return null when there is no model, or when it can't read the [message]. */
     suspend fun titleFor(message: String): String?
 
-    /** The device can have the model, but doesn't have it yet. */
-    suspend fun needsDownload(): Boolean
+    suspend fun model(): TitleModel
 
     /**
-     * Goes on when nobody waits for it any more.
+     * Joins a download that runs already. It goes on when nobody waits for it any more.
      *
+     * @param onProgress in percent.
      * @return whether the model is there now.
      */
-    suspend fun download(): Boolean
+    suspend fun download(onProgress: (Int) -> Unit): Boolean
+
+    /** The user wants no model for now. */
+    suspend fun refuse()
 }
 
-/** All that a model has room for, with space left for its answer. */
+/** Whether the device has a language model for titles. */
+enum class TitleModel { NONE, DOWNLOADABLE, DOWNLOADING, READY }
+
+/** @return [message] with the title of the model, or null when it gave none. */
+suspend fun TitleWriter.betterTitle(message: CopiedMessage): CopiedMessage? =
+    message.notes?.let { titleFor(it.cutTo(MAX_READ_BY_MODEL)) }?.let(message::titled)
+
+/** A rough cut. The models count tokens, and the same length has more of them in Hindi. */
 const val MAX_READ_BY_MODEL = 4000

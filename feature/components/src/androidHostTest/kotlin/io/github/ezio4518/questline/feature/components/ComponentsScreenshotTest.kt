@@ -125,10 +125,13 @@ class ComponentsScreenshotTest {
     fun quickAddShared() = shoot { Form("Best pasta", notes = "https://example.com/pasta") }
 
     @Test
-    fun modelOffer() = shoot { ModelOffer(isDownloading = false, onDownload = {}) }
+    fun modelOffer() = shoot { ModelOffer(OfferStep.Offered(), onAnswer = {}) }
 
     @Test
-    fun modelDownloading() = shoot { ModelOffer(isDownloading = true, onDownload = {}) }
+    fun modelDownloading() = shoot { ModelOffer(OfferStep.Downloading(42), onAnswer = {}) }
+
+    @Test
+    fun modelFailed() = shoot { ModelOffer(OfferStep.Offered(hasFailed = true), onAnswer = {}) }
 
     @Test
     fun quickAddTooLong() = shoot { Form("a very long title ".repeat(9)) }

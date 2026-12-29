@@ -21,7 +21,7 @@ data class CopiedMessage(
  * Reads a message of a chat, by fixed rules alone.
  *
  * It looks for a day, a time and a word like `urgent`. The first sentence that says something
- * becomes the title.
+ * becomes the title, unless a later one asks for something until a day.
  *
  * @param isFromWork the app that it comes from is one for work.
  * @return null when there is nothing to make a task of.
@@ -29,21 +29,42 @@ data class CopiedMessage(
 fun readMessage(text: String, isFromWork: Boolean = false): CopiedMessage? {
     val body = text.readable().trim()
     val said = body.withoutStamps().replace(LINK, " ")
-    val words = said.words()
-    val day = words.dayAsked()
-    val time = words.timeAsked()
-    val request = said.firstRequest(listOfNotNull(day, time))?.cutTo(Task.MAX_TITLE_LENGTH)
-    val title = request ?: body.site() ?: return null
-    val asks = listOfNotNull(
-        day?.ask,
-        time?.ask,
-        "!".takeIf { words.areUrgent() },
+    val sentences = said.split(SENTENCE_END).map(::Sentence)
+    val lead = sentences.lead()
+    val title = lead?.title?.cutTo(Task.MAX_TITLE_LENGTH) ?: body.site() ?: return null
+    val asks = sentences.asked(lead) + listOfNotNull(
+        "!".takeIf { sentences.any { it.isUrgent } },
         "#work".takeIf { isFromWork || body.linksToWork() }
     )
     val notes = body.cutTo(Task.MAX_NOTES_LENGTH)
         .takeUnless { it.squeezed().equals(title, ignoreCase = true) }
-    val saysMore = request != null && !said.squeezed().equals(title, ignoreCase = true)
+    val saysMore = lead != null && !said.squeezed().equals(title, ignoreCase = true)
     return CopiedMessage(title, asks, notes, isTitledByRules = saysMore)
+}
+
+private val SENTENCE_END = Regex("""(?<=[.?!])\s+|\n+""")
+
+/** The sentence that is the title. */
+private fun List<Sentence>.lead(): Sentence? {
+    val telling = filter { it.title.any(Char::isLetterOrDigit) }
+    return telling.firstOrNull { it.asksUntilADay && it.title.count(' '::equals) >= 2 }
+        ?: telling.firstOrNull { ' ' in it.title }
+        ?: telling.firstOrNull()
+}
+
+/**
+ * The day and the time come from one sentence, or they may not belong together. The title goes
+ * first, and then those that ask for something. One that names nothing else, such as `5 pm`, only
+ * adds what is missing.
+ */
+private fun List<Sentence>.asked(lead: Sentence?): List<String> {
+    val inOrder = listOfNotNull(lead) + sortedByDescending { it.isRequest }
+    val main =
+        inOrder.firstOrNull { it.deadline.asked.isNotEmpty() }?.deadline ?: return emptyList()
+    val rest = filter { it.title.none(Char::isLetterOrDigit) }.map { it.deadline }
+    val day = main.day ?: rest.firstNotNullOfOrNull { it.day }
+    val time = main.time ?: rest.firstNotNullOfOrNull { it.time }
+    return listOfNotNull(day?.ask, time?.ask)
 }
 
 /**
@@ -52,74 +73,33 @@ fun readMessage(text: String, isFromWork: Boolean = false): CopiedMessage? {
  * @return null when that is no title for this message. A model can answer with anything.
  */
 fun CopiedMessage.titled(answer: String): CopiedMessage? {
-    val line = answer.readable().trim().lineSequence().first().trim { it in QUOTES }
-    val words = line.words()
-    val inMessage = notes.orEmpty().words().toSet()
-    val asked = listOfNotNull(words.dayAsked(), words.timeAsked()).filter { it.ask in asks }
-    return line.without(asked).cutTo(Task.MAX_TITLE_LENGTH)
-        .takeIf { title ->
-            title.isNotEmpty() && words.any { it.length >= TELLING_LENGTH && it in inMessage }
-        }
-        ?.let { copy(title = it, isTitledByRules = false) }
+    val line = answer.readable().lineSequence().map { line -> line.trim { it in QUOTES } }
+        .firstOrNull { it.isNotEmpty() && !it.endsWith(':') }
+        ?.takeUnless { it.placedWords().firstOrNull()?.text in STARTS_OF_A_REFUSAL } ?: return null
+    val title = line.withoutEnd(asks).asTitle().cutTo(Task.MAX_TITLE_LENGTH)
+    val inMessage = notes.orEmpty().placedWords().map { it.text } - FILLERS
+    val isAboutIt = title.placedWords().any { it.text in inMessage }
+    return if (' ' in title && isAboutIt) copy(title = title, isTitledByRules = false) else null
+}
+
+/** Without the day and the time at its end that the [asks] name already. */
+private fun String.withoutEnd(asks: List<String>): String {
+    val words = placedWords()
+    val last = (words.daysAsked() + words.timesAsked())
+        .find { it.ask in asks && it.range.last == words.last().range.last } ?: return this
+    return take(last.range.first).withoutEnd(asks)
 }
 
 private const val QUOTES = "\"'`*“”‘’ "
+private val STARTS_OF_A_REFUSAL = setOf("i", "i'm", "sorry", "unfortunately")
 
-/** Shorter words, such as `the` and `for`, are in every message. */
-private const val TELLING_LENGTH = 4
-
-private fun List<String>.areUrgent() = indices.any { at ->
-    this[at] in URGENT && getOrNull(at - 1) != "not"
-}
-
-private val URGENT = setOf("urgent", "urgently", "asap", "immediately", "jaldi", "turant")
-
-private const val CLOCK = """\d{1,2}:\d{2}(?::\d{2})?(?:\s?[AaPp][Mm])?"""
-
-/** `[24/12, 10:32 am] Ravi: ...`, as WhatsApp copies it. */
-private val STAMP_BEFORE = Regex("""^\[[^\]]*$CLOCK]\s*""")
-
-/** `Ravi  [10:32 AM]` in a line of its own, as Slack copies it. */
-private val STAMPED_NAME = Regex("""^.*\[$CLOCK]$""")
-private val STAMP = Regex("^$CLOCK$")
-
-/** Without the time of the message itself, which is no deadline. */
-private fun String.withoutStamps(): String {
-    val kept = mutableListOf<String>()
-    for (line in lines().map(String::trim)) {
-        when {
-            // The line above it is the name of the sender.
-            STAMP.matches(line) -> kept.removeLastOrNull()
-            !STAMPED_NAME.matches(line) -> kept += line.replace(STAMP_BEFORE, "")
-        }
-    }
-    return kept.joinToString("\n").ifBlank { this }
-}
-
-private val SENTENCE_END = Regex("""(?<=[.?!])\s+|\n+""")
-private val SENDER = Regex("""^@?\p{Lu}[\p{L}.]*(?: \p{Lu}[\p{L}.]*){0,2}:\s+""")
-private val LIST_MARKER = Regex("""^(?:[-*•–]|\d{1,3}[.)])(?=\s|$)\s*""")
-private val OPENER = Regex(
-    """^(?:(?:hey|hi|hello)(?: \p{L}+(?=[,!]))?|@[\w.-]+|fyi|pls|please|kindly|bhai""" +
-        """|(?:can|could|would|will) you|can we)(?![\p{L}\d])[\s,!.:-]*""",
-    RegexOption.IGNORE_CASE
-)
-
-private fun String.firstRequest(asked: List<Asked>): String? {
-    val sentences = split(SENTENCE_END).map { it.asTitle(asked) }
-        .filter { sentence -> sentence.any(Char::isLetterOrDigit) }
-    return sentences.firstOrNull { ' ' in it } ?: sentences.firstOrNull()
-}
-
-private fun String.asTitle(asked: List<Asked>): String {
-    var title = trim().replace(LIST_MARKER, "").replace(SENDER, "")
-    while (true) {
-        val shorter = title.replace(OPENER, "")
-        if (shorter == title) break
-        title = shorter
-    }
-    return title.without(asked)
-}
+/** Words that say nothing about what a message is about. */
+private val FILLERS = (
+    "a an the this that these those it its is are was be been am i i'm you your we our us me my " +
+        "he she they them to of in on at by for from with without about into and or but if so " +
+        "as not no can can't could will would should do does don't did have has had get need " +
+        "please help thanks hi hey hello up out now just there here what when who how all any some"
+    ).split(' ').toSet()
 
 private val WORK_SITES =
     listOf("slack.com", "atlassian.net", "github.com", "gitlab.com", "linear.app")

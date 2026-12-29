@@ -4,6 +4,7 @@ package io.github.ezio4518.questline.mac
 
 import androidx.compose.runtime.Composable
 import io.github.ezio4518.questline.feature.components.QuickAddInput
+import io.github.ezio4518.questline.feature.components.draftFor
 import io.github.ezio4518.questline.feature.panel.NOTCH_EAR
 import io.github.ezio4518.questline.feature.panel.NotchIntent
 import io.github.ezio4518.questline.feature.panel.NotchPlace
@@ -96,9 +97,7 @@ class NotchController(
     fun add(filled: QuickAddInput? = null) {
         show()
         if (isAsked()) return
-        // What the user typed by hand stays. A message that was filled in before makes way.
-        val typed = state.draft?.takeIf { !it.isBlank && !it.isFilled }
-        state.draft = typed ?: filled ?: state.draft ?: QuickAddInput()
+        state.draft = draftFor(filled, state.draft)
     }
 
     private fun open(display: Display?, wasInside: Boolean) {

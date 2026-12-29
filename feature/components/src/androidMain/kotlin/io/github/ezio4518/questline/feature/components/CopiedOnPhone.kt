@@ -11,8 +11,7 @@ import androidx.compose.ui.platform.LocalContext
 private class CopiedOnPhone(private val context: Context) : Copied {
     private val clipboard = context.getSystemService(ClipboardManager::class.java)
 
-    override fun isThere() =
-        clipboard.primaryClipDescription?.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) == true
+    override fun isThere() = clipboard.primaryClipDescription.hasText()
 
     override fun read(): CopiedText? = clipboard.primaryClip
         ?.takeIf { it.itemCount > 0 }
@@ -20,6 +19,12 @@ private class CopiedOnPhone(private val context: Context) : Copied {
         ?.coerceToText(context)
         ?.let { CopiedText(it.toString()) }
 }
+
+/** A text from a web page only says that it is HTML. The address of a picture is no text. */
+internal fun ClipDescription?.hasText(): Boolean = this != null && TEXTS.any(::hasMimeType)
+
+private val TEXTS =
+    listOf(ClipDescription.MIMETYPE_TEXT_PLAIN, ClipDescription.MIMETYPE_TEXT_HTML)
 
 @Composable
 internal fun copiedOnPhone(): Copied {

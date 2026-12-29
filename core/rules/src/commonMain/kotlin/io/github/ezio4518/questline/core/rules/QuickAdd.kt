@@ -48,7 +48,7 @@ fun parseQuickAdd(text: String, today: LocalDate, ignored: Set<IntRange> = empty
 
     var index = 0
     while (index < words.size) {
-        val match = words.from(index, text).match(today)
+        val match = words.from(index, text).match(today).takeIf { words[index].range !in ignored }
         // Words that don't count are skipped as a whole, or `every mon` would still give a `mon`.
         found += listOfNotNull(match)
             .filter { it.range !in ignored && found.none { old -> old.kind == it.kind } }

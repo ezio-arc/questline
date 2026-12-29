@@ -39,7 +39,8 @@ class SettingsTexts internal constructor(words: Words) {
             "notes or calendar."
     val shareUsageDetail =
         "How you use the app, such as how many tasks you finish, crashes, and recordings of the " +
-            "screens with every text hidden. Never what is in your tasks, notes or calendar."
+            "screens with every text hidden. Never what is in your tasks, notes or calendar. " +
+            "When this is off, AI on this phone writes no titles."
 
     val about = "About"
 

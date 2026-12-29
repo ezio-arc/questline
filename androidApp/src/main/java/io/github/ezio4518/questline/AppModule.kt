@@ -21,6 +21,7 @@ import io.github.ezio4518.questline.core.data.RemoteStops
 import io.github.ezio4518.questline.core.data.StopSource
 import io.github.ezio4518.questline.core.data.Storage
 import io.github.ezio4518.questline.core.data.Surface
+import io.github.ezio4518.questline.core.data.TitlesIfAllowed
 import io.github.ezio4518.questline.core.data.openSettingsRepository
 import io.github.ezio4518.questline.core.data.openStorage
 import io.github.ezio4518.questline.core.logging.Logger
@@ -156,7 +157,7 @@ val appModule = module {
     single<PanelLinks> { LinksFromPanel(androidContext()) }
     single { PanelCareOnPhone(androidContext(), get(), get(), get()) } bind PanelCare::class
     single<NoticeCare> { NoticeCareOnPhone(androidContext(), get(), get()) }
-    single<TitleWriter> { TitlesOnPhone(get(), get()) }
+    single<TitleWriter> { TitlesIfAllowed(TitlesOnPhone(get(), get()), get()) }
     single<NoticeLinks> { LinksToApp(androidContext()) }
     single<NoticeLogStore> { StoredNoticeLog(androidContext()) }
     single<AlarmClock> { SystemAlarm(androidContext()) }

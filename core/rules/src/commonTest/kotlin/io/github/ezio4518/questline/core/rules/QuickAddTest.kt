@@ -67,6 +67,7 @@ class QuickAddTest {
             Row("gym tod", "gym"),
             Row("gym tmrw", "gym", day(1)),
             Row("gym tomorrow", "gym", day(1)),
+            Row("gym day after tomorrow 7am", "gym", day(2), time = LocalTime(7, 0)),
             Row("gym fri", "gym", day(1)),
             Row("gym 7am", "gym", time = LocalTime(7, 0)),
             Row("gym 19:30", "gym", time = LocalTime(19, 30)),

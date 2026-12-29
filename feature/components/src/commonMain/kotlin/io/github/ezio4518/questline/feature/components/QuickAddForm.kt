@@ -34,7 +34,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -50,7 +49,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.ezio4518.questline.core.rules.AppDay
 import io.github.ezio4518.questline.core.rules.QuickAdd
-import io.github.ezio4518.questline.core.rules.readMessage
 import io.github.ezio4518.questline.core.rules.toNewTask
 import io.github.ezio4518.questline.core.rules.toNewTaskForVault
 import io.github.ezio4518.questline.core.words.DetailsTexts
@@ -126,15 +124,7 @@ fun QuickAddForm(
                 }
                 AreaPicker(read.area, { onInputChange(input.inArea(it, today.date)) })
             }
-            if (input.text.isEmpty() && input.notes.isNullOrBlank()) {
-                FromCopied(today.date) { onInputChange(it.copy(area = input.area)) }
-            }
-            input.untitled?.let { message ->
-                BetterTitle(message) {
-                    val titled = QuickAddInput.of(it, today.date)
-                    onInputChange(titled.copy(area = input.area, notes = input.notes))
-                }
-            }
+            CopiedPart(input, today.date, onInputChange)
         }
         Buttons(
             canAdd = read.canBeAdded,
@@ -166,21 +156,6 @@ private fun Buttons(
             TextButton(onClick = onCancel) { Text(words.cancel) }
             Button(onClick = onAdd, enabled = canAdd) { Text(words.add) }
         }
-    }
-}
-
-@Composable
-private fun FromCopied(today: LocalDate, onRead: (QuickAddInput) -> Unit) {
-    val copied = LocalCopied.current ?: return
-    // Android answers only the window that has the keyboard.
-    val isFocused = LocalWindowInfo.current.isWindowFocused
-    if (remember(isFocused) { copied.isThere() }) {
-        TextButton(
-            onClick = {
-                copied.read()?.let { readMessage(it.text, it.isFromWork) }
-                    ?.let { onRead(QuickAddInput.of(it, today)) }
-            }
-        ) { Text(QuestlineTheme.words.fromCopied) }
     }
 }
 

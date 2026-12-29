@@ -158,7 +158,7 @@ private fun AppSettings.toPreferences(): Map<Preferences.Key<*>, Any> =
     mutablePreferencesOf().also { it.save(this) }.asMap()
 
 private val ON_THIS_DEVICE: Set<Preferences.Key<*>> =
-    setOf(Keys.intro, Keys.openingCountedOn, CalendarKeys.asked)
+    setOf(Keys.intro, Keys.openingCountedOn, Keys.titleModelRefusedOn, CalendarKeys.asked)
 
 private object Keys {
     val dayBoundary = stringPreferencesKey("day_boundary")
@@ -173,6 +173,7 @@ private object Keys {
     val shareUsage = booleanPreferencesKey("share_usage")
     val intro = stringPreferencesKey("intro")
     val openingCountedOn = stringPreferencesKey("opening_counted_on")
+    val titleModelRefusedOn = stringPreferencesKey("title_model_refused_on")
 }
 
 /** A value that this version doesn't know, for example from a newer one, becomes the default. */
@@ -198,12 +199,16 @@ private fun Preferences.toModel(): AppSettings {
         calendar = toCalendarSettings(),
         mutedNotices = toMutedNotices(),
         intro = Intro.entries.find { it.name == this[Keys.intro] } ?: default.intro,
-        openingCountedOn = this[Keys.openingCountedOn]?.let(LocalDate.Formats.ISO::parseOrNull)
+        openingCountedOn = date(Keys.openingCountedOn),
+        titleModelRefusedOn = date(Keys.titleModelRefusedOn)
     )
 }
 
 private fun Preferences.time(key: Preferences.Key<String>): LocalTime? =
     this[key]?.let(LocalTime.Formats.ISO::parseOrNull)
+
+private fun Preferences.date(key: Preferences.Key<String>): LocalDate? =
+    this[key]?.let(LocalDate.Formats.ISO::parseOrNull)
 
 private fun MutablePreferences.save(settings: AppSettings) {
     this[Keys.dayBoundary] = settings.rules.dayBoundary.toString()
@@ -218,6 +223,7 @@ private fun MutablePreferences.save(settings: AppSettings) {
     this[Keys.shareUsage] = settings.shareUsage
     this[Keys.intro] = settings.intro.name
     settings.openingCountedOn?.let { this[Keys.openingCountedOn] = it.toString() }
+    settings.titleModelRefusedOn?.let { this[Keys.titleModelRefusedOn] = it.toString() }
     saveMuted(settings.mutedNotices)
     savePanel(settings.panel)
     saveNotch(settings.notch)
