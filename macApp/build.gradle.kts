@@ -77,9 +77,16 @@ tasks.withType<KotlinNativeTest>().configureEach {
 
 // The framework of the language model is for Swift alone, so it has a program of its own.
 val titleProgram = layout.buildDirectory.file("swift/title")
+
+fun outputOf(vararg command: String) =
+    providers.exec { commandLine(*command) }.standardOutput.asText
+
 val compileTitle = tasks.register<Exec>("compileTitle") {
     val source = file("src/title/Title.swift")
     inputs.file(source)
+    // An SDK without the framework builds a program that never answers.
+    inputs.property("compiler", outputOf("swiftc", "--version"))
+    inputs.property("sdk", outputOf("xcrun", "--show-sdk-version"))
     outputs.file(titleProgram)
     commandLine(
         "swiftc",
