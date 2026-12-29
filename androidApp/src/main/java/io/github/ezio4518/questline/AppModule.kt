@@ -77,6 +77,7 @@ import io.github.ezio4518.questline.system.StoredConnections
 import io.github.ezio4518.questline.system.StoredNoticeLog
 import io.github.ezio4518.questline.system.StoredSession
 import io.github.ezio4518.questline.system.SystemAlarm
+import io.github.ezio4518.questline.system.TimeInSleep
 import io.github.ezio4518.questline.system.TitlesOnPhone
 import io.github.ezio4518.questline.update.ReleaseFeed
 import io.github.ezio4518.questline.update.Updates
@@ -119,7 +120,7 @@ val appModule = module {
             get()
         )
     }
-    single { OwnChanges(get(), get(), get(), get(), get()) }
+    single { OwnChanges(get(), get(), get(), get(), get(), get()) }
     single<PhoneCalendar> { CalendarOnPhone(androidContext()) }
     single { CalendarFeed(get(), get(), get()) }
     single { PostHogClient(androidContext()) }
@@ -130,7 +131,7 @@ val appModule = module {
         val context = androidContext()
         if (context.isDebuggable) LocalStops() else PostHogStops(get(), context.versionCode())
     }
-    single { RemoteStops(get(), get()) }
+    single { RemoteStops(get(), get(), TimeInSleep) }
     single {
         val context = androidContext()
         Updates(context, ReleaseFeed(RELEASES), context.versionCode(), get(), PanelService::isOpen)

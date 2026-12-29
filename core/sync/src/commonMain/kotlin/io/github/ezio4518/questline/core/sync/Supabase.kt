@@ -13,6 +13,8 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.http.encodeURLParameter
 import io.ktor.http.isSuccess
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.io.IOException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -22,7 +24,11 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
-private const val TIMEOUT_MS = 20_000L
+/** For a server that says nothing at all. */
+private val LONGEST_SILENCE = 20.seconds
+
+/** For a first push over a slow network, which starts from the beginning after a failure. */
+private val LONGEST_REQUEST = 3.minutes
 
 /** @property key the publishable one. It is in every copy of the app, so it opens nothing by itself. */
 data class Backend(val url: String, val key: String)
@@ -32,12 +38,16 @@ internal class RefusedException(val status: Int, val code: String?) :
     Exception("The server answered $status ${code.orEmpty()}")
 
 /** Sends one request to Supabase. Being offline is a [SyncException], a no is a [RefusedException]. */
-class Supabase(private val backend: Backend, client: HttpClient = HttpClient()) {
-    private val client = client.config {
-        expectSuccess = false
-        install(HttpTimeout) {
-            requestTimeoutMillis = TIMEOUT_MS
-            connectTimeoutMillis = TIMEOUT_MS
+class Supabase(private val backend: Backend, newClient: () -> HttpClient = { HttpClient() }) {
+    // Made with the first request. Without an account there is none, and it takes time at the start.
+    private val client by lazy {
+        newClient().config {
+            expectSuccess = false
+            install(HttpTimeout) {
+                requestTimeoutMillis = LONGEST_REQUEST.inWholeMilliseconds
+                connectTimeoutMillis = LONGEST_SILENCE.inWholeMilliseconds
+                socketTimeoutMillis = LONGEST_SILENCE.inWholeMilliseconds
+            }
         }
     }
 

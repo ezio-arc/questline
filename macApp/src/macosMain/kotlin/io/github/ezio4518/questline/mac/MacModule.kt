@@ -108,7 +108,7 @@ internal val macModule = module {
             get()
         )
     }
-    single { OwnChanges(get(), get(), get(), get(), get()) }
+    single { OwnChanges(get(), get(), get(), get(), get(), get()) }
     single { SyncOnMac(get(), get(), get(), get(), get()) }
     single { EKEventStore() }
     single<PhoneCalendar> { CalendarOnMac(get()) }

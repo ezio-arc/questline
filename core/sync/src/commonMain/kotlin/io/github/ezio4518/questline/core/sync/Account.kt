@@ -33,11 +33,14 @@ class Account(
 ) {
     // The server ends the whole login when two calls use one refresh token at different times.
     private val oneAtATime = Mutex()
+
+    // Its own lock, because a renewal holds the other one for as long as the server takes.
+    private val reading = Mutex()
     private val current = MutableStateFlow<Session?>(null)
     private var isRead = false
 
     val session: Flow<Session?> = flow {
-        oneAtATime.withLock { read() }
+        read()
         emitAll(current)
     }
 
@@ -64,7 +67,9 @@ class Account(
         val session = read() ?: return@withLock
         write(null)
         try {
-            supabase.post("auth/v1/logout?scope=local", session.accessToken, NOTHING)
+            // The server refuses a token that is too old, and the login would live on there.
+            val token = if (session.isFresh()) session else renewed(session)
+            supabase.post("auth/v1/logout?scope=local", token.accessToken, NOTHING)
         } catch (_: RefusedException) {
             // It had ended already.
         } catch (_: SyncException) {
@@ -109,18 +114,22 @@ class Account(
     private suspend fun token(userId: String, refused: String?): String = oneAtATime.withLock {
         val session = read()?.takeIf { it.userId == userId && !it.isOver }
             ?: throw SyncException(SyncProblem.SIGNED_OUT)
-        val works = session.accessToken != refused && clock.now() < session.expiresAt - EARLY
+        val works = session.accessToken != refused && session.isFresh()
         if (works) session.accessToken else refresh(session).accessToken
     }
 
+    private fun Session.isFresh() = clock.now() < expiresAt - EARLY
+
     private suspend fun refresh(old: Session): Session = try {
-        login("refresh_token") { put("refresh_token", old.refreshToken) }
-            .copy(syncedAt = old.syncedAt)
-            .also { write(it) }
+        renewed(old).also { write(it) }
     } catch (e: SyncException) {
         if (e.problem == SyncProblem.SIGNED_OUT) write(old.copy(isOver = true))
         throw e
     }
+
+    private suspend fun renewed(old: Session): Session =
+        login("refresh_token") { put("refresh_token", old.refreshToken) }
+            .copy(syncedAt = old.syncedAt)
 
     private suspend fun login(grant: String, proof: JsonObjectBuilder.() -> Unit): Session {
         val answer = try {
@@ -133,12 +142,12 @@ class Account(
         return answer.toLogin().toSession(clock.now())
     }
 
-    private suspend fun read(): Session? {
+    private suspend fun read(): Session? = reading.withLock {
         if (!isRead) {
             current.value = store.read()
             isRead = true
         }
-        return current.value
+        current.value
     }
 
     private suspend fun write(session: Session?) {
