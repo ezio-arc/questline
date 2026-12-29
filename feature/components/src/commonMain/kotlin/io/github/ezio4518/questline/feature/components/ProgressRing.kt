@@ -44,16 +44,13 @@ private const val TOP = -90f
 fun ProgressRing(done: Int, total: Int, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     val fraction by animateFloatAsState(
-        targetValue = if (total == 0) 0f else done.toFloat() / total,
+        targetValue = partOf(done, total),
         animationSpec = spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow)
     )
     Box(
         modifier = modifier
             .size(RING_SIZE * LocalDensity.current.fontScale)
-            .drawBehind {
-                drawRing(colors.surfaceContainerHighest, turn = 1f, RING_WIDTH)
-                drawRing(colors.primary, turn = fraction, RING_WIDTH)
-            }
+            .ring(RING_WIDTH) { fraction }
             .clearAndSetSemantics {
                 progressBarRangeInfo =
                     ProgressBarRangeInfo(done.toFloat(), 0f..maxOf(total, 1).toFloat())
@@ -72,14 +69,19 @@ fun ProgressRing(done: Int, total: Int, modifier: Modifier = Modifier) {
 /** The ring alone, for a place that is as low as a line of text. The numbers belong beside it. */
 @Composable
 fun SmallRing(done: Int, total: Int, modifier: Modifier = Modifier) {
+    Box(modifier.size(SMALL_RING_SIZE).ring(SMALL_RING_WIDTH) { partOf(done, total) })
+}
+
+private fun partOf(done: Int, total: Int): Float = if (total == 0) 0f else done.toFloat() / total
+
+/** @param part is read only while drawing. A spring can go past both of its ends. */
+@Composable
+private fun Modifier.ring(thickness: Dp, part: () -> Float): Modifier {
     val colors = MaterialTheme.colorScheme
-    val fraction = if (total == 0) 0f else done.toFloat() / total
-    Box(
-        modifier.size(SMALL_RING_SIZE).drawBehind {
-            drawRing(colors.surfaceContainerHighest, turn = 1f, SMALL_RING_WIDTH)
-            drawRing(colors.primary, turn = fraction, SMALL_RING_WIDTH)
-        }
-    )
+    return drawBehind {
+        drawRing(colors.surfaceContainerHighest, turn = 1f, thickness)
+        drawRing(colors.primary, turn = part().coerceIn(0f, 1f), thickness)
+    }
 }
 
 private fun DrawScope.drawRing(color: Color, turn: Float, thickness: Dp) {

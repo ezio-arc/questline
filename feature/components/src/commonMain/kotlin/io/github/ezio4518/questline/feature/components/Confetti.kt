@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.FloatState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -17,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.center
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -40,8 +42,12 @@ private val FAR = 190.dp
 private val FALL = 90.dp
 private val RING = 34.dp
 
-/** One flight of confetti out of a checkbox. Not a data class: two at one place are two. */
-internal class Burst(val origin: Offset, outcome: Outcome, random: Random = Random.Default) {
+/**
+ * One flight of confetti. Not a data class: two at one place are two.
+ *
+ * @property origin the checkbox that it comes out of, or null for the middle of the screen.
+ */
+internal class Burst(val origin: Offset?, outcome: Outcome, random: Random = Random.Default) {
     val pieces: List<Piece> = List(outcome.pieces) { Piece(it, random) }
 }
 
@@ -55,28 +61,33 @@ private val Outcome.pieces: Int
 /**
  * @property reach how far it flies, as a part of the longest way.
  * @property across where it falls, as a part of the width.
- * @property wait how long it takes to come into sight.
  */
 internal class Piece(val index: Int, random: Random) {
     val angle = random.nextFloat() * 2 * PI.toFloat()
     val reach = NEAREST + (1 - NEAREST) * random.nextFloat()
     val spin = (2 * random.nextFloat() - 1) * TURNS
     val across = random.nextFloat()
-    val wait = random.nextFloat() / 2
 }
 
 /** @param place where this layer is in the window, because [Burst.origin] counts from there. */
 @Composable
 internal fun Confetti(burst: Burst, place: Offset, onEnd: () -> Unit) {
-    var progress by remember { mutableFloatStateOf(0f) }
+    val progress by rememberProgress(BURST_MS, onEnd)
+    ConfettiFrame(burst, place, progress = { progress })
+}
+
+/** Runs once from 0 to 1 in [millis]. */
+@Composable
+internal fun rememberProgress(millis: Int, onEnd: () -> Unit): FloatState {
+    val progress = remember { mutableFloatStateOf(0f) }
     val currentOnEnd by rememberUpdatedState(onEnd)
-    LaunchedEffect(burst) {
-        animate(0f, 1f, animationSpec = tween(BURST_MS, easing = LinearEasing)) { value, _ ->
-            progress = value
+    LaunchedEffect(Unit) {
+        animate(0f, 1f, animationSpec = tween(millis, easing = LinearEasing)) { value, _ ->
+            progress.floatValue = value
         }
         currentOnEnd()
     }
-    ConfettiFrame(burst, place, progress = { progress })
+    return progress
 }
 
 /** @param progress from 0 to 1. It is read only while drawing. */
@@ -87,7 +98,7 @@ internal fun ConfettiFrame(burst: Burst, place: Offset, progress: () -> Float) {
         Modifier.fillMaxSize().drawBehind {
             val time = progress()
             val out = 1 - (1 - time) * (1 - time) * (1 - time)
-            val center = burst.origin - place
+            val center = burst.origin?.minus(place) ?: size.center
             val fade = ((1 - time) * 2).coerceAtMost(1f)
             drawCircle(
                 color = colors.first(),
