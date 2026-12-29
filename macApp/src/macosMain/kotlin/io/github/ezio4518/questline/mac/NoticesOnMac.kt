@@ -14,7 +14,9 @@ import platform.Foundation.NSActivityUserInitiatedAllowingIdleSystemSleep
 import platform.Foundation.NSNotificationCenter
 import platform.Foundation.NSProcessInfo
 import platform.Foundation.NSSystemClockDidChangeNotification
+import platform.Foundation.NSSystemTimeZoneDidChangeNotification
 import platform.Foundation.beginActivityWithOptions
+import platform.darwin.NSObjectProtocol
 
 private val WITHOUT_A_SCREEN = setOf(NoticeAction.DONE, NoticeAction.PUSH, NoticeAction.SNOOZE)
 
@@ -26,10 +28,13 @@ internal class NoticesOnMac(
     private val analytics: AnalyticsTracker,
     private val scope: CoroutineScope
 ) {
+    /** macOS ends the activity as soon as nobody holds this. */
+    private var activity: NSObjectProtocol? = null
+
     /** @param onOpen gets the answers that need a screen, on the main thread. */
     fun start(onOpen: (NoticeAnswer) -> Unit) {
         // macOS slows down an app that nobody looks at, and reminders would come late.
-        NSProcessInfo.processInfo.beginActivityWithOptions(
+        activity = NSProcessInfo.processInfo.beginActivityWithOptions(
             NSActivityUserInitiatedAllowingIdleSystemSleep,
             "Reminders"
         )
@@ -41,8 +46,10 @@ internal class NoticesOnMac(
         }
         NSWorkspace.sharedWorkspace.notificationCenter
             .addObserverForName(NSWorkspaceDidWakeNotification, null, null, look)
-        NSNotificationCenter.defaultCenter
-            .addObserverForName(NSSystemClockDidChangeNotification, null, null, look)
+        NSNotificationCenter.defaultCenter.run {
+            addObserverForName(NSSystemClockDidChangeNotification, null, null, look)
+            addObserverForName(NSSystemTimeZoneDidChangeNotification, null, null, look)
+        }
     }
 
     /** @return whether [answer] needs no screen. */
