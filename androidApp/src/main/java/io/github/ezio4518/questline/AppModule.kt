@@ -7,6 +7,8 @@ import io.github.ezio4518.questline.core.analytics.Analytics
 import io.github.ezio4518.questline.core.analytics.AnalyticsTracker
 import io.github.ezio4518.questline.core.analytics.PermissionAnswers
 import io.github.ezio4518.questline.core.connect.ConnectionStore
+import io.github.ezio4518.questline.core.connect.JiraConnector
+import io.github.ezio4518.questline.core.connect.Web
 import io.github.ezio4518.questline.core.data.Backup
 import io.github.ezio4518.questline.core.data.CalendarFeed
 import io.github.ezio4518.questline.core.data.Connections
@@ -104,8 +106,9 @@ val appModule = module {
     single { Account(get(), get()) }
     single { SyncEngine({ user -> SupabaseSyncClient(get(), get(), user) }, get(), get()) }
     single { Backup(get(), get(), get(), get(), get()) }
+    single { Web() }
     single<ConnectionStore> { StoredConnections(androidContext()) }
-    single { Connections(emptyList(), get(), get(), get(), get(), get()) }
+    single { Connections(listOf(JiraConnector(get())), get(), get(), get(), get(), get()) }
     single { OwnChanges(get(), get(), get(), get(), get()) }
     single<PhoneCalendar> { CalendarOnPhone(androidContext()) }
     single { CalendarFeed(get(), get(), get()) }

@@ -9,6 +9,8 @@ import io.github.ezio4518.questline.core.analytics.PostHogOverHttp
 import io.github.ezio4518.questline.core.analytics.UsageNotesStore
 import io.github.ezio4518.questline.core.analytics.UsageSender
 import io.github.ezio4518.questline.core.connect.ConnectionStore
+import io.github.ezio4518.questline.core.connect.JiraConnector
+import io.github.ezio4518.questline.core.connect.Web
 import io.github.ezio4518.questline.core.data.Backup
 import io.github.ezio4518.questline.core.data.CalendarFeed
 import io.github.ezio4518.questline.core.data.Connections
@@ -93,8 +95,9 @@ internal val macModule = module {
     single { AnalyticsTracker(get(), get(), get()) }
     single { PermissionAnswers(get(), get()) }
     single { Backup(get(), get(), get(), get(), get()) }
+    single { Web() }
     single<ConnectionStore> { ConnectionsInKeychain(get()) }
-    single { Connections(emptyList(), get(), get(), get(), get(), get()) }
+    single { Connections(listOf(JiraConnector(get())), get(), get(), get(), get(), get()) }
     single { OwnChanges(get(), get(), get(), get(), get()) }
     single { SyncOnMac(get(), get(), get(), get(), get()) }
     single { EKEventStore() }

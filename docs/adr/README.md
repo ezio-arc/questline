@@ -34,3 +34,4 @@ A decision that changes gets a new page. The old one stays, and its status names
 | 26 | [The model on the device writes titles](0026-titles-by-the-device.md) | Chosen by the owner. The details are open for a veto |
 | 27 | [Devices catch up every few seconds](0027-live-sync.md) | Asked for by the owner. The way is open for a veto |
 | 28 | [What waits in other services comes into an inbox](0028-inbox.md) | Asked for by the owner. The way is open for a veto |
+| 29 | [Jira is read with the user's own API token](0029-jira.md) | In use, open for a veto |
