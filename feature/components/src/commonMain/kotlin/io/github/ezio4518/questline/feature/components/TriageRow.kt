@@ -41,7 +41,7 @@ fun TriageRow(
                 verticalArrangement = Arrangement.spacedBy(Spacing.xs)
             ) {
                 Text(
-                    text = task.title,
+                    text = withLinks(task.title),
                     overflow = TextOverflow.Ellipsis,
                     maxLines = 2,
                     style = MaterialTheme.typography.bodyLarge

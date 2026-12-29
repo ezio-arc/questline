@@ -147,7 +147,7 @@ private fun RowSurface(
             RowTexts(task, Modifier.weight(1f))
             val push = task.swipeLeft
             if (cursor != null && isHovered && push != null) PushButton { onAction(push) }
-            TaskMenu(task, onAction, state = menu)
+            TaskMenu(task, onAction, state = menu, offersDetails = hasLinks(task.title))
         }
     }
 }
@@ -160,7 +160,7 @@ private fun RowTexts(task: TaskRowState, modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.spacedBy(Spacing.xs)
     ) {
         Text(
-            text = task.title,
+            text = withLinks(task.title, isCrossedOut = task.isDone),
             color = if (task.isDone) colors.onSurfaceVariant else colors.onSurface,
             textDecoration = if (task.isDone) TextDecoration.LineThrough else null,
             overflow = TextOverflow.Ellipsis,

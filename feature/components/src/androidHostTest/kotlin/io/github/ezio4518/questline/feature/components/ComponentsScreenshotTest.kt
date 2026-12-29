@@ -83,6 +83,15 @@ class ComponentsScreenshotTest {
     fun rowsGenZ() = shoot { Rows() }
 
     @Test
+    fun rowsWithLinks() = shoot {
+        val withLink = row("Read https://example.com/pasta before lunch")
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.s)) {
+            TaskRow(withLink, onAction = {})
+            TaskRow(withLink.copy(outcome = Outcome.ON_TIME), onAction = {})
+        }
+    }
+
+    @Test
     fun rowsClassic() = shoot(words = ClassicWords) { Rows() }
 
     @Test

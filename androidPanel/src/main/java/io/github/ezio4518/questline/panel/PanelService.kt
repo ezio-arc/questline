@@ -29,8 +29,10 @@ import io.github.ezio4518.questline.core.data.Stoppable
 import io.github.ezio4518.questline.core.data.Surface
 import io.github.ezio4518.questline.core.data.WHILE_LOOKING
 import io.github.ezio4518.questline.core.model.AppSettings
+import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.notices.NoticeEngine
 import io.github.ezio4518.questline.core.rules.TitleWriter
+import io.github.ezio4518.questline.feature.components.LinkOpener
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.colorScheme
 import io.github.ezio4518.questline.feature.components.theme.isDark
@@ -155,19 +157,16 @@ class PanelService : Service() {
             val current by settings.settings.collectAsStateWithLifecycle(null)
             current?.let {
                 QuestlineTheme(it, titles) {
-                    PanelRoute(
-                        state = windows.state,
-                        side = it.panel.handle.side,
-                        todayViewModel = models[TodayViewModel::class],
-                        promptsViewModel = prompts,
-                        onAppOpen = { task ->
-                            leave {
-                                val app = links.intentFor(task)
-                                startActivity(app.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                            }
-                        },
-                        onEventOpen = { event -> leave { links.open(event) } }
-                    )
+                    LinkOpener({ address -> leave { links.open(address) } }) {
+                        PanelRoute(
+                            state = windows.state,
+                            side = it.panel.handle.side,
+                            todayViewModel = models[TodayViewModel::class],
+                            promptsViewModel = prompts,
+                            onAppOpen = ::openApp,
+                            onEventOpen = { event -> leave { links.open(event) } }
+                        )
+                    }
                 }
             }
         }
@@ -184,21 +183,14 @@ class PanelService : Service() {
         }
     }
 
-    /** Closes what lies on the panel first. Final Boss wants an answer, but must not hold the other app. */
-    private fun back(panel: PanelState, prompts: PromptsViewModel) {
-        val prompt = prompts.prompt.value
-        when {
-            prompt is Prompt.FinalBoss -> panel.close()
-            prompt != null -> prompts.answer(PromptAnswer.Close)
-            panel.draft != null -> panel.draft = null
-            else -> panel.close()
-        }
-    }
-
     private fun PanelWindows.show(settings: AppSettings) {
         val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
         val dark = settings.isDark(isSystemDark = night == Configuration.UI_MODE_NIGHT_YES)
         showHandle(settings.panel, accent = colorScheme(settings, dark).primary.toArgb())
+    }
+
+    private fun openApp(task: TaskId?) = leave {
+        startActivity(links.intentFor(task).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     private fun leave(open: () -> Unit) {
@@ -233,5 +225,16 @@ class PanelService : Service() {
          */
         fun start(context: Context) =
             ContextCompat.startForegroundService(context, Intent(context, PanelService::class.java))
+    }
+}
+
+/** Closes what lies on the panel first. Final Boss wants an answer, but must not hold the other app. */
+private fun back(panel: PanelState, prompts: PromptsViewModel) {
+    val prompt = prompts.prompt.value
+    when {
+        prompt is Prompt.FinalBoss -> panel.close()
+        prompt != null -> prompts.answer(PromptAnswer.Close)
+        panel.draft != null -> panel.draft = null
+        else -> panel.close()
     }
 }

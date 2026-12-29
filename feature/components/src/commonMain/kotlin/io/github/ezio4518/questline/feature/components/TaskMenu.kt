@@ -6,17 +6,24 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 
-/** Everything that can be done to [task]. [description] is the one of [RowMenu]. */
+/**
+ * Everything that can be done to [task].
+ *
+ * @param description the one of [RowMenu].
+ * @param offersDetails for a row that a tap may not open.
+ */
 @Composable
 fun TaskMenu(
     task: TaskRowState,
     onAction: (TaskAction) -> Unit,
     modifier: Modifier = Modifier,
     description: String? = null,
-    state: RowMenuState = remember { RowMenuState() }
+    state: RowMenuState = remember { RowMenuState() },
+    offersDetails: Boolean = false
 ) {
     val words = QuestlineTheme.words
-    val items = task.menu.map { action ->
+    val details = listOfNotNull(TaskAction.Open(task.id).takeIf { offersDetails })
+    val items = (details + task.menu).map { action ->
         RowMenuItem(words.label(action), action.icon) { onAction(action) }
     }
     RowMenu(items, description, modifier, state)

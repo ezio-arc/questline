@@ -39,6 +39,7 @@ import io.github.ezio4518.questline.feature.components.QuestlineIcons
 import io.github.ezio4518.questline.feature.components.RowGroup
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.Spacing
+import io.github.ezio4518.questline.feature.components.withLinks
 
 @Composable
 internal fun Checklist(
@@ -68,7 +69,7 @@ private fun Step(step: ChecklistItem, canEdit: Boolean, actions: StepActions) {
         ) {
             Checkbox(checked = step.done, onCheckedChange = null, enabled = canEdit)
             Text(
-                text = step.title,
+                text = withLinks(step.title, isCrossedOut = step.done),
                 color = if (step.done) colors.onSurfaceVariant else colors.onSurface,
                 textDecoration = if (step.done) TextDecoration.LineThrough else null,
                 style = MaterialTheme.typography.bodyLarge

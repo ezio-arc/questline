@@ -28,6 +28,7 @@ import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.notices.NoticeAction
 import io.github.ezio4518.questline.core.rules.readMessage
 import io.github.ezio4518.questline.core.words.words
+import io.github.ezio4518.questline.feature.components.LinkOpener
 import io.github.ezio4518.questline.feature.components.LocalCopied
 import io.github.ezio4518.questline.feature.components.LocalTitleWriter
 import io.github.ezio4518.questline.feature.components.QuickAddInput
@@ -187,16 +188,18 @@ private class QuestlineOnMac(private val koin: Koin) {
         val settings by repository.settings.collectAsStateWithLifecycle(AppSettings())
         QuestlineTheme(words = settings.wording.words) {
             NotchTheme {
-                NotchRoute(
-                    state = notch.state,
-                    place = place,
-                    todayViewModel = notchDay,
-                    promptsViewModel = notchPrompts,
-                    showsDay = settings.notch.showsDay,
-                    onAppOpen = ::open,
-                    onEarsChange = { notch.hasEars = it },
-                    onEventOpen = calendar::open
-                )
+                LinkOpener(::openOnMac) {
+                    NotchRoute(
+                        state = notch.state,
+                        place = place,
+                        todayViewModel = notchDay,
+                        promptsViewModel = notchPrompts,
+                        showsDay = settings.notch.showsDay,
+                        onAppOpen = ::open,
+                        onEarsChange = { notch.hasEars = it },
+                        onEventOpen = calendar::open
+                    )
+                }
             }
         }
     }

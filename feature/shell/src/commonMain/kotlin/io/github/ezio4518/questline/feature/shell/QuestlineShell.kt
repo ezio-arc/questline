@@ -33,6 +33,7 @@ import io.github.ezio4518.questline.core.words.NoticeTexts
 import io.github.ezio4518.questline.core.words.PanelTexts
 import io.github.ezio4518.questline.core.words.UpdateTexts
 import io.github.ezio4518.questline.feature.components.CheerHost
+import io.github.ezio4518.questline.feature.components.LinkOpener
 import io.github.ezio4518.questline.feature.components.MeetingActions
 import io.github.ezio4518.questline.feature.components.Notice
 import io.github.ezio4518.questline.feature.components.QuestlineIcons
@@ -90,7 +91,7 @@ class ShellState(tab: Tab = Tab.TODAY) {
 /**
  * The whole app below the theme: the screens, the questions above them and the message bar.
  *
- * @param onLinkOpen shows a page in the browser.
+ * @param onLinkOpen shows a page in the browser. Links in the texts of the user go there too.
  * @param showsIntro the pages for a new user stand in place of everything else.
  * @param panelProblem is shown on Today and leads to Settings.
  * @param offer stands on Today until [onOfferAnswer] gets the answer.
@@ -163,19 +164,23 @@ fun QuestlineShell(
     val details = entriesOf(openTask?.let(Screen::Details), screen)
     val above = ritual + catchUp + details
     val showsTabs = !showsIntro && above.isEmpty()
-    CheerHost(prompts.cheers, modifier) {
-        TabFrame(tab, onTabChange = { state.tab = it }, showsTabs = showsTabs) {
-            NavDisplay(
-                // Today is below every other tab, so that Back leads there first and then out.
-                entries = intro.ifEmpty { setOf(Tab.TODAY, tab).flatMap(tabs::getValue) + above },
-                transitionSpec = { fade() },
-                popTransitionSpec = { fade() },
-                predictivePopTransitionSpec = { fade() },
-                onBack = { goBack(prompts, missed, rituals, state) }
-            )
+    LinkOpener(onLinkOpen) {
+        CheerHost(prompts.cheers, modifier) {
+            TabFrame(tab, onTabChange = { state.tab = it }, showsTabs = showsTabs) {
+                NavDisplay(
+                    // Today is below every other tab, so that Back leads there first and then out.
+                    entries = intro.ifEmpty {
+                        setOf(Tab.TODAY, tab).flatMap(tabs::getValue) + above
+                    },
+                    transitionSpec = { fade() },
+                    popTransitionSpec = { fade() },
+                    predictivePopTransitionSpec = { fade() },
+                    onBack = { goBack(prompts, missed, rituals, state) }
+                )
+            }
         }
+        if (!showsIntro) Prompts(prompt, prompts::answer)
     }
-    if (!showsIntro) Prompts(prompt, prompts::answer)
 }
 
 /** Closes what is on top. */

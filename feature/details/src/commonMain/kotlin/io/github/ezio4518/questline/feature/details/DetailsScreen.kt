@@ -23,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.ezio4518.questline.core.model.PushEvent
@@ -51,8 +53,10 @@ import io.github.ezio4518.questline.feature.components.TaskBadges
 import io.github.ezio4518.questline.feature.components.TaskMenu
 import io.github.ezio4518.questline.feature.components.TaskRowState
 import io.github.ezio4518.questline.feature.components.ValueRow
+import io.github.ezio4518.questline.feature.components.hasLinks
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.Spacing
+import io.github.ezio4518.questline.feature.components.withLinks
 import kotlinx.datetime.LocalDate
 
 /** All of one task. A done task only shows, until it is taken back. */
@@ -141,13 +145,16 @@ private fun Title(task: TaskRowState, onClick: () -> Unit) {
             style = MaterialTheme.typography.titleSmall
         )
         Text(
-            text = task.title,
+            text = withLinks(task.title),
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(!task.isDone, role = Role.Button, onClick = onClick)
                 .semantics { heading() },
             style = MaterialTheme.typography.headlineMedium
         )
+        if (!task.isDone && hasLinks(task.title)) {
+            TextButton(onClick) { Text(DetailsTexts.EDIT_TITLE) }
+        }
         TaskBadges(task)
     }
 }
@@ -186,7 +193,7 @@ private fun Notes(notes: String?, canEdit: Boolean, onClick: () -> Unit) {
     if (notes == null && !canEdit) return
     RowGroup(DetailsTexts.NOTES) {
         Text(
-            text = notes ?: DetailsTexts.ADD_NOTES,
+            text = notes?.let { withLinks(it) } ?: AnnotatedString(DetailsTexts.ADD_NOTES),
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(canEdit, role = Role.Button, onClick = onClick)
@@ -197,6 +204,11 @@ private fun Notes(notes: String?, canEdit: Boolean, onClick: () -> Unit) {
             },
             style = MaterialTheme.typography.bodyLarge
         )
+        if (canEdit && notes != null && hasLinks(notes)) {
+            TextButton(onClick, Modifier.padding(horizontal = Spacing.xs)) {
+                Text(DetailsTexts.EDIT_NOTES)
+            }
+        }
     }
 }
 

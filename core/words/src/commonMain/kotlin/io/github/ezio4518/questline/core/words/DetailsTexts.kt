@@ -8,6 +8,7 @@ import kotlinx.datetime.LocalDate
 /** The texts of the screen with all of one task. They are plain, and the same in every wording. */
 object DetailsTexts {
     const val TITLE = "Title"
+    const val EDIT_TITLE = "Edit title"
     const val DETAILS = "Details"
     const val PLANNED = "Planned for"
     const val DUE_DATE = "Due date"
@@ -18,6 +19,7 @@ object DetailsTexts {
     const val NONE = "None"
     const val NOTES = "Notes"
     const val ADD_NOTES = "Add notes"
+    const val EDIT_NOTES = "Edit notes"
     const val NOTES_TOO_LONG = "Notes can have ${Task.MAX_NOTES_LENGTH} characters at most"
     const val CHECKLIST = "Checklist"
     const val ADD_STEP = "Add a step"

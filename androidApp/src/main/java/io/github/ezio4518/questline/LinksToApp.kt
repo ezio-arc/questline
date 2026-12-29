@@ -36,6 +36,8 @@ internal class LinksFromPanel(private val context: Context) : PanelLinks {
     override fun intentFor(task: TaskId?): Intent = context.appIntent(task)
 
     override fun open(event: EventLink) = context.openIfPossible(eventIntent(event))
+
+    override fun open(address: String) = context.openPage(address)
 }
 
 /** Opens the app, above it the details of [task] when there is one. */

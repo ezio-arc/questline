@@ -10,4 +10,7 @@ interface PanelLinks {
     fun intentFor(task: TaskId?): Intent
 
     fun open(event: EventLink)
+
+    /** Shows a page in the browser. */
+    fun open(address: String)
 }

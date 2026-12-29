@@ -86,6 +86,17 @@ class DetailsScreenshotTest {
     fun genZ() = shoot()
 
     @Test
+    fun links() = shoot(
+        full.copy(
+            task = full.task.copy(title = "Check www.example.com/visa"),
+            details = full.details.copy(
+                notes = "Form: https://example.com/form.\nBring two photos."
+            ),
+            steps = listOf(step("Pay on https://example.com/pay", done = true), step("Sign it"))
+        )
+    )
+
+    @Test
     fun lightClassic() = shoot(words = ClassicWords, dark = false)
 
     @Test
