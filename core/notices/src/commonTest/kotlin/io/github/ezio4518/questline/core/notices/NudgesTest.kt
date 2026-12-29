@@ -62,7 +62,7 @@ class NudgesTest {
         assertEquals(
             listOf(
                 "Lock in | 1 main quest today. lock in?",
-                "Wrap-up | 0 W's today. 1 left, wrap up?"
+                "Wrap-up | 1 left, wrap up?"
             ),
             phone.said
         )

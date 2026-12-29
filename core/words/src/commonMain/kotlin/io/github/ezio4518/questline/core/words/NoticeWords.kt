@@ -32,7 +32,7 @@ internal object ClassicNoticeWords : NoticeWords {
 
     override fun eventSoon(title: String, minutes: Int): String = "$title in $minutes min"
 
-    override val finalBoss = "Pushed 3 times"
+    override val finalBoss = "Needs a decision"
 
     override fun finalBossLine(titles: List<String>): String = if (titles.size == 1) {
         "Decide today what happens to “${titles.single()}”."

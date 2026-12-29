@@ -52,7 +52,10 @@ object PanelTexts {
         PhoneBrand.XIAOMI -> "Turn on Autostart, and set Battery saver to No restrictions."
         PhoneBrand.OPPO -> "Allow auto launch, and under Battery usage allow background use."
         PhoneBrand.VIVO -> "Allow Autostart, and under Battery allow high background power use."
-        PhoneBrand.SAMSUNG -> "Set Battery to Unrestricted, and add it to Never sleeping apps."
+        PhoneBrand.SAMSUNG ->
+            "Set Battery to Unrestricted. Then open the phone's Settings, Battery, Background " +
+                "usage limits, and add Questline to Never auto sleeping apps."
+
         PhoneBrand.OTHER -> "Set Battery to Unrestricted, so the panel is not stopped."
     }
 

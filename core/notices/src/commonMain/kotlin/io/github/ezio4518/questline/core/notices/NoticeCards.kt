@@ -74,6 +74,6 @@ internal fun Words.card(notice: Notice): NoticeCard {
 
 private fun Words.reminderButtons(notice: Notice.Reminder) = listOf(
     NoticeButton(NoticeAction.DONE, done),
-    NoticeButton(NoticeAction.SNOOZE, NoticeTexts.SNOOZE),
+    NoticeButton(NoticeAction.SNOOZE, NoticeTexts.snooze),
     NoticeButton(if (notice.pushAsks) NoticeAction.PUSH_IN_APP else NoticeAction.PUSH, push)
 )

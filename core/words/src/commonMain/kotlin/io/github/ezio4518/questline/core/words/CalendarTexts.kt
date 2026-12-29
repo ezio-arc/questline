@@ -31,6 +31,6 @@ object CalendarTexts {
 
     fun problem(problem: CalendarProblem): String = when (problem) {
         CalendarProblem.NOT_ALLOWED -> "Calendar needs reconnecting"
-        CalendarProblem.NO_CALENDAR -> "This device has no calendar. Add your Google account."
+        CalendarProblem.NO_CALENDAR -> "No calendar is synced to this device."
     }
 }

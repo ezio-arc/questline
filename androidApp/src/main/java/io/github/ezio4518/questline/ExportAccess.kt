@@ -45,7 +45,7 @@ internal class ExportAccess(
                 when (format) {
                     ExportFormat.JSON -> json
                     ExportFormat.CSV -> csv
-                }.launch(ExportTexts.fileName(quests.today()))
+                }.launch(ExportTexts.fileName(quests.today(), format.name.lowercase()))
             } catch (_: ActivityNotFoundException) {
                 say(ExportTexts.NO_FILES)
             }
