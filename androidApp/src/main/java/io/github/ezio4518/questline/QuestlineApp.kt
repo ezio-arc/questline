@@ -39,7 +39,9 @@ class QuestlineApp : Application() {
         // The debug app has no release that could replace it.
         if (!isDebuggable) scope.launch(Dispatchers.IO) { UpdateCheck.schedule(this@QuestlineApp) }
         scope.launch(Dispatchers.IO) { CalendarCheck.follow(this@QuestlineApp, koin.get()) }
-        scope.launch(Dispatchers.IO) { RegularSync.follow(this@QuestlineApp, koin.get()) }
+        scope.launch(Dispatchers.IO) {
+            RegularSync.follow(this@QuestlineApp, koin.get(), koin.get())
+        }
         scope.launch(Dispatchers.IO) {
             koin.get<OwnChanges>().follow { SoonSync.schedule(this@QuestlineApp) }
         }

@@ -19,15 +19,17 @@ internal const val DATABASE_NAME = "questline.db"
         ChecklistItemEntity::class,
         DayStateEntity::class,
         DayRecordEntity::class,
+        InboxItemEntity::class,
         SyncBaseEntity::class,
         SyncStateEntity::class
     ],
-    version = 5,
+    version = 6,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4),
-        AutoMigration(from = 4, to = 5)
+        AutoMigration(from = 4, to = 5),
+        AutoMigration(from = 5, to = 6)
     ]
 )
 @ColumnTypeConverters(Converters::class)
@@ -36,6 +38,8 @@ internal abstract class QuestlineDatabase : RoomDatabase() {
     abstract fun taskDao(): TaskDao
 
     abstract fun dayDao(): DayDao
+
+    abstract fun inboxDao(): InboxDao
 
     abstract fun syncDao(): SyncDao
 

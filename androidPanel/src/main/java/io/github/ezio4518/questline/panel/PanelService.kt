@@ -21,6 +21,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import io.github.ezio4518.questline.core.analytics.AnalyticsTracker
 import io.github.ezio4518.questline.core.data.Backup
 import io.github.ezio4518.questline.core.data.CalendarFeed
+import io.github.ezio4518.questline.core.data.Connections
 import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.data.RemoteStops
 import io.github.ezio4518.questline.core.data.SettingsRepository
@@ -54,6 +55,7 @@ private const val NOTIFICATION = 1
 class PanelService : Service() {
     private val quests: Quests by inject()
     private val backup: Backup by inject()
+    private val connections: Connections by inject()
     private val settings: SettingsRepository by inject()
     private val calendar: CalendarFeed by inject()
     private val links: PanelLinks by inject()
@@ -130,7 +132,10 @@ class PanelService : Service() {
                 isOpen = true
                 visit.open()
                 following?.cancel()
-                following = scope.launch { backup.follow(WHILE_LOOKING) }
+                following = scope.launch {
+                    launch { connections.follow() }
+                    backup.follow(WHILE_LOOKING)
+                }
             },
             onHide = {
                 isOpen = false

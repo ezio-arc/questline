@@ -55,6 +55,24 @@ class DecideTest {
     }
 
     @Test
+    fun whatIsFinishedOutsideIsDoneWithoutACelebration() {
+        val daily = task("a").copy(repeatRule = RepeatRule(DayOfWeek.entries.toSet()))
+        val state = state(daily)
+        val effects = decide(state, Command.FinishedOutside(a), context())
+
+        assertTrue(effects.all { it is SaveTask })
+        val after = state.after(effects)
+        assertEquals(
+            TaskStatus.Done(context().now.instant, Outcome.ON_TIME),
+            after.task("a").status
+        )
+        assertEquals(2, after.tasks.size)
+
+        assertEquals(emptyList(), decide(after, Command.FinishedOutside(a), context()))
+        assertEquals(emptyList(), decide(after, Command.FinishedOutside(TaskId("x")), context()))
+    }
+
+    @Test
     fun quickAddLandsAtTheBottomOfSideQuest() {
         val state = state(task("a")).run(
             Command.Add(parseQuickAdd("gym 7am 30m", TODAY).toNewTask())

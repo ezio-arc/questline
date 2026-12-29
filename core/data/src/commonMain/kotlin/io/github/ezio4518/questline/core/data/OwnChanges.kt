@@ -13,12 +13,15 @@ private val PAUSE = 2.seconds
 class OwnChanges(
     private val tasks: TaskRepository,
     private val settings: SettingsRepository,
+    private val inbox: InboxRepository,
     private val store: SyncStore,
     private val backup: Backup
 ) {
     /** Calls [onChange] for as long as the caller waits. */
     suspend fun follow(onChange: suspend () -> Unit) =
-        combine(tasks.state, settings.settings, backup.isOn) { _, _, isOn -> isOn }
+        combine(tasks.state, settings.settings, inbox.changes, backup.isOn) { _, _, _, isOn ->
+            isOn
+        }
             .collectLatest { isOn ->
                 if (!isOn) return@collectLatest
                 delay(PAUSE)

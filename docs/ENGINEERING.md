@@ -69,6 +69,7 @@ questline/
 │   │              # free-time calc, Main Quest cap, quick-add parser. Pure Kotlin, no deps.
 │   ├── data       # Room DB, DAOs, repositories, DataStore
 │   ├── sync       # pull, merge by field, push; ports for the server and for the phone's rows
+│   ├── connect    # reads other services with the user's own token; port for the token store
 │   ├── analytics  # events from what the rules decided, never with text; port for the vendor
 │   ├── logging    # Logger interface; androidApp binds the implementation
 │   ├── notices    # says what is due and sets the one alarm; ports for the phone
@@ -80,6 +81,7 @@ questline/
 │   │              # Undo bar, push confirm, Final Boss, calendar
 │   ├── shell      # tabs and navigation
 │   ├── panel      # what the edge panel shows; androidPanel owns its window
+│   ├── inbox      # what waits in other services, until the user decides
 │   ├── details    # everything about one task, above the tabs
 │   ├── today / vault / upcoming / rituals / onboarding / settings
 ├── androidApp/    # activity, DI wiring
@@ -168,10 +170,10 @@ copied text ─ button, ⌃⌥V ─► readMessage() ─► quick-add form ─�
 
 - **Local-first**: Room is truth; UI never waits on network. Sync engine ships V1 (E8).
 - **Model**: works like a git push ([decision 17](adr/0017-sync.md)). The phone pulls, merges by field against the last synced row, and pushes. The server refuses a push from a phone that is behind. Deletes are tombstones; `PushEvent` log is append-only (push history must survive restore per §6 F11 AC).
-- **What syncs**: tasks, checklist, push events, closed days, settings. **What never syncs**: calendar events, which calendars are shown, whether the panel is on, and whether usage is shared. The text of a deleted task is removed from the server. The empty row stays for good ([decision 17](adr/0017-sync.md)).
+- **What syncs**: tasks, checklist, push events, closed days, settings, the inbox. **What never syncs**: the tokens for other services, calendar events, which calendars are shown, whether the panel is on, and whether usage is shared. The text of a deleted task is removed from the server. The empty row stays for good ([decision 17](adr/0017-sync.md)).
 - **What is a change**: a row that differs from `sync_base`, its last synced version. No clock and no list of changes is needed for that.
 - **Who wins when both phones changed one field**: the later change by the user. A rollover doesn't count as one, so a phone that wakes up late never takes a decision back. For settings, the server wins.
-- **A row that this app can't read** (from a newer version) stops the sync with "update the app". Nothing is lost on either side.
+- **A row that this app can't read** (from a newer version) stops the sync with "update the app". Nothing is lost on either side. A whole kind of row that it doesn't know waits aside instead ([decision 28](adr/0028-inbox.md)).
 - **Server schema** (`supabase/migrations`): `sync_row` holds one JSON body for each task, checklist item, push, day and the settings, `sync_head` counts the pushes of a user. Row Level Security `user_id = auth.uid()` so each user can only ever read/write their own rows — enforced by the DB itself, not app code.
 - **Auth**: Credential Manager (Android) → Supabase Auth Google provider. V1.5 adds Apple provider + account linking. The calendar needs no login ([decision 16](adr/0016-phone-calendar.md)).
 - **When it syncs**: when the app opens (the day waits for it at most 3 seconds), 2 seconds after a change (`SoonSync`, waits for a network), and about every 15 minutes (`RegularSync`), so that reminders fit even when nobody opens the app. While the list is on the screen, and always on a Mac, `Backup.follow` asks every few seconds whether another device pushed something ([decision 27](adr/0027-live-sync.md)).
@@ -182,6 +184,7 @@ copied text ─ button, ⌃⌥V ─► readMessage() ─► quick-add form ─�
 - **When the server ends the login**, the app says so and keeps all tasks. Without a network it stays signed in.
 - **Free-tier keep-alive**: `keep-server-awake.yml` calls `ping()` once a day from GitHub Actions, until real traffic exists (Supabase free projects pause after ~7 idle days; local app keeps working — only sync fails while paused). GitHub stops a schedule after 60 days without a commit in the repo and sends a mail about it, so the workflow then has to be turned on again.
 - Export: Settings → Data writes a CSV of the tasks (for a spreadsheet) or a JSON of every row that a backup has. The system screen asks where the file goes, so the app has no storage permission. The JSON uses the row format of the sync, and `format` goes up when an old reader would misread it.
+- **Other services** ([decision 28](adr/0028-inbox.md)): `Connections` (`core/data`) asks each connected service through its `Connector` (`core/connect`) and writes the inbox. The tokens are in `StoredConnections` (Android Keystore) and `ConnectionsInKeychain`, and nowhere else.
 - Delete account: Supabase purge (cascade delete by user_id) + sign-out, typed confirmation (spec §6 F11). The tasks on the phone stay.
 
 ## 6. Calendar

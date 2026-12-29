@@ -22,7 +22,7 @@ import io.github.ezio4518.questline.feature.components.theme.Spacing
 
 /** A small fact under a title, such as the reminder time. */
 @Composable
-internal fun Badge(
+fun Badge(
     text: String,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,

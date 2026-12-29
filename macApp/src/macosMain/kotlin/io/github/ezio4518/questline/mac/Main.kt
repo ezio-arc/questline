@@ -215,6 +215,7 @@ private class QuestlineOnMac(private val koin: Koin) {
                     calendar = calendar,
                     google = google,
                     onExport = { export.export(it, window.window) },
+                    onLinkOpen = ::openOnMac,
                     showsIntro = settings.intro == Intro.OPEN,
                     offer = Offer.CALENDAR.takeIf { settings.calendar.run { isOffered && !isOn } },
                     onOfferAnswer = ::answer,

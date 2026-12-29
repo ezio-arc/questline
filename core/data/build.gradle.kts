@@ -17,6 +17,7 @@ kotlin {
             api(project(":core:rules"))
             api(project(":core:logging"))
             api(project(":core:sync"))
+            api(project(":core:connect"))
             api(libs.kotlinx.coroutines.core)
             implementation(libs.androidx.room.runtime)
             implementation(libs.androidx.sqlite.bundled)

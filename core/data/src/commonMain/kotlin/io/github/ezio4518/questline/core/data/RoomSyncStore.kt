@@ -18,13 +18,30 @@ internal class RoomSyncStore(
     private val dao = database.syncDao()
     private val tables = syncedTables(database, settings)
 
+    /** Whether the rows that an older version of the app kept have been looked at. */
+    private var hasAdopted = false
+
     override suspend fun begin(userId: String): Long = database.withWriteTransaction {
+        if (!hasAdopted) adopt()
+        hasAdopted = true
         val state = dao.state()
         if (state?.userId == userId) {
             state.revision
         } else {
             start(userId)
             0
+        }
+    }
+
+    /** Every row that was synced has one here, unless its kind was unknown to the app at that time. */
+    private suspend fun adopt() {
+        val bases = dao.bases().groupBy { it.kind }
+        for (table in tables) {
+            val kept = bases[table.kind] ?: continue
+            val known = table.bodies().keys
+            for (base in kept.filter { it.id !in known }) {
+                table.save(base = null, mine = null, theirs = base.toJson())
+            }
         }
     }
 
@@ -40,8 +57,6 @@ internal class RoomSyncStore(
     /** The settings are saved last. They are in a file, which a failed transaction can't take back. */
     override suspend fun apply(pull: Pull) = database.withWriteTransaction {
         val pulled = pull.rows.groupBy { it.key.kind }
-        if (pulled.keys.any { kind -> tables.none { it.kind == kind } }) appIsTooOld()
-
         val bases = bases()
         // A new phone opened its first day today. The days since the last one of the backup would
         // stay without a record.
@@ -58,6 +73,11 @@ internal class RoomSyncStore(
                 }
                 dao.save(SyncBaseEntity(table.kind, row.key.id, row.body.toString()))
             }
+        }
+        // A newer app has more kinds. They wait here for the update of this one.
+        val unknown = pulled - tables.map { it.kind }.toSet()
+        for (row in unknown.values.flatten()) {
+            dao.save(SyncBaseEntity(row.key.kind, row.key.id, row.body.toString()))
         }
         setRevision(pull.revision)
     }
@@ -83,5 +103,7 @@ internal class RoomSyncStore(
         dao.save(checkNotNull(dao.state()) { "begin comes first" }.copy(revision = revision))
 
     private suspend fun bases(): Map<RowKey, JsonObject> = dao.bases()
-        .associate { RowKey(it.kind, it.id) to Json.parseToJsonElement(it.body).jsonObject }
+        .associate { RowKey(it.kind, it.id) to it.toJson() }
 }
+
+private fun SyncBaseEntity.toJson() = Json.parseToJsonElement(body).jsonObject

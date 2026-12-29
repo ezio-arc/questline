@@ -50,6 +50,7 @@ kotlin {
             implementation(project(":feature:today"))
             implementation(project(":feature:upcoming"))
             implementation(project(":feature:vault"))
+            implementation(project(":feature:inbox"))
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.ui)

@@ -15,6 +15,9 @@ internal interface EraseDao {
     @Query("DELETE FROM task")
     suspend fun eraseTasks()
 
+    @Query("DELETE FROM inbox_item")
+    suspend fun eraseInbox()
+
     @Query("DELETE FROM day_record")
     suspend fun eraseRecords()
 

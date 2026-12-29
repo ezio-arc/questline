@@ -6,7 +6,9 @@ import kotlin.time.Instant
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -108,6 +110,12 @@ internal fun syncedTables(
             }, { ONLY }, days::save) { it.toModel() },
             MergeRules(mineWins = ::isMineLaterDay)
         ),
+        SyncedTable(
+            "inbox_item",
+            InboxItemEntity.serializer(),
+            SyncedTable.Rows(sync::inbox, { it.id }, database.inboxDao()::save) {},
+            MergeRules(mineWins = ::isMineDecided)
+        ),
         settingsTable(settings)
     )
 }
@@ -144,6 +152,25 @@ private fun ChecklistItemEntity.withoutText() =
 @Suppress("UnusedParameter")
 private fun isMineLater(group: Set<String>, mine: JsonObject, theirs: JsonObject): Boolean =
     mine.updatedAt() > theirs.updatedAt()
+
+/** What the user decided about an item of the inbox. */
+private val DECISIONS = setOf("status", "taskId")
+
+/**
+ * Two devices can find one item before they sync. The one where the user did nothing with it yet must
+ * not bring it back.
+ */
+private fun isMineDecided(group: Set<String>, mine: JsonObject, theirs: JsonObject): Boolean {
+    val field = group.single()
+    if (field !in DECISIONS) return isMineLater(group, mine, theirs)
+    fun JsonObject.isUndecided() =
+        this[field].let { it == JsonNull || it == JsonPrimitive(InboxStatus.OPEN.name) }
+    return when {
+        mine.isUndecided() -> theirs.isUndecided() && isMineLater(group, mine, theirs)
+        theirs.isUndecided() -> true
+        else -> isMineLater(group, mine, theirs)
+    }
+}
 
 private fun JsonObject.updatedAt(): Instant =
     Instant.parse(getValue("updatedAt").jsonPrimitive.content)

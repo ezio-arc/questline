@@ -18,7 +18,7 @@ import kotlinx.serialization.Transient
 // marked, so that the other phones can hear about it. updatedAt is when the user changed the row, and
 // not a rollover, or a phone that wakes up late would win over a decision on another one.
 //
-// The sync sends the first five as JSON. A new column needs a default there, because another phone
+// The sync sends the first six as JSON. A new column needs a default there, because another phone
 // can have an older version of the app.
 
 @Serializable
@@ -134,6 +134,36 @@ internal data class DayRecordEntity(
     val mainTotal: Int,
     val mainDone: Int
 )
+
+/**
+ * Something from another service that the user can make a task of.
+ *
+ * @property source text and not the enum, so that an older app can keep one of a service that it
+ * doesn't know.
+ * @property tags one in each line.
+ * @property taskId the task that the user made of it.
+ */
+@Serializable
+@Entity(
+    tableName = "inbox_item",
+    indices = [Index("status", "createdAt", name = "idx_inbox_status_created")]
+)
+internal data class InboxItemEntity(
+    @PrimaryKey val id: String,
+    val source: String,
+    val account: String,
+    val key: String,
+    val title: String,
+    val url: String,
+    val tags: String,
+    val createdAt: Instant,
+    val status: InboxStatus,
+    val taskId: String?,
+    val updatedAt: Instant
+)
+
+/** [GONE] is done over there, or not the user's any more. It can come back from that. */
+internal enum class InboxStatus { OPEN, DISMISSED, GONE }
 
 /** What the server has of a row, so that a difference is a change of the user. */
 @Entity(tableName = "sync_base", primaryKeys = ["kind", "id"])

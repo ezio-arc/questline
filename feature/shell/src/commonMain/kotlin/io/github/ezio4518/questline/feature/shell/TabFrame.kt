@@ -34,7 +34,7 @@ private val WIDE = 600.dp
 
 /** Longer lines are hard to read. */
 private val WIDEST_SCREEN = 720.dp
-private const val LARGEST_LABEL = 1.3f
+private const val LARGEST_LABEL = 1.1f
 
 /**
  * The tabs below [content], or beside it where the height is short or the width is large.

@@ -48,6 +48,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     account: AccountState = AccountState(),
     accountActions: AccountActions = AccountActions(),
+    connectionRows: @Composable () -> Unit = {},
     onExport: (ExportFormat) -> Unit = {},
     onStartAtLoginChange: (Boolean) -> Unit = {},
     messageBar: @Composable () -> Unit = {}
@@ -66,6 +67,7 @@ fun SettingsScreen(
             ScreenHeader(texts.title)
             if (state.notSaved) Notice(words.notSaved, QuestlineIcons.Warning)
             if (SettingsGroup.BACKUP in groups) AccountRows(account, accountActions)
+            connectionRows()
             DayRows(state.settings.rules, onChange = { onChange.rules(it) })
             Behaviour(state.settings.rules, texts, onChange)
             if (SettingsGroup.CALENDAR in groups) {
@@ -92,12 +94,7 @@ fun SettingsScreen(
                 PanelRows(state, onChange, onPanelAsk, onBatteryOpen)
             }
             if (SettingsGroup.NOTCH in groups) {
-                NotchRows(
-                    settings = state.settings.notch,
-                    startsAtLogin = state.startsAtLogin,
-                    onChange = onChange,
-                    onStartAtLoginChange = onStartAtLoginChange
-                )
+                NotchRows(state.settings.notch, state.startsAtLogin, onChange, onStartAtLoginChange)
             }
             Appearance(state.settings, state.about.hasWallpaperColors, texts, onChange)
             DataRows(

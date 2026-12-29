@@ -18,6 +18,9 @@ internal interface SyncDao {
     @Query("SELECT * FROM push_event")
     suspend fun pushes(): List<PushEventEntity>
 
+    @Query("SELECT * FROM inbox_item")
+    suspend fun inbox(): List<InboxItemEntity>
+
     @Query("SELECT * FROM sync_base")
     suspend fun bases(): List<SyncBaseEntity>
 

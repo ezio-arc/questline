@@ -2,6 +2,7 @@ package io.github.ezio4518.questline.core.data
 
 import androidx.room3.Room
 import io.github.ezio4518.questline.core.model.Area
+import io.github.ezio4518.questline.core.model.InboxSource
 import io.github.ezio4518.questline.core.model.Rank
 import io.github.ezio4518.questline.core.model.RepeatRule
 import io.github.ezio4518.questline.core.model.Settings
@@ -23,6 +24,7 @@ import io.github.ezio4518.questline.core.sync.SyncProblem
 import io.github.ezio4518.questline.core.testing.FakeSyncServer
 import io.github.ezio4518.questline.core.testing.InMemorySettingsRepository
 import io.github.ezio4518.questline.core.testing.RecordingLogger
+import io.github.ezio4518.questline.core.testing.exampleItem
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -58,6 +60,7 @@ class SyncTest {
         val logger = RecordingLogger()
         val database = Room.inMemoryDatabaseBuilder<QuestlineDatabase>().open()
         val repository = RoomTaskRepository(database)
+        val inbox = RoomInboxRepository(database)
         val store = RoomSyncStore(database, settings)
         val engine = SyncEngine({ server }, store, logger)
 
@@ -361,10 +364,64 @@ class SyncTest {
         assertEquals(SyncOutcome.Failed(SyncProblem.APP_TOO_OLD), a.sync())
         assertEquals(setOf("Visa", "Mine"), a.tasks().map { it.title }.toSet())
         assertEquals("LEGENDARY", (server.rows.getValue(key)["tier"] as JsonPrimitive).content)
+    }
 
-        server.put(RowKey("habit", "h"), JsonObject(emptyMap()))
-        server.put(key, body)
-        assertEquals(SyncOutcome.Failed(SyncProblem.APP_TOO_OLD), a.sync())
+    @Test
+    fun aKindOfANewerAppWaitsForTheUpdate() = runTest {
+        val a = Phone()
+        val habit = RowKey("habit", "h")
+        server.put(habit, JsonObject(mapOf("days" to JsonPrimitive(3))))
+        a.add("Visa")
+        a.synced()
+        assertEquals(2, server.rows.keys.count { it.kind == TASK || it == habit })
+        assertEquals(emptyList(), a.store.changes())
+
+        // What an app from before the inbox kept of it.
+        val b = Phone()
+        b.inbox.found(listOf(exampleItem(1)), MORNING)
+        b.synced()
+        val item = server.rows.entries.single { it.key.kind == "inbox_item" }
+        a.database.syncDao()
+            .save(SyncBaseEntity(item.key.kind, item.key.id, item.value.toString()))
+
+        RoomSyncStore(a.database, a.settings).begin(ME)
+        assertEquals(listOf(exampleItem(1)), a.inbox.waiting.first())
+    }
+
+    @Test
+    fun twoPhonesThatFindOneItemKeepOneRow() = runTest {
+        val a = Phone()
+        val b = Phone()
+        val task = a.add("PLAT-1 Item 1")
+        listOf(a, b).forEach { it.inbox.found(listOf(exampleItem(1), exampleItem(2)), MORNING) }
+        a.inbox.dismiss(exampleItem(1).id, MORNING + 1.hours)
+        a.inbox.taken(exampleItem(2).id, task, MORNING + 1.hours)
+        // Its clock is ahead, and its user did nothing.
+        val renamed = listOf(exampleItem(1, "New"), exampleItem(2, "New"))
+        b.inbox.found(renamed, MORNING + 2.hours)
+
+        listOf(a, b, a).forEach { it.synced() }
+
+        assertEquals(2, server.rows.keys.count { it.kind == "inbox_item" })
+        for (phone in listOf(a, b)) {
+            assertEquals(emptyList(), phone.inbox.waiting.first())
+            val followed = phone.inbox.followed(InboxSource.JIRA, "me").associateBy { it.item.id }
+            assertEquals(renamed.toSet(), followed.values.map { it.item }.toSet())
+            assertEquals(task, followed.getValue(exampleItem(2).id).taskId)
+        }
+    }
+
+    @Test
+    fun whatIsOverLeavesNoTextOnTheServer() = runTest {
+        val a = Phone()
+        val b = Phone()
+        a.inbox.found(listOf(exampleItem(1, "Secret plan")), MORNING)
+        listOf(a, b).forEach { it.synced() }
+        b.inbox.left(listOf(exampleItem(1).id), MORNING + 1.hours)
+        listOf(b, a).forEach { it.synced() }
+
+        assertEquals(emptyList(), a.inbox.waiting.first())
+        assertFalse("Secret" in server.rows.toString())
     }
 
     /** The server has tasks from before there were areas. */

@@ -13,10 +13,12 @@ import io.github.ezio4518.questline.core.model.CalendarProblem
 fun SettingsRoute(
     viewModel: SettingsViewModel,
     accountViewModel: AccountViewModel,
+    connectionsViewModel: ConnectionsViewModel,
     google: GoogleLogin,
     onCalendarConnect: () -> Unit,
     onCalendarFix: (CalendarProblem) -> Unit,
     onExport: (ExportFormat) -> Unit,
+    onLinkOpen: (String) -> Unit,
     messageBar: @Composable () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -28,6 +30,16 @@ fun SettingsRoute(
             onBackUp = accountViewModel::backUp,
             onSignOut = accountViewModel::signOut,
             onDelete = accountViewModel::deleteAccount
+        )
+    }
+    val connections by connectionsViewModel.state.collectAsStateWithLifecycle()
+    val connectionActions = remember(connectionsViewModel, onLinkOpen) {
+        ConnectionActions(
+            onOpen = connectionsViewModel::open,
+            onClose = connectionsViewModel::close,
+            onConnect = connectionsViewModel::connect,
+            onDisconnect = connectionsViewModel::disconnect,
+            onLinkOpen = onLinkOpen
         )
     }
     LifecycleResumeEffect(viewModel) {
@@ -47,6 +59,10 @@ fun SettingsRoute(
             modifier = modifier,
             account = account ?: AccountState(),
             accountActions = accountActions,
+            connectionRows = {
+                connections?.takeIf { it.all.isNotEmpty() }
+                    ?.let { ConnectionRows(it, connectionActions) }
+            },
             onExport = onExport,
             onStartAtLoginChange = viewModel::startAtLogin,
             messageBar = messageBar

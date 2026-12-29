@@ -1,6 +1,7 @@
 package io.github.ezio4518.questline.mac
 
 import io.github.ezio4518.questline.core.data.Backup
+import io.github.ezio4518.questline.core.data.Connections
 import io.github.ezio4518.questline.core.data.OwnChanges
 import io.github.ezio4518.questline.core.data.Quests
 import kotlin.time.Duration.Companion.minutes
@@ -19,6 +20,7 @@ private val CATCHES_UP_EVERY = 15.seconds
 /** The app runs all the time, so it needs no work in the background as on the phone. */
 internal class SyncOnMac(
     private val backup: Backup,
+    private val connections: Connections,
     private val changes: OwnChanges,
     private val quests: Quests,
     private val scope: CoroutineScope
@@ -30,6 +32,7 @@ internal class SyncOnMac(
         }
         scope.launch { changes.follow { backup.sync() } }
         scope.launch { backup.follow(CATCHES_UP_EVERY) }
+        scope.launch { connections.follow() }
         scope.launch {
             while (true) {
                 delay(EVERY)
@@ -46,5 +49,6 @@ internal class SyncOnMac(
     /** The user looks at the list now. */
     fun refresh() {
         scope.launch { backup.catchUp() }
+        scope.launch { connections.refresh() }
     }
 }

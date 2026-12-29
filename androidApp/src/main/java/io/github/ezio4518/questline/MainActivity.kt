@@ -24,6 +24,7 @@ import io.github.ezio4518.questline.core.analytics.AnalyticsTracker
 import io.github.ezio4518.questline.core.analytics.Permission
 import io.github.ezio4518.questline.core.analytics.PermissionAnswers
 import io.github.ezio4518.questline.core.data.Backup
+import io.github.ezio4518.questline.core.data.Connections
 import io.github.ezio4518.questline.core.data.NoticeCare
 import io.github.ezio4518.questline.core.data.PanelCare
 import io.github.ezio4518.questline.core.data.Quests
@@ -70,6 +71,7 @@ class MainActivity : ComponentActivity() {
     private val logger: Logger by inject()
     private val quests: Quests by inject()
     private val backup: Backup by inject()
+    private val connections: Connections by inject()
     private val settingsRepository: SettingsRepository by inject()
     private val panelCare: PanelCare by inject()
     private val noticeCare: NoticeCare by inject()
@@ -112,10 +114,11 @@ class MainActivity : ComponentActivity() {
             }
         }
         lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) { backup.follow(WHILE_LOOKING) }
-        }
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) { stops.refresh() }
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch { stops.refresh() }
+                launch { connections.follow() }
+                backup.follow(WHILE_LOOKING)
+            }
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -145,6 +148,7 @@ class MainActivity : ComponentActivity() {
                         calendar = calendar,
                         google = google,
                         onExport = export::export,
+                        onLinkOpen = ::openPage,
                         showsIntro = it.intro == Intro.OPEN,
                         panelProblem = health.problem(it.panel),
                         offer = it.offer,

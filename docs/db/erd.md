@@ -8,6 +8,7 @@ erDiagram
     TASK ||--o{ CHECKLIST_ITEM : "has"
     TASK |o--o| TASK : "repeats"
     EVENT_ITEM |o--o{ TASK : "prep task for"
+    INBOX_ITEM }o--o| TASK : "became"
 
     TASK {
         text id PK
@@ -76,6 +77,19 @@ erDiagram
         int mainTotal
         int mainDone
     }
+    INBOX_ITEM {
+        text id PK "made of the service and its id, the same on every device"
+        text source "JIRA or GITHUB"
+        text account "whose item it is"
+        text key "what people call it, such as PLAT-12"
+        text title
+        text url
+        text tags "one in each line, at most 3"
+        instant createdAt
+        text status "OPEN, DISMISSED or GONE"
+        text taskId "the task that the user made of it"
+        instant updatedAt
+    }
     SYNC_BASE {
         text kind PK "the table"
         text id PK
@@ -116,7 +130,7 @@ Two phones that add items before they sync can still end up with more than 20. T
 
 ## How it is stored
 
-- `EVENT_ITEM` has no table, because Android keeps the events ([decision 16](../adr/0016-phone-calendar.md)). The other tables of the app are in version 1. Version 2 adds `idx_task_closed`. Version 4 adds the two tables of the sync, and drops `idx_task_updated`, because the sync compares rows and not times.
+- `EVENT_ITEM` has no table, because Android keeps the events ([decision 16](../adr/0016-phone-calendar.md)). The other tables of the app are in version 1. Version 2 adds `idx_task_closed`. Version 4 adds the two tables of the sync, and drops `idx_task_updated`, because the sync compares rows and not times. Version 6 adds `inbox_item` ([decision 28](../adr/0028-inbox.md)). Its `taskId` is no foreign key, because the sync can bring the item before the task.
 - A date is text (`2026-12-25`), so it sorts by day. An instant is a number of milliseconds.
 - Each version of the tables is saved as JSON in `core/data/schemas`. A released version never changes. A change to the tables is a new version with a migration.
 
@@ -127,6 +141,7 @@ Two phones that add items before they sync can still end up with more than 20. T
 | Task (`repeatOf`) | `idx_task_repeat_of` | The foreign key: SQLite looks for repeats when a task's row is replaced |
 | PushEvent (`taskId`, `at`) | `idx_pushevent_task_at` | The push history of a task, and its foreign key |
 | ChecklistItem (`taskId`, `rank`) | `idx_checklist_task_rank` | The checklist of a task, and its foreign key |
+| InboxItem (`status`, `createdAt`) | `idx_inbox_status_created` | `waiting`: the open items, the newest first. `followed`: those that aren't gone |
 
 Postgres must sort `rank` with `COLLATE "C"`, as SQLite does by default.
 

@@ -69,7 +69,7 @@ class BackupTest {
         val source = FakeStopSource()
         private val stops = RemoteStops(settings, source)
         val backup = Backup(account, engine, quests, scope, stops, clock)
-        val changes = OwnChanges(storage.tasks, settings, storage.sync, backup)
+        val changes = OwnChanges(storage.tasks, settings, storage.inbox, storage.sync, backup)
 
         suspend fun add(title: String, tier: Tier = Tier.SIDE): TaskId {
             quests.send(Command.Add(NewTask(TaskDetails(title), TODAY, tier)))

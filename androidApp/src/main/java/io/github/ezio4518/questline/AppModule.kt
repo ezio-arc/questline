@@ -6,8 +6,10 @@ import androidx.core.content.pm.PackageInfoCompat
 import io.github.ezio4518.questline.core.analytics.Analytics
 import io.github.ezio4518.questline.core.analytics.AnalyticsTracker
 import io.github.ezio4518.questline.core.analytics.PermissionAnswers
+import io.github.ezio4518.questline.core.connect.ConnectionStore
 import io.github.ezio4518.questline.core.data.Backup
 import io.github.ezio4518.questline.core.data.CalendarFeed
+import io.github.ezio4518.questline.core.data.Connections
 import io.github.ezio4518.questline.core.data.NoticeCare
 import io.github.ezio4518.questline.core.data.OwnChanges
 import io.github.ezio4518.questline.core.data.PanelCare
@@ -17,6 +19,7 @@ import io.github.ezio4518.questline.core.data.RemoteStops
 import io.github.ezio4518.questline.core.data.StopSource
 import io.github.ezio4518.questline.core.data.Storage
 import io.github.ezio4518.questline.core.data.Surface
+import io.github.ezio4518.questline.core.data.eraser
 import io.github.ezio4518.questline.core.data.openSettingsRepository
 import io.github.ezio4518.questline.core.data.openStorage
 import io.github.ezio4518.questline.core.logging.Logger
@@ -35,6 +38,7 @@ import io.github.ezio4518.questline.core.sync.SupabaseSyncClient
 import io.github.ezio4518.questline.core.sync.SyncEngine
 import io.github.ezio4518.questline.core.sync.questlineServer
 import io.github.ezio4518.questline.feature.details.DetailsViewModel
+import io.github.ezio4518.questline.feature.inbox.InboxViewModel
 import io.github.ezio4518.questline.feature.onboarding.OnboardingViewModel
 import io.github.ezio4518.questline.feature.onboarding.PhoneCare
 import io.github.ezio4518.questline.feature.prompts.PromptsViewModel
@@ -45,6 +49,7 @@ import io.github.ezio4518.questline.feature.rituals.OpenRitual
 import io.github.ezio4518.questline.feature.rituals.WrapUpViewModel
 import io.github.ezio4518.questline.feature.settings.AboutApp
 import io.github.ezio4518.questline.feature.settings.AccountViewModel
+import io.github.ezio4518.questline.feature.settings.ConnectionsViewModel
 import io.github.ezio4518.questline.feature.settings.ExportSource
 import io.github.ezio4518.questline.feature.settings.SettingsViewModel
 import io.github.ezio4518.questline.feature.today.TodayViewModel
@@ -65,6 +70,7 @@ import io.github.ezio4518.questline.system.CalendarOnPhone
 import io.github.ezio4518.questline.system.NoticeCareOnPhone
 import io.github.ezio4518.questline.system.NoticeLinks
 import io.github.ezio4518.questline.system.PhoneNotifier
+import io.github.ezio4518.questline.system.StoredConnections
 import io.github.ezio4518.questline.system.StoredNoticeLog
 import io.github.ezio4518.questline.system.StoredSession
 import io.github.ezio4518.questline.system.SystemAlarm
@@ -90,6 +96,7 @@ val appModule = module {
     single { openStorage(androidContext(), get()) }
     single { get<Storage>().tasks }
     single { get<Storage>().sync }
+    single { get<Storage>().inbox }
     single { ExportSource(get(), get()) }
     single { Quests(get(), get(), get(), get()) }
     single { Supabase(questlineServer) }
@@ -97,7 +104,9 @@ val appModule = module {
     single { Account(get(), get()) }
     single { SyncEngine({ user -> SupabaseSyncClient(get(), get(), user) }, get(), get()) }
     single { Backup(get(), get(), get(), get(), get()) }
-    single { OwnChanges(get(), get(), get(), get()) }
+    single<ConnectionStore> { StoredConnections(androidContext()) }
+    single { Connections(emptyList(), get(), get(), get(), get(), get()) }
+    single { OwnChanges(get(), get(), get(), get(), get()) }
     single<PhoneCalendar> { CalendarOnPhone(androidContext()) }
     single { CalendarFeed(get(), get(), get()) }
     single { PostHogClient(androidContext()) }
@@ -138,7 +147,9 @@ val appModule = module {
     viewModel { CatchUpViewModel(get(), get()) }
     viewModel { OpenRitual(get()) }
     viewModel { PromptsViewModel(get(), get(), Surface.APP) }
-    viewModel { AccountViewModel(get(), get(), get<Storage>()::erase, get()) }
+    viewModel { AccountViewModel(get(), get(), eraser(get(), get()), get()) }
+    viewModel { ConnectionsViewModel(get()) }
+    viewModel { InboxViewModel(get(), get(), get()) }
     viewModel {
         OnboardingViewModel(
             quests = get(),

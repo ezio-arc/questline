@@ -12,6 +12,9 @@ import kotlinx.datetime.LocalDate
 fun decide(state: State, command: Command, context: RuleContext): List<Effect> = when (command) {
     Command.StartDay -> openDay(userIsHere = false, state, context)
     Command.OpenApp -> openDay(userIsHere = true, state, context)
+    is Command.FinishedOutside ->
+        state.openTask(command.id)?.let { finish(it, state, context) }.orEmpty()
+
     is Command.ByUser -> {
         val seen = userIsHere(state, context.now.today)
         seen + decideFor(command, state.after(seen), context)

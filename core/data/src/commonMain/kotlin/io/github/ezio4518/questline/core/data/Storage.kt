@@ -22,6 +22,7 @@ class Storage internal constructor(
     settings: SettingsRepository
 ) {
     val tasks: TaskRepository = RoomTaskRepository(database)
+    val inbox: InboxRepository = RoomInboxRepository(database)
     val sync: SyncStore = RoomSyncStore(database, settings)
     private val tables = syncedTables(database, settings)
 
@@ -44,7 +45,7 @@ class Storage internal constructor(
         return prettyJson.encodeToString(JsonObject(about + rows))
     }
 
-    /** Removes every task from this phone. The settings stay. */
+    /** Removes every task and every item of the inbox from this phone. The settings stay. */
     suspend fun erase() = database.withWriteTransaction {
         database.syncDao().deleteBases()
         with(database.eraseDao()) {
@@ -52,6 +53,7 @@ class Storage internal constructor(
             eraseItems()
             erasePushes()
             eraseTasks()
+            eraseInbox()
             eraseRecords()
             eraseDay()
             eraseState()

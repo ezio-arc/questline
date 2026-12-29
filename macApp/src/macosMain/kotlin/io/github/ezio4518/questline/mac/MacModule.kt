@@ -8,8 +8,10 @@ import io.github.ezio4518.questline.core.analytics.PermissionAnswers
 import io.github.ezio4518.questline.core.analytics.PostHogOverHttp
 import io.github.ezio4518.questline.core.analytics.UsageNotesStore
 import io.github.ezio4518.questline.core.analytics.UsageSender
+import io.github.ezio4518.questline.core.connect.ConnectionStore
 import io.github.ezio4518.questline.core.data.Backup
 import io.github.ezio4518.questline.core.data.CalendarFeed
+import io.github.ezio4518.questline.core.data.Connections
 import io.github.ezio4518.questline.core.data.LoginItem
 import io.github.ezio4518.questline.core.data.NoticeCare
 import io.github.ezio4518.questline.core.data.OwnChanges
@@ -18,6 +20,7 @@ import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.data.RemoteStops
 import io.github.ezio4518.questline.core.data.StopSource
 import io.github.ezio4518.questline.core.data.Storage
+import io.github.ezio4518.questline.core.data.eraser
 import io.github.ezio4518.questline.core.data.openSettingsRepository
 import io.github.ezio4518.questline.core.data.openStorage
 import io.github.ezio4518.questline.core.logging.Logger
@@ -36,6 +39,7 @@ import io.github.ezio4518.questline.core.sync.SupabaseSyncClient
 import io.github.ezio4518.questline.core.sync.SyncEngine
 import io.github.ezio4518.questline.core.sync.questlineServer
 import io.github.ezio4518.questline.feature.details.DetailsViewModel
+import io.github.ezio4518.questline.feature.inbox.InboxViewModel
 import io.github.ezio4518.questline.feature.onboarding.OnboardingViewModel
 import io.github.ezio4518.questline.feature.onboarding.PhoneCare
 import io.github.ezio4518.questline.feature.rituals.CatchUpViewModel
@@ -45,6 +49,7 @@ import io.github.ezio4518.questline.feature.rituals.OpenRitual
 import io.github.ezio4518.questline.feature.rituals.WrapUpViewModel
 import io.github.ezio4518.questline.feature.settings.AboutApp
 import io.github.ezio4518.questline.feature.settings.AccountViewModel
+import io.github.ezio4518.questline.feature.settings.ConnectionsViewModel
 import io.github.ezio4518.questline.feature.settings.ExportSource
 import io.github.ezio4518.questline.feature.settings.SettingsGroup
 import io.github.ezio4518.questline.feature.settings.SettingsViewModel
@@ -72,6 +77,7 @@ internal val macModule = module {
     single { openStorage(get()) }
     single { get<Storage>().tasks }
     single { get<Storage>().sync }
+    single { get<Storage>().inbox }
     single { ExportSource(get(), get()) }
     single { Quests(get(), get(), get(), get()) }
     single { Supabase(questlineServer) }
@@ -87,8 +93,10 @@ internal val macModule = module {
     single { AnalyticsTracker(get(), get(), get()) }
     single { PermissionAnswers(get(), get()) }
     single { Backup(get(), get(), get(), get(), get()) }
-    single { OwnChanges(get(), get(), get(), get()) }
-    single { SyncOnMac(get(), get(), get(), get()) }
+    single<ConnectionStore> { ConnectionsInKeychain(get()) }
+    single { Connections(emptyList(), get(), get(), get(), get(), get()) }
+    single { OwnChanges(get(), get(), get(), get(), get()) }
+    single { SyncOnMac(get(), get(), get(), get(), get()) }
     single { EKEventStore() }
     single<PhoneCalendar> { CalendarOnMac(get()) }
     single { CalendarFeed(get(), get(), get()) }
@@ -112,7 +120,9 @@ internal val macModule = module {
     viewModel { WrapUpViewModel(get()) }
     viewModel { CatchUpViewModel(get(), get()) }
     viewModel { OpenRitual(get()) }
-    viewModel { AccountViewModel(get(), get(), get<Storage>()::erase, get()) }
+    viewModel { AccountViewModel(get(), get(), eraser(get(), get()), get()) }
+    viewModel { ConnectionsViewModel(get()) }
+    viewModel { InboxViewModel(get(), get(), get()) }
     viewModel {
         OnboardingViewModel(
             quests = get(),

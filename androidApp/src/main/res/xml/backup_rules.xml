@@ -6,4 +6,6 @@
     <exclude domain="sharedpref" path="panel_life.xml" />
     <!-- The login of this phone. Two phones that share one end it for both. -->
     <exclude domain="sharedpref" path="account.xml" />
+    <!-- The tokens for other services. The key for them stays on this phone. -->
+    <exclude domain="sharedpref" path="connections.xml" />
 </full-backup-content>

@@ -19,6 +19,12 @@ sealed interface Command {
     /** The user opened the app or the panel. */
     data object OpenApp : Command
 
+    /**
+     * What the open task [id] stands for is done in another service. It isn't by the user, who may
+     * not be here, so nothing is celebrated.
+     */
+    data class FinishedOutside(val id: TaskId) : Command
+
     /** Everything the user does to tasks. */
     sealed interface ByUser : Command
 

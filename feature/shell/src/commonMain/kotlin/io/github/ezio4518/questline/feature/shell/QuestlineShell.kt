@@ -40,6 +40,7 @@ import io.github.ezio4518.questline.feature.components.RowCursorHost
 import io.github.ezio4518.questline.feature.components.TaskAction
 import io.github.ezio4518.questline.feature.components.theme.Spacing
 import io.github.ezio4518.questline.feature.details.DetailsRoute
+import io.github.ezio4518.questline.feature.inbox.InboxRoute
 import io.github.ezio4518.questline.feature.onboarding.IntroLogin
 import io.github.ezio4518.questline.feature.onboarding.OnboardingRoute
 import io.github.ezio4518.questline.feature.prompts.MessageBar
@@ -89,6 +90,7 @@ class ShellState(tab: Tab = Tab.TODAY) {
 /**
  * The whole app below the theme: the screens, the questions above them and the message bar.
  *
+ * @param onLinkOpen shows a page in the browser.
  * @param showsIntro the pages for a new user stand in place of everything else.
  * @param panelProblem is shown on Today and leads to Settings.
  * @param offer stands on Today until [onOfferAnswer] gets the answer.
@@ -101,6 +103,7 @@ fun QuestlineShell(
     calendar: CalendarActions,
     google: GoogleLogin,
     onExport: (ExportFormat) -> Unit,
+    onLinkOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
     showsIntro: Boolean = false,
     panelProblem: PanelProblem? = null,
@@ -139,6 +142,8 @@ fun QuestlineShell(
                 onAction = prompts::act,
                 onNoticeFix = onNoticeFix,
                 onExport = onExport,
+                onLinkOpen = onLinkOpen,
+                onSettingsOpen = { state.tab = Tab.SETTINGS },
                 onTaskClose = prompts::closeTask,
                 onRitualOpen = rituals::show,
                 onRitualClose = rituals::close,
@@ -166,18 +171,24 @@ fun QuestlineShell(
                 transitionSpec = { fade() },
                 popTransitionSpec = { fade() },
                 predictivePopTransitionSpec = { fade() },
-                onBack = {
-                    when {
-                        openTask != null -> prompts.closeTask()
-                        missedTasks != null -> missed.close()
-                        openRitual != null -> rituals.close()
-                        else -> state.tab = Tab.TODAY
-                    }
-                }
+                onBack = { goBack(prompts, missed, rituals, state) }
             )
         }
     }
     if (!showsIntro) Prompts(prompt, prompts::answer)
+}
+
+/** Closes what is on top. */
+private fun goBack(
+    prompts: PromptsViewModel,
+    missed: MissedDays,
+    rituals: OpenRitual,
+    state: ShellState
+) = when {
+    prompts.openTask.value != null -> prompts.closeTask()
+    missed.tasksByDay.value != null -> missed.close()
+    rituals.ritual.value != null -> rituals.close()
+    else -> state.tab = Tab.TODAY
 }
 
 @Composable
@@ -190,6 +201,8 @@ private fun ScreenContent(
     onAction: (TaskAction) -> Unit,
     onNoticeFix: (NoticeProblem) -> Unit,
     onExport: (ExportFormat) -> Unit,
+    onLinkOpen: (String) -> Unit,
+    onSettingsOpen: () -> Unit,
     onTaskClose: () -> Unit,
     onRitualOpen: (Ritual) -> Unit,
     onRitualClose: () -> Unit,
@@ -235,14 +248,17 @@ private fun ScreenContent(
             UpcomingRoute(koinViewModel(), onAction, meetings, calendar::fix, messageBar)
 
         Tab.VAULT -> VaultRoute(koinViewModel(), onAction, messageBar)
+        Tab.INBOX -> InboxRoute(koinViewModel(), onLinkOpen, onSettingsOpen, messageBar)
         Tab.SETTINGS ->
             SettingsRoute(
                 viewModel = koinViewModel(),
                 accountViewModel = koinViewModel(),
+                connectionsViewModel = koinViewModel(),
                 google = google,
                 onCalendarConnect = calendar::connect,
                 onCalendarFix = calendar::fix,
                 onExport = onExport,
+                onLinkOpen = onLinkOpen,
                 messageBar = messageBar
             )
     }

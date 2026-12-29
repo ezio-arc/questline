@@ -14,6 +14,7 @@ kotlin {
             implementation(project(":feature:today"))
             implementation(project(":feature:upcoming"))
             implementation(project(":feature:vault"))
+            implementation(project(":feature:inbox"))
             implementation(project(":feature:onboarding"))
             implementation(project(":feature:prompts"))
             implementation(project(":feature:rituals"))

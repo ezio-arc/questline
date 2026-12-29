@@ -11,9 +11,12 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import io.github.ezio4518.questline.core.data.Backup
+import io.github.ezio4518.questline.core.data.Connections
 import io.github.ezio4518.questline.core.sync.SyncOutcome
 import io.github.ezio4518.questline.core.sync.SyncProblem
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -48,20 +51,31 @@ class SoonSync(context: Context, parameters: WorkerParameters) :
     }
 }
 
-/** Brings what other phones changed, so that the reminders fit even when nobody opens the app. */
+/**
+ * Brings what other phones and other services changed, so that the reminders fit even when nobody
+ * opens the app.
+ */
 class RegularSync(context: Context, parameters: WorkerParameters) :
     CoroutineWorker(context, parameters),
     KoinComponent {
     private val backup: Backup by inject()
+    private val connections: Connections by inject()
 
     override suspend fun doWork(): Result {
+        // First, so that what it finds goes along.
+        connections.refresh()
         backup.sync()
         return Result.success()
     }
 
     companion object {
         /** Runs as long as the app does. */
-        suspend fun follow(context: Context, backup: Backup) = backup.isOn.collect { isOn ->
+        suspend fun follow(context: Context, backup: Backup, connections: Connections) = combine(
+            backup.isOn,
+            connections.isOn
+        ) { hasBackup, hasConnection ->
+            hasBackup || hasConnection
+        }.distinctUntilChanged().collect { isOn ->
             val work = WorkManager.getInstance(context)
             if (isOn) {
                 val sync =

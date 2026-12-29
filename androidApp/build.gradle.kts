@@ -65,6 +65,7 @@ dependencies {
     implementation(project(":feature:today"))
     implementation(project(":feature:upcoming"))
     implementation(project(":feature:vault"))
+    implementation(project(":feature:inbox"))
     implementation(project(":core:model"))
     implementation(project(":core:rules"))
     implementation(project(":core:words"))
