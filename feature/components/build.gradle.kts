@@ -10,6 +10,9 @@ kotlin {
             implementation(project(":core:words"))
             implementation(libs.reorderable)
         }
+        macosTest.dependencies {
+            implementation(libs.compose.ui.test)
+        }
     }
 }
 
@@ -22,5 +25,5 @@ val copyFontForMacTest = tasks.register<Copy>("copyFontForMacTest") {
 }
 
 tasks.named("macosArm64Test") {
-    dependsOn(copyFontForMacTest)
+    inputs.files(copyFontForMacTest)
 }

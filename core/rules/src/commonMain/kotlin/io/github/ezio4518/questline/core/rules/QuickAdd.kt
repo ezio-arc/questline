@@ -31,11 +31,6 @@ data class QuickAdd(
     data class Token(val range: IntRange, val kind: Kind)
 
     enum class Kind { DATE, TIME, TIER, REPEAT, ESTIMATE, AREA }
-
-    companion object {
-        /** The tier that [marks] ask for, such as `!` or `??`. */
-        fun tierOf(marks: String): Tier = if ('!' in marks) Tier.MAIN else Tier.BONUS
-    }
 }
 
 /**
@@ -110,8 +105,10 @@ private fun splitMarks(range: IntRange, text: String): Pair<List<Match>, Word?> 
     return ends.map { tierMatch(it, text) } to word
 }
 
-private fun tierMatch(range: IntRange, text: String): Match =
-    Match(range, QuickAdd.Kind.TIER, QuickAdd.tierOf(text.substring(range)))
+private fun tierMatch(range: IntRange, text: String): Match {
+    val tier = if ('!' in text.substring(range)) Tier.MAIN else Tier.BONUS
+    return Match(range, QuickAdd.Kind.TIER, tier)
+}
 
 /** What starts at this word. Two words come first, so `every fri` isn't a date. */
 private fun matchAt(words: List<Word>, index: Int, today: LocalDate): Match? {
@@ -141,8 +138,7 @@ private fun matchOf(word: String, range: IntRange, today: LocalDate): Match? =
 val AREA_WORDS: Map<String, Area> =
     Area.entries.associateBy { "#${it.name.lowercase()}" }
 
-private val WEEKDAYS =
-    RepeatRule(DayOfWeek.entries.toSet() - setOf(DayOfWeek.SATURDAY, DayOfWeek.SUNDAY))
+private val WEEKDAYS = RepeatRule(RepeatRule.WEEKDAYS)
 
 internal val HALVES = setOf("am", "pm")
 

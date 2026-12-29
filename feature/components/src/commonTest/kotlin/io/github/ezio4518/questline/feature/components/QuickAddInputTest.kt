@@ -155,4 +155,11 @@ class QuickAddInputTest {
         assertTrue(QuickAddInput("a".repeat(140) + " tmrw").read(today).canBeAdded)
         assertFalse(QuickAddInput("a".repeat(141)).read(today).canBeAdded)
     }
+
+    @Test
+    fun aPastedTextFitsOnOneLine() {
+        val pasted = listOf("Call ", " the bank", "", "today").joinToString("\r\n")
+        assertEquals("Call the bank today", pasted.onOneLine())
+        assertEquals("Call  the bank", "Call  the bank".onOneLine())
+    }
 }

@@ -20,6 +20,18 @@ fun movedTo(date: LocalDate, today: LocalDate): String = "Moved to ${date.inSent
 
 fun addedTo(date: LocalDate, today: LocalDate): String = "Added to ${date.inSentence(today)}"
 
+/** `It goes to tomorrow, in Main Quest`, or `It waits in The Vault` without a [date]. */
+fun Words.landsIn(date: LocalDate?, tier: Tier, today: LocalDate): String = if (date ==
+    null
+) {
+    "It waits in $vault"
+} else {
+    "It goes to ${date.inSentence(today)}, in ${tier(tier)}"
+}
+
+/** `Now 2 of 5`. */
+fun placeText(place: Int, count: Int): String = "Now $place of $count"
+
 /** `↻2 Ghosting it 👀 · now in Main Quest`. */
 fun Words.wasPushed(count: Int, isPromoted: Boolean): String {
     val badge = "↻$count ${pushBadge(count)}"
@@ -35,6 +47,7 @@ fun Words.pushedSince(count: Int, since: LocalDate?, today: LocalDate): String {
 fun Words.refusal(reason: Refusal): String = when (reason) {
     Refusal.TITLE_BLANK -> "A title can't be empty"
     Refusal.TITLE_TOO_LONG -> titleTooLong
+    Refusal.NOTES_TOO_LONG -> DetailsTexts.NOTES_TOO_LONG
     Refusal.ESTIMATE_OUT_OF_RANGE ->
         "An estimate is ${Task.MIN_ESTIMATE_MIN} minutes to ${minutesText(Task.MAX_ESTIMATE_MIN)}"
 
