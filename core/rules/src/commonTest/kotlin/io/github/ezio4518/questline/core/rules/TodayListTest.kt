@@ -46,6 +46,17 @@ class TodayListTest {
     }
 
     @Test
+    fun tomorrowGoesFromTierToTier() {
+        val tasks = listOf(
+            task("side", planned = day(1)),
+            task("main", Tier.MAIN, planned = day(1)),
+            task("today")
+        )
+
+        assertEquals(listOf("main", "side"), tasks.openTomorrow(context().now).map { it.id.value })
+    }
+
+    @Test
     fun mainQuestIsStackedAboveTheCap() {
         val six = (1..6).map { task("$it", Tier.MAIN) }
 
@@ -60,6 +71,7 @@ class TodayListTest {
             task("a") to false,
             task("a").copy(overdue = true) to true,
             task("a").copy(dueDate = day(-1)) to true,
+            task("a", planned = day(-1)) to true,
             task("a").copy(dueDate = TODAY) to false,
             task("a").copy(dueDate = day(-1), status = done) to false
         )

@@ -90,6 +90,7 @@ class DecideTest {
         val table = mapOf(
             NewTask(TaskDetails(" "), TODAY) to Refusal.TITLE_BLANK,
             NewTask(TaskDetails("x".repeat(141)), TODAY) to Refusal.TITLE_TOO_LONG,
+            NewTask(TaskDetails("a", "x".repeat(20_001)), TODAY) to Refusal.NOTES_TOO_LONG,
             NewTask(TaskDetails("a", estimateMin = 4), null) to Refusal.ESTIMATE_OUT_OF_RANGE,
             NewTask(TaskDetails("a", estimateMin = 481), null) to Refusal.ESTIMATE_OUT_OF_RANGE,
             NewTask(TaskDetails("a"), day(-1)) to Refusal.DATE_IN_PAST
@@ -260,6 +261,16 @@ class DecideTest {
             val moved = state.run(Command.Move(a, Tier.MAIN, below?.let(::TaskId)))
             assertEquals(expected, moved.ids(Tier.MAIN, TODAY), "below $below")
         }
+    }
+
+    @Test
+    fun belowATaskOfAnEarlierDayIsTheTopOfToday() {
+        val left = task("left", planned = day(-1)).copy(rank = Rank("z"))
+        val state = state(left, task("a").copy(rank = Rank("m")), task("b").copy(rank = Rank("p")))
+
+        val moved = state.run(Command.Move(TaskId("b"), Tier.SIDE, TaskId("left")))
+
+        assertEquals(listOf("b", "a"), moved.ids(Tier.SIDE, TODAY))
     }
 
     @Test

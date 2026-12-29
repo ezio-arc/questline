@@ -57,7 +57,8 @@ internal fun doItToday(task: Task, state: State, context: RuleContext): List<Eff
 internal fun move(task: Task, tier: Tier, below: TaskId?, state: State): List<Effect> {
     if (task.needsDecision) return listOf(AskFinalBoss(task.id))
     val others = state.ranks(task.plannedDate, tier, except = listOf(task)).sorted()
-    val above = below?.let { state.find(it) }?.rank
+    // The row above can be from an earlier day, and ranks of two days say nothing about each other.
+    val above = below?.let { state.find(it) }?.takeIf { it.plannedDate == task.plannedDate }?.rank
     val next = if (above == null) others.firstOrNull() else others.firstOrNull { it > above }
     val leavesBonus = task.tier == Tier.BONUS && tier != Tier.BONUS
     return listOf(

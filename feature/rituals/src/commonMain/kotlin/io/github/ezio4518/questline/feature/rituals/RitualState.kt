@@ -12,8 +12,8 @@ import io.github.ezio4518.questline.core.model.problem
 import io.github.ezio4518.questline.core.rules.carriedOver
 import io.github.ezio4518.questline.core.rules.doneToday
 import io.github.ezio4518.questline.core.rules.freeTime
-import io.github.ezio4518.questline.core.rules.openIn
 import io.github.ezio4518.questline.core.rules.openToday
+import io.github.ezio4518.questline.core.rules.openTomorrow
 import io.github.ezio4518.questline.core.rules.unfinishedToday
 import io.github.ezio4518.questline.feature.components.MeetingState
 import io.github.ezio4518.questline.feature.components.Section
@@ -81,7 +81,7 @@ internal fun wrapUpState(snapshot: Snapshot): WrapUpState {
         date = now.today,
         done = tasks.doneToday(now).toRows(now.today),
         open = tasks.unfinishedToday(now.today).toRows(now.today),
-        tomorrow = Tier.entries.flatMap { tasks.openIn(it, now.tomorrow) }.toRows(now.today)
+        tomorrow = tasks.openTomorrow(now).toRows(now.today)
     )
 }
 
