@@ -8,9 +8,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.os.Build
 import android.view.MotionEvent
-import android.view.VelocityTracker
 import android.view.View
-import android.view.ViewConfiguration
 import android.view.WindowInsets
 import android.view.WindowManager
 import io.github.ezio4518.questline.core.model.HandleColor
@@ -19,11 +17,9 @@ import io.github.ezio4518.questline.core.model.PanelSide
 import io.github.ezio4518.questline.core.words.PanelTexts
 import io.github.ezio4518.questline.feature.panel.PanelState
 
-private const val COMMIT_DP = 24
-private const val FAST_DP = 400
 private const val OPAQUE = 255
 private const val PERCENT = 100
-private const val A_SECOND = 1000
+private const val LOOK_AGAIN_MS = 300L
 
 /**
  * The strip at the edge. The finger moves the panel through it, also when it has left the strip,
@@ -33,21 +29,26 @@ private const val A_SECOND = 1000
 internal class HandleView(
     context: Context,
     private val panel: PanelState,
-    private val panelWidth: () -> Float,
+    panelWidth: () -> Float,
     private val onWindowChange: () -> Unit
 ) : View(context) {
-    private val density = resources.displayMetrics.density
+    /** Read each time, because the user can change the size of everything on the screen. */
+    private val density get() = resources.displayMetrics.density
+    private val manager = context.getSystemService(WindowManager::class.java)
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var settings = PanelSettings()
     private var isFullScreen = false
-    private val keyboard =
-        KeyboardWatch(this, context.getSystemService(WindowManager::class.java)) {
-            hideOrShow()
+    private val keyboard: KeyboardWatch = KeyboardWatch(
+        heightInMetrics = ::keyboardInMetrics,
+        lookLater = { postDelayed(nextLook, LOOK_AGAIN_MS) },
+        stopLooking = { removeCallbacks(nextLook) },
+        onChange = {
+            updateHidden()
             onWindowChange()
         }
-    private var pull: HandlePull? = null
-    private var speed: VelocityTracker? = null
-    private var downX = 0f
+    )
+    private val nextLook: Runnable = Runnable { keyboard.look() }
+    private val touch = HandleTouch(context, panel, panelWidth)
 
     init {
         contentDescription = PanelTexts.OPEN_PANEL
@@ -55,13 +56,18 @@ internal class HandleView(
         setOnClickListener { panel.open() }
     }
 
-    /** The window has to stay, because only a window hears that the keyboard is gone again. */
+    /** The window has to stay, because only its insets say when the full screen ends. */
     var isHidden = false
         private set
 
     /** Whether the window has to ask Android for the insets of the keyboard. */
-    val needsKeyboardInsets: Boolean get() = settings.hideWithKeyboard && keyboard.needsInsets
+    val needsKeyboardInsets: Boolean
+        get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && keyboard.needsInsets
 
+    /** How much of the screen the keyboard covers, from the bottom and in pixels. */
+    val keyboardHeight: Int get() = keyboard.height
+
+    /** The caller places the window anew. */
     fun show(settings: PanelSettings, accent: Int) {
         this.settings = settings
         paint.color = when (settings.handle.color) {
@@ -70,27 +76,36 @@ internal class HandleView(
             HandleColor.GREY -> Color.GRAY
         }
         paint.alpha = settings.handle.opacity * OPAQUE / PERCENT
-        hideOrShow()
+        updateHidden()
         invalidate()
     }
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            keyboard.onInsets(insets)
+            keyboard.onInsets(insets.isVisible(WindowInsets.Type.ime()))
             isFullScreen = !insets.isVisible(WindowInsets.Type.statusBars())
-            hideOrShow()
+            if (updateHidden()) onWindowChange()
         }
         return super.onApplyWindowInsets(insets)
     }
 
-    private fun hideOrShow() {
-        val hides = settings.hideWithKeyboard &&
-            keyboard.isOpen ||
-            settings.hideInFullScreen &&
-            isFullScreen
-        if (hides == isHidden) return
-        isHidden = hides
-        onWindowChange()
+    /** @return whether that changed anything. */
+    private fun updateHidden(): Boolean {
+        val isBelowTyping = settings.hideWithKeyboard && keyboard.isOpen
+        val isBelowFullScreen = settings.hideInFullScreen && isFullScreen
+        val hides = isBelowTyping || isBelowFullScreen
+        return (hides != isHidden).also { isHidden = hides }
+    }
+
+    private fun keyboardInMetrics(): Int = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        manager.currentWindowMetrics.windowInsets.getInsets(WindowInsets.Type.ime()).bottom
+    } else {
+        0
+    }
+
+    override fun onScreenStateChanged(screenState: Int) {
+        super.onScreenStateChanged(screenState)
+        if (screenState == SCREEN_STATE_OFF) keyboard.pause() else keyboard.resume()
     }
 
     override fun onDetachedFromWindow() {
@@ -122,41 +137,7 @@ internal class HandleView(
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        // The window stays where it is, so the numbers of the screen tell the way of the finger.
-        val inward = inward(event.rawX - downX)
-        speed?.addMovement(event)
-        when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> start(event)
-            MotionEvent.ACTION_MOVE -> pull?.opennessAt(inward)?.let(panel::pull)
-            MotionEvent.ACTION_UP -> end(inward)
-            MotionEvent.ACTION_CANCEL -> end(inward = 0f)
-        }
+        touch.onEvent(event, settings.handle.side)
         return true
-    }
-
-    private fun inward(toTheRight: Float) =
-        if (settings.handle.side == PanelSide.LEFT) toTheRight else -toTheRight
-
-    private fun start(event: MotionEvent) {
-        downX = event.rawX
-        speed = VelocityTracker.obtain().apply { addMovement(event) }
-        pull = HandlePull(
-            slop = ViewConfiguration.get(context).scaledTouchSlop.toFloat(),
-            commit = COMMIT_DP * density,
-            panelWidth = panelWidth(),
-            fast = FAST_DP * density
-        )
-    }
-
-    private fun end(inward: Float) {
-        speed?.computeCurrentVelocity(A_SECOND)
-        when (pull?.opensAt(inward, inwardSpeed = inward(speed?.xVelocity ?: 0f))) {
-            true -> panel.open()
-            false -> panel.close()
-            null -> Unit
-        }
-        speed?.recycle()
-        speed = null
-        pull = null
     }
 }
