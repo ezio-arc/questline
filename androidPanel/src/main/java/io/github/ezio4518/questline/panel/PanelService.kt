@@ -118,6 +118,7 @@ class PanelService : Service() {
         windows?.remove()
         isRunning = false
         isOpen = false
+        hasDraft = { false }
         super.onDestroy()
     }
 
@@ -149,6 +150,7 @@ class PanelService : Service() {
                 following?.cancel()
             }
         ).also { this.windows = it }
+        hasDraft = { windows.state.draft != null }
         val models = ViewModelProvider(
             windows.viewModelStoreOwner,
             viewModelFactory {
@@ -214,8 +216,13 @@ class PanelService : Service() {
 
         /** Whether the user looks at the panel. */
         @Volatile
-        var isOpen = false
-            private set
+        private var isOpen = false
+
+        @Volatile
+        private var hasDraft: () -> Boolean = { false }
+
+        /** Also with a task half typed in the closed panel, which only the memory holds. */
+        val isInUse: Boolean get() = isOpen || hasDraft()
 
         /** Android can throw while the app isn't open. [PanelReturn] is for then. */
         fun start(context: Context) =

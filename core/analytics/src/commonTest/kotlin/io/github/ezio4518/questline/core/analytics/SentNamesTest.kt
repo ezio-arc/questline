@@ -22,7 +22,7 @@ class SentNamesTest {
         WordingMode.entries to "gen_z classic",
         Ritual.entries to "lock_in wrap_up",
         IntroStep.entries to "welcome tiers panel notch pushes rhythm phone first_task",
-        Permission.entries to "overlay notifications exact_alarm battery calendar",
+        Permission.entries to "overlay notifications exact_alarm battery calendar install",
         PanelProblem.entries to "not_allowed stopped crashed start_refused paused",
         PhoneBrand.entries to "xiaomi oppo vivo samsung other",
         NoticeKind.entries to

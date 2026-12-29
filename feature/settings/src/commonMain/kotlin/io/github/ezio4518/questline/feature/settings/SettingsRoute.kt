@@ -20,7 +20,8 @@ fun SettingsRoute(
     onExport: (ExportFormat) -> Unit,
     onLinkOpen: (String) -> Unit,
     messageBar: @Composable () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onUpdatesAllow: (() -> Unit)? = null
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val account by accountViewModel.state.collectAsStateWithLifecycle()
@@ -65,6 +66,7 @@ fun SettingsRoute(
             },
             onExport = onExport,
             onStartAtLoginChange = viewModel::startAtLogin,
+            onUpdatesAllow = onUpdatesAllow,
             messageBar = messageBar
         )
     }

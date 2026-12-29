@@ -34,7 +34,8 @@ class SettingsScreenshotTest {
         notices: NoticeHealth = NoticeHealth(),
         calendar: CalendarState = CalendarState(CalendarSnapshot.Off),
         account: AccountState = AccountState(),
-        groups: Set<SettingsGroup> = AboutApp("", false).groups
+        groups: Set<SettingsGroup> = AboutApp("", false).groups,
+        updatesAreOff: Boolean = false
     ) = paparazzi.snapshot {
         QuestlineTheme(
             dark = settings.theme != ThemeMode.LIGHT,
@@ -51,7 +52,8 @@ class SettingsScreenshotTest {
                 onAlarmsOpen = {},
                 onCalendarConnect = {},
                 onCalendarFix = {},
-                account = account
+                account = account,
+                onUpdatesAllow = {}.takeIf { updatesAreOff }
             )
         }
     }
@@ -67,7 +69,8 @@ class SettingsScreenshotTest {
             panel = PanelSettings(isOn = true)
         ),
         notSaved = true,
-        notices = NoticeHealth(isAllowed = false, isExact = false)
+        notices = NoticeHealth(isAllowed = false, isExact = false),
+        updatesAreOff = true
     )
 
     @Test

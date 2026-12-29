@@ -97,6 +97,7 @@ class ShellState(tab: Tab = Tab.TODAY) {
  * @param offer stands on Today until [onOfferAnswer] gets the answer.
  * @param noticeProblem is shown on Today, and a tap on it calls [onNoticeFix].
  * @param updateStep is shown on Today, and a tap on it calls [onUpdate].
+ * @param onUpdatesAllow leads to the permission for updates. Null hides its row in the settings.
  * @param hasKeyboard the device is used with a keyboard and a pointer, and not with fingers.
  */
 @Composable
@@ -114,6 +115,7 @@ fun QuestlineShell(
     onNoticeFix: (NoticeProblem) -> Unit = {},
     updateStep: UpdateStep? = null,
     onUpdate: () -> Unit = {},
+    onUpdatesAllow: (() -> Unit)? = null,
     hasKeyboard: Boolean = false,
     state: ShellState = rememberSaveable(saver = ShellState.Saver) { ShellState() },
     prompts: PromptsViewModel = koinViewModel(),
@@ -144,6 +146,7 @@ fun QuestlineShell(
                 onNoticeFix = onNoticeFix,
                 onExport = onExport,
                 onLinkOpen = onLinkOpen,
+                onUpdatesAllow = onUpdatesAllow,
                 onSettingsOpen = { state.tab = Tab.SETTINGS },
                 onTaskClose = prompts::closeTask,
                 onRitualOpen = rituals::show,
@@ -163,10 +166,9 @@ fun QuestlineShell(
     val catchUp = entriesOf(missedTasks?.let { Screen.CatchUp }, screen)
     val details = entriesOf(openTask?.let(Screen::Details), screen)
     val above = ritual + catchUp + details
-    val showsTabs = !showsIntro && above.isEmpty()
     LinkOpener(onLinkOpen) {
         CheerHost(prompts.cheers, modifier) {
-            TabFrame(tab, onTabChange = { state.tab = it }, showsTabs = showsTabs) {
+            TabFrame(tab, { state.tab = it }, showsTabs = !showsIntro && above.isEmpty()) {
                 NavDisplay(
                     // Today is below every other tab, so that Back leads there first and then out.
                     entries = intro.ifEmpty {
@@ -207,6 +209,7 @@ private fun ScreenContent(
     onNoticeFix: (NoticeProblem) -> Unit,
     onExport: (ExportFormat) -> Unit,
     onLinkOpen: (String) -> Unit,
+    onUpdatesAllow: (() -> Unit)?,
     onSettingsOpen: () -> Unit,
     onTaskClose: () -> Unit,
     onRitualOpen: (Ritual) -> Unit,
@@ -264,6 +267,7 @@ private fun ScreenContent(
                 onCalendarFix = calendar::fix,
                 onExport = onExport,
                 onLinkOpen = onLinkOpen,
+                onUpdatesAllow = onUpdatesAllow,
                 messageBar = messageBar
             )
     }

@@ -150,6 +150,7 @@ class MainActivity : ComponentActivity() {
             SystemBars(it.isDark(isSystemInDarkTheme()))
             val health by panelCare.health.collectAsStateWithLifecycle()
             val updateStep by updates.step.collectAsStateWithLifecycle()
+            val canUpdate by updates.isAllowed.collectAsStateWithLifecycle()
             val noticeProblem by noticeProblem.collectAsStateWithLifecycle(null)
             QuestlineTheme(it, titles) {
                 QuestlineShell(
@@ -165,6 +166,11 @@ class MainActivity : ComponentActivity() {
                     onNoticeFix = ::fix,
                     updateStep = updateStep,
                     onUpdate = { lifecycleScope.launch { updates.goOn() } },
+                    onUpdatesAllow = if (canUpdate || !isPublished) {
+                        null
+                    } else {
+                        { lifecycleScope.launch { updates.askToAllow() } }
+                    },
                     state = rememberShellState(asksForToday) { asksForToday = false }
                 )
             }
