@@ -7,11 +7,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.InputChip
@@ -29,10 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEvent
-import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
@@ -72,7 +67,7 @@ import kotlinx.datetime.LocalTime
  * The caller keeps [input] and passes the new one back after [onInputChange]. Only the place of the
  * cursor lives here.
  *
- * @param fieldModifier for the text field alone, such as a request for the keyboard.
+ * @param takesKeyboard turns true each time the user can start to type.
  * @param isForVault where the task goes when no day is typed.
  */
 @Composable
@@ -83,68 +78,57 @@ fun QuickAddForm(
     onAdd: (QuickAdd) -> Unit,
     onCancel: () -> Unit,
     modifier: Modifier = Modifier,
-    fieldModifier: Modifier = Modifier,
+    takesKeyboard: Boolean = false,
     isForVault: Boolean = false
 ) {
-    val words = QuestlineTheme.words
     val read = remember(input, today) { input.read(today.date) }
-    // Notes that came with a message leave the keyboard to the title.
-    var asksForNotes by remember { mutableStateOf(false) }
-    Column(
-        modifier = modifier.padding(horizontal = Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(Spacing.m)
-    ) {
-        Column(
-            // On a phone held sideways the keyboard leaves less height than the form needs.
-            modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(Spacing.m)
-        ) {
-            Text(words.newTask, style = MaterialTheme.typography.titleLarge)
-            Text(
-                text = words.quickAddHelp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall
+    val focus = rememberQuickAddFocus()
+    val addIfPossible = { if (read.canBeAdded) onAdd(read) }
+    val goToNotes = {
+        focus.goToNotes(areThere = input.notes != null)
+        if (input.notes == null) onInputChange(input.withNotes(""))
+    }
+    FormFrame(
+        modifier = modifier,
+        buttons = {
+            Buttons(
+                canAdd = read.canBeAdded,
+                onAdd = addIfPossible,
+                onCancel = onCancel,
+                onNotesAsk = goToNotes.takeIf { input.notes == null }
             )
-            QuickAddField(
-                input = input,
-                read = read,
-                onInputChange = onInputChange,
-                onAdd = onAdd,
-                modifier = fieldModifier
-            )
-            // The chips have room of their own, and the notch has little.
-            Column {
-                Understood(read, today, isForVault) { onInputChange(input.without(it)) }
-                input.notes?.let { notes ->
-                    NotesField(
-                        notes = notes,
-                        onNotesChange = { onInputChange(input.copy(notes = it)) },
-                        isTooLong = read.hasTooLongNotes,
-                        takesKeyboard = asksForNotes,
-                        modifier = Modifier.padding(vertical = Spacing.xs)
-                    )
-                }
-                AreaPicker(read.area, { onInputChange(input.inArea(it, today.date)) })
-            }
-            if (input.text.isEmpty() && input.notes.isNullOrBlank()) {
-                FromCopied(today.date) { onInputChange(it.copy(area = input.area)) }
-            }
-            input.untitled?.let { message ->
-                BetterTitle(message) {
-                    val titled = QuickAddInput.of(it, today.date)
-                    onInputChange(titled.copy(area = input.area, notes = input.notes))
-                }
-            }
         }
-        Buttons(
-            canAdd = read.canBeAdded,
-            onAdd = { onAdd(read) },
-            onCancel = onCancel,
-            onNotesAsk = {
-                asksForNotes = true
-                onInputChange(input.copy(notes = ""))
-            }.takeIf { input.notes == null }
+    ) {
+        FormHeading()
+        QuickAddField(
+            input = input,
+            read = read,
+            onInputChange = onInputChange,
+            onAdd = addIfPossible,
+            onNotesAsk = goToNotes,
+            modifier = focus.ofTitle
         )
+        // The chips have room of their own, and the notch has little.
+        Column {
+            Understood(read, today, isForVault) { onInputChange(input.without(it)) }
+            input.notes?.let { notes ->
+                NotesField(
+                    notes = notes,
+                    onNotesChange = { onInputChange(input.withNotes(it)) },
+                    onAdd = addIfPossible,
+                    isTooLong = read.hasTooLongNotes,
+                    modifier = Modifier.padding(vertical = Spacing.xs).then(focus.ofNotes)
+                )
+            }
+            AreaPicker(read.area, { onInputChange(input.inArea(it, today.date)) })
+        }
+        if (input.text.isEmpty() && input.notes.isNullOrBlank()) {
+            FromCopied(today.date) { onInputChange(it.copy(area = input.area)) }
+        }
+        input.untitled?.let { message ->
+            BetterTitle(message) { onInputChange(input.titledBy(it, today.date)) }
+        }
+        TakeKeyboard(focus, takesKeyboard, hasNotes = input.notes != null)
     }
 }
 
@@ -189,12 +173,12 @@ private fun QuickAddField(
     input: QuickAddInput,
     read: QuickAdd,
     onInputChange: (QuickAddInput) -> Unit,
-    onAdd: (QuickAdd) -> Unit,
+    onAdd: () -> Unit,
+    onNotesAsk: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val words = QuestlineTheme.words
     val colors = MaterialTheme.colorScheme
-    val addIfPossible = { if (read.canBeAdded) onAdd(read) }
     // With a plain String the cursor jumps to the start of the text when the phone is turned.
     var typed by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         mutableStateOf(input.text.withCursorAtEnd())
@@ -209,10 +193,9 @@ private fun QuickAddField(
             lastText = it.text
         },
         // A real keyboard doesn't send ImeAction.Done. Its Enter would only start a new line.
-        modifier = modifier.fillMaxWidth().onPreviewKeyEvent { event ->
-            if (event.isEnter && event.type == KeyEventType.KeyDown) addIfPossible()
-            event.isEnter
-        },
+        modifier = modifier.fillMaxWidth()
+            .onPress({ it.isEnter }, onAdd)
+            .onPress({ it.key == Key.Tab && !it.hasModifier }, onNotesAsk),
         placeholder = { Text(words.quickAddExample) },
         supportingText = if (read.isTooLong) {
             { Text(words.titleTooLong) }
@@ -226,7 +209,7 @@ private fun QuickAddField(
         ),
         // Autocorrect would turn `tmrw` into another word.
         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { addIfPossible() }),
+        keyboardActions = KeyboardActions(onDone = { onAdd() }),
         maxLines = 3,
         shape = MaterialTheme.shapes.small
     )
@@ -237,8 +220,6 @@ internal fun String.withCursorAtEnd() = TextFieldValue(this, TextRange(length))
 /** Keeps the cursor, unless [text] was changed from somewhere else. */
 internal fun TextFieldValue.showing(text: String): TextFieldValue =
     takeIf { it.text == text } ?: text.withCursorAtEnd()
-
-private val KeyEvent.isEnter: Boolean get() = key == Key.Enter || key == Key.NumPadEnter
 
 /**
  * A chip for each part that was understood, and where the task goes. A tap puts the part back into
