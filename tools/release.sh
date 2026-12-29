@@ -20,17 +20,26 @@ stop() { echo "$1" >&2; exit 1; }
 [ -f "$KEYSTORE" ] || stop "There is no key at $KEYSTORE."
 [ -f "${QUESTLINE_MAC_KEY:-$HOME/.android/questline-mac.p12}" ] || stop "There is no key for the Mac app."
 [ -z "$(git status --porcelain)" ] || stop "Commit your changes first."
-if [ "${1:-}" = --publish ]; then
-    git fetch -q origin main
-    [ "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" ] || stop "Only the newest main can be published."
-fi
-
 GH_TOKEN=$(gh auth token --user "${REPO%%/*}")
 export GH_TOKEN
-last=$(gh release list -R "$REPO" --limit 100 --json tagName --jq '[.[].tagName | ltrimstr("v") | tonumber] | max // 1')
-next=$((last + 1))
+if [ "${1:-}" = --publish ]; then
+    commit=$(git rev-parse HEAD)
+    git fetch -q origin main
+    [ "$commit" = "$(git rev-parse origin/main)" ] || stop "Only the newest main can be published."
+    build=$(gh run list -R "$REPO" --workflow build.yml --branch main --event push --commit "$commit" \
+        --json conclusion --jq '.[0].conclusion // ""')
+    [ "$build" = success ] || stop "The build of this commit on GitHub is not green."
+fi
 
-./gradlew :androidApp:assembleRelease -Prelease="$next" -PsendMapping
+# The tags and not the releases, because a tag stays when a bad release is deleted. Its number must
+# not come back, as the devices that have it would not take the new one.
+tags=$(git ls-remote --tags origin 'v*')
+last=$(sed -n 's|.*refs/tags/v\([0-9][0-9]*\)$|\1|p' <<<"$tags" | sort -n | tail -1)
+next=$((${last:-1} + 1))
+
+options=(-Prelease="$next")
+[ "${1:-}" != --publish ] || options+=(-PsendMapping)
+./gradlew :androidApp:assembleRelease "${options[@]}"
 
 tools=$(ls -d "${ANDROID_HOME:-$HOME/Library/Android/sdk}"/build-tools/* | sort -V | tail -1)
 rm -rf "$OUT" && mkdir -p "$OUT"
@@ -48,5 +57,5 @@ echo "Built version $next: $OUT/questline.apk and $OUT/Questline.zip"
 
 if [ "${1:-}" = --publish ]; then
     gh release create "v$next" "$OUT/questline.apk" "$OUT/Questline.zip" "$OUT/version.txt" -R "$REPO" \
-        --target "$(git rev-parse HEAD)" --title "Questline 1.0.$next" --generate-notes
+        --target "$commit" --title "Questline 1.0.$next" --generate-notes
 fi
