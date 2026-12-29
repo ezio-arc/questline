@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.filterNot
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.withIndex
@@ -44,6 +45,10 @@ class AnalyticsTracker(
                     track(opening + result.decision.events(result.surface))
                 }
             }
+        }
+        scope.launch {
+            settings.settings.map { it.shareUsage }.distinctUntilChanged().filterNot { it }
+                .collect { analytics.forgetWaiting() }
         }
         scope.launch {
             settings.settings.map { it.wording }.distinctUntilChanged().drop(1).collect { mode ->

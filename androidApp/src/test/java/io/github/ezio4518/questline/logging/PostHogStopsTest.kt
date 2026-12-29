@@ -3,6 +3,7 @@ package io.github.ezio4518.questline.logging
 import com.posthog.PostHogFeatureFlagsCallback
 import com.posthog.PostHogFeatureFlagsLoaded
 import io.github.ezio4518.questline.core.data.Stoppable
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
@@ -21,7 +22,7 @@ class PostHogStopsTest {
 
     @Volatile
     private var flags = emptySet<String>()
-    private val client = PostHogClient {
+    private val client = PostHogClient(waiting = { File("none") }) {
         fakePostHog { function, values ->
             when (function) {
                 "isFeatureEnabled" -> values.first() in flags

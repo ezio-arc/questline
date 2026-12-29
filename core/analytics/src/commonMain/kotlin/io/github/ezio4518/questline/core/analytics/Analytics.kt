@@ -3,6 +3,9 @@ package io.github.ezio4518.questline.core.analytics
 /** Port for product analytics. Each app says where the events go. */
 fun interface Analytics {
     fun track(event: AnalyticsEvent)
+
+    /** Deletes the events that still wait on the device. */
+    fun forgetWaiting() = Unit
 }
 
 /**
