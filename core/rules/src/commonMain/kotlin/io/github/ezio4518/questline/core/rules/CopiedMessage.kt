@@ -28,7 +28,7 @@ data class CopiedMessage(
  */
 fun readMessage(text: String, isFromWork: Boolean = false): CopiedMessage? {
     val body = text.readable().trim()
-    val said = body.withoutStamps().replace(LINK, " ")
+    val said = body.withoutStamps().withoutLinks()
     val words = said.words()
     val day = words.dayAsked()
     val time = words.timeAsked()
@@ -124,7 +124,7 @@ private fun String.asTitle(asked: List<Asked>): String {
 private val WORK_SITES =
     listOf("slack.com", "atlassian.net", "github.com", "gitlab.com", "linear.app")
 
-private fun String.linksToWork() = LINK.findAll(this).any { link ->
-    val site = link.value.site().orEmpty()
+private fun String.linksToWork() = linksIn(this).any { link ->
+    val site = link.site.orEmpty()
     WORK_SITES.any { site == it || site.endsWith(".$it") }
 }

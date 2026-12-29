@@ -82,6 +82,7 @@ class CopiedMessageTest {
         assertRead("Review this", "#work", "Review this https://github.com/acme/app/pull/45")
         assertRead("Look", "#work", "look https://acme.slack.com/archives/C1/p2")
         assertRead("Look", "", "look https://notgithub.com/x")
+        assertRead("Check the flow", "#work", "Https://www.github.com/acme/app check the flow")
         assertEquals(listOf("#work"), readMessage("Call Ravi", isFromWork = true)?.asks)
     }
 
