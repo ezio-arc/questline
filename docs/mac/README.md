@@ -121,7 +121,7 @@ The phone's design system stays: colours, the five text sizes, the 4-point grid,
 | Select a text, then "Add to Questline" | Copy it, then ⌃⌥V |
 | Add button | Just type: the first letter opens the quick-add |
 
-A key that is held down acts once, so nobody ticks a whole list. Together with ⇧, ⌘ or ⌃, the keys of the rows do nothing. In the search of the Vault, Enter goes back to the rows.
+A key that is held down acts once, so nobody ticks a whole list. Together with ⇧, ⌘ or ⌃, the keys of the rows do nothing. In the search of the Vault, Enter goes back to the rows. Lock in, Wrap-up and Catch-up have the same keys.
 
 ## 5. What is shared
 
