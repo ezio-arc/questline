@@ -1,0 +1,38 @@
+name: Again
+
+# GitHub cancels a job that got no machine for 15 minutes, which happens with Macs. Then neither the
+# checks nor a release would ever finish by themselves.
+on:
+  workflow_run:
+    workflows: [Build, Release]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+jobs:
+  again:
+    if: >-
+      github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 6 &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Start the jobs again that got no machine
+        run: |
+          jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN/jobs?per_page=100")
+          # A job that ran and failed would only fail again. `probe` may fail.
+          if jq -e '.jobs[] | select(.conclusion == "failure" and .name != "probe")' <<<"$jobs" >/dev/null; then
+            exit
+          fi
+          for job in $(jq '.jobs[] | select(.conclusion == "cancelled") | .id' <<<"$jobs"); do
+            if gh api "repos/$GITHUB_REPOSITORY/check-runs/$job/annotations" --jq '.[].message' |
+              grep -q 'was not acquired by Runner'; then
+              gh run rerun "$RUN" --failed -R "$GITHUB_REPOSITORY"
+              exit
+            fi
+          done
+        env:
+          RUN: ${{ github.event.workflow_run.id }}
+          GH_TOKEN: ${{ github.token }}

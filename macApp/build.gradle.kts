@@ -107,10 +107,10 @@ dependencies { macFont(project(path = ":feature:components", configuration = mac
 val contents = layout.buildDirectory.dir("Questline.app/Contents")
 val layOutApp = tasks.register<Sync>("layOutApp") {
     into(contents)
-    // The same number as the phone app of a release, from tools/release.sh.
+    // The same number as the phone app of a release, from tools/next-version.sh.
     val release = providers.gradleProperty("release").orNull
     val tokens = mapOf(
-        "version" to if (release == null) "1.0" else "1.0.$release",
+        "version" to providers.gradleProperty("releaseName").getOrElse("1.0"),
         "build" to (release ?: "1")
     )
     inputs.property("tokens", tokens)

@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 
 KEY=${QUESTLINE_KEYSTORE:-$HOME/.android/questline-release.keystore}
 FIRST_KEY=${QUESTLINE_FIRST_KEYSTORE:-$HOME/.android/debug.keystore}
-# The name of the password in the Keychain, also in tools/release.sh.
+# The name of the password in the Keychain, also in tools/release-android.sh.
 PASSWORD_ITEM=questline-release-key
 
 [ ! -e "$KEY" ] || { echo "There is a key already: $KEY" >&2; exit 1; }
@@ -29,5 +29,5 @@ echo "Keep a copy of both in a safe place that is not this repository."
 signer=$(keytool -list -v -keystore "$KEY" -storepass:env QUESTLINE_KEYSTORE_PASSWORD 2>/dev/null |
     sed -n 's/.*SHA1: //p' | head -1)
 echo "Add an Android client with this SHA-1 in Google Cloud, or the Google login fails: $signer"
-echo "Put this line into tools/release.sh:"
+echo "Put this line into tools/release-android.sh:"
 echo "SIGNER=$(tr -d ':' <<<"$signer" | tr 'A-F' 'a-f')"
