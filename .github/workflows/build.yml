@@ -16,10 +16,41 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Blacksmith is faster but free only up to a limit. These two find out whether it takes jobs. If not,
+  # or while the repository's variable BLACKSMITH isn't `on`, the others run on GitHub's machines.
+  probe:
+    if: vars.BLACKSMITH == 'on' && github.event_name == 'push'
+    runs-on: blacksmith-2vcpu-ubuntu-2404
+    continue-on-error: true
+    timeout-minutes: 2
+    steps:
+      - run: echo "Blacksmith takes jobs."
+
+  machines:
+    if: vars.BLACKSMITH == 'on' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      linux: ${{ steps.pick.outputs.linux }}
+      mac: ${{ steps.pick.outputs.mac }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: pick
+        run: .github/pick-machines.sh >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   style:
     # A push already builds the branches of this repository. Only a fork needs the second trigger.
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
-    runs-on: ubuntu-24.04
+    needs: machines
+    if: ${{ !cancelled() && (github.event_name == 'push' || github.event.pull_request.head.repo.fork) }}
+    runs-on: ${{ needs.machines.outputs.linux || 'ubuntu-24.04' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -40,8 +71,9 @@ jobs:
           retention-days: 7
 
   build:
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
-    runs-on: ubuntu-24.04
+    needs: machines
+    if: ${{ !cancelled() && (github.event_name == 'push' || github.event.pull_request.head.repo.fork) }}
+    runs-on: ${{ needs.machines.outputs.linux || 'ubuntu-24.04' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -141,8 +173,9 @@ jobs:
 
   # The same tests again, as the code that runs on a Mac.
   mac:
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
-    runs-on: macos-15
+    needs: machines
+    if: ${{ !cancelled() && (github.event_name == 'push' || github.event.pull_request.head.repo.fork) }}
+    runs-on: ${{ needs.machines.outputs.mac || 'macos-15' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -156,8 +189,9 @@ jobs:
 
   # Apart from the tests, because putting the program together alone takes about as long as all of them.
   mac-app:
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
-    runs-on: macos-15
+    needs: machines
+    if: ${{ !cancelled() && (github.event_name == 'push' || github.event.pull_request.head.repo.fork) }}
+    runs-on: ${{ needs.machines.outputs.mac || 'macos-15' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -183,8 +217,9 @@ jobs:
 
   # The tables on the server and who may read them, on the Postgres version that Supabase runs.
   database:
-    if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
-    runs-on: ubuntu-24.04
+    needs: machines
+    if: ${{ !cancelled() && (github.event_name == 'push' || github.event.pull_request.head.repo.fork) }}
+    runs-on: ${{ needs.machines.outputs.linux || 'ubuntu-24.04' }}
     timeout-minutes: 10
     services:
       postgres:
