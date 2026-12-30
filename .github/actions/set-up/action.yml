@@ -1,6 +1,11 @@
 name: Set up Java and Gradle
 description: Java, and what Gradle and Kotlin kept from the newest build of this job on main
 
+inputs:
+  cache-of:
+    description: Another job of build.yml. Its cache is only read, so that there is one less to keep
+    default: ""
+
 runs:
   using: composite
   steps:
@@ -13,7 +18,7 @@ runs:
     # A cache never changes once it is saved, so every commit on main saves a new one. Otherwise the
     # results of the tasks in it would get older and older, and match less and less.
     - name: Take and keep the cache
-      if: github.ref == 'refs/heads/main'
+      if: github.ref == 'refs/heads/main' && inputs.cache-of == ''
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
@@ -25,7 +30,7 @@ runs:
 
     # Only its own branch could read the cache of a branch, and it would push main's out.
     - name: Take the cache
-      if: github.ref != 'refs/heads/main'
+      if: github.ref != 'refs/heads/main' || inputs.cache-of != ''
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         # The same as above, or it finds nothing.
@@ -33,5 +38,5 @@ runs:
           ~/.gradle/caches
           ~/.gradle/wrapper
           ~/.konan
-        key: ${{ github.job }}-gradle-${{ github.sha }}
-        restore-keys: ${{ github.job }}-gradle-
+        key: ${{ inputs.cache-of || github.job }}-gradle-${{ github.sha }}
+        restore-keys: ${{ inputs.cache-of || github.job }}-gradle-

@@ -48,7 +48,7 @@ Where a row names a [decision](adr/README.md), the reasons and what was rejected
 | Feature flags | **PostHog**, only to turn a part off | [Decision 21](adr/0021-remote-stops.md) | |
 | Session replay | **Microsoft Clarity**, with every text hidden, only after a yes of its own | [Decision 20](adr/0020-hidden-recordings.md) | |
 | Crash | Firebase Crashlytics | [Decision 15](adr/0015-crash-reports.md) | |
-| CI/CD | GitHub Actions; releases by `tools/release.sh` until Google Play | Solo-dev automation; the debug app of every build can be downloaded | Bitrise |
+| CI/CD | GitHub Actions; a release for each merge until Google Play | Solo-dev automation; the debug app of every build can be downloaded | Bitrise |
 | Lint/format | ktlint + detekt + Compose rules | Boring consistency | — |
 
 ### Considered & rejected: React Native (decided 26 Oct 2026, owner-confirmed "Kotlin final")
@@ -269,9 +269,9 @@ task or meeting changed · alarm rings · boot · update · clock or time zone c
   - A changed database whose schema in `core/data/schemas` wasn't committed fails the build
   - Its jobs run next to each other. Each one keeps what Gradle built on `main` and starts from that, so a PR only builds what it changes
   - They run on Blacksmith's machines while its free minutes last, and on GitHub's otherwise ([decision 35](adr/0035-blacksmith.md))
-- **Build types**: `debug` and `release`. No key is in the repo, and CI has none for a release.
-- **Releases**: until the app is on Google Play, `tools/release.sh` counts the version up and publishes the APK and the Mac app on GitHub, and the apps install it by themselves ([releases.md](releases.md), [decision 22](adr/0022-updates-by-itself.md)).
-- **Versioning**: the number of the release is the `versionCode`, and the name is `1.0.<number>`. A later start on Google Play has to go on above the last release.
+- **Build types**: `debug` and `release`. No key is in the repo. Those of a release are in the environment `release` on GitHub, which only `main` may use.
+- **Releases**: until the app is on Google Play, every merge that changes the app becomes a release on GitHub (`release.yml`), and the apps install it by themselves ([releases.md](releases.md), decisions [22](adr/0022-updates-by-itself.md) and [36](adr/0036-release-on-merge.md)).
+- **Versioning**: the number of the release is the `versionCode`, and the name goes up by the kind of the merged branch, as in 1.4.0 for a `quest/`. A later start on Google Play has to go on above the last release.
 - **The oldest Android is 8** (`minSdk` 26), because kotlinx-datetime needs `java.time`.
 - **Planned, not there yet**: Google Play with its internal and closed tracks, a `beta` build type, and secrets through GitHub's OIDC.
 

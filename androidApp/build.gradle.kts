@@ -26,10 +26,10 @@ android {
 
     defaultConfig {
         applicationId = "io.github.ezio4518.questline"
-        // Each release has a number of its own, from tools/release.sh. Phones only take a higher one.
+        // Each release has a number of its own, from tools/next-version.sh. Phones only take a higher one.
         val release = providers.gradleProperty("release").orNull?.toInt()
         versionCode = release ?: 1
-        versionName = if (release == null) "1.0" else "1.0.$release"
+        versionName = providers.gradleProperty("releaseName").getOrElse("1.0")
 
         testInstrumentationRunner = "io.github.ezio4518.questline.TestRunner"
     }
