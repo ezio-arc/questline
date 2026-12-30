@@ -151,7 +151,7 @@ A key that is held down acts once, so nobody ticks a whole list. Together with â
 | Calendar | `CalendarContract` | EventKit |
 | Notices, alarm | `AlarmManager`, notifications | `UNUserNotificationCenter` for the notifications, and a wait of our own for the alarm ([decision 25](../adr/0025-around-the-mac.md)) |
 | Login | Credential Manager | The browser with Supabase, and back by a `questline://` link |
-| Secret of the login | Keystore | Keychain |
+| Login on the device | A file of the app, encrypted with a key in the Keystore | Keychain |
 | Background work | WorkManager | A timer. The app runs all the time anyway |
 | Update | `androidUpdate` | The same GitHub release, with a `Questline.zip` beside the APK. It installs while nothing is open. With the window open, a line on Today asks for a tap |
 | Usage, crashes | PostHog, Crashlytics | PostHog over HTTP. No Clarity and no Crashlytics for this target |
