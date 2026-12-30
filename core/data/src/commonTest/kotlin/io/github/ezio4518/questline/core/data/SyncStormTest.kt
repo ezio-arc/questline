@@ -158,7 +158,7 @@ class SyncStormTest {
         const val STORMS = 100
         const val STEPS = 60
 
-        // The unoptimized code of Mac tests can need more than the minute that runTest allows.
-        val TIMEOUT = 3.minutes
+        // The unoptimized code of Mac tests is slow, above all on the machines of GitHub.
+        val TIMEOUT = 10.minutes
     }
 }
