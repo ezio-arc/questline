@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -23,13 +24,23 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.ezio4518.questline.core.model.CalendarProblem
 import io.github.ezio4518.questline.core.words.CalendarTexts
+import io.github.ezio4518.questline.core.words.NoticeTexts
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.Spacing
 import io.github.ezio4518.questline.feature.components.theme.mainRow
 
-/** An amber line that asks for attention and blocks nothing. */
+/**
+ * An amber line that asks for attention and blocks nothing.
+ *
+ * @param onClose null for a line that stays until its reason is gone.
+ */
 @Composable
-fun Notice(text: String, icon: ImageVector, modifier: Modifier = Modifier) {
+fun Notice(
+    text: String,
+    icon: ImageVector,
+    modifier: Modifier = Modifier,
+    onClose: (() -> Unit)? = null
+) {
     val signals = QuestlineTheme.signals
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -43,7 +54,12 @@ fun Notice(text: String, icon: ImageVector, modifier: Modifier = Modifier) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(icon, contentDescription = null)
-            Text(text, style = MaterialTheme.typography.bodySmall)
+            Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+            onClose?.let {
+                IconButton(it) {
+                    Icon(QuestlineIcons.Close, contentDescription = NoticeTexts.CLOSE)
+                }
+            }
         }
     }
 }

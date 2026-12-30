@@ -19,7 +19,9 @@ data class AppSettings(
     /** The last day on which the usage numbers heard that the user opened the app here. */
     val openingCountedOn: LocalDate? = null,
     /** When the user last wanted no model that writes titles on this device. */
-    val titleModelRefusedOn: LocalDate? = null
+    val titleModelRefusedOn: LocalDate? = null,
+    /** The user closed the banner with it on this device, and it wasn't over since then. */
+    val closedNoticeProblem: NoticeProblem? = null
 ) {
     /** Whether the user wants to hear of a meeting before it starts. */
     val saysEvents: Boolean

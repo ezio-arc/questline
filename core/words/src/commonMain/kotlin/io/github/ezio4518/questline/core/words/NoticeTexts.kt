@@ -55,6 +55,8 @@ object NoticeTexts {
         NoticeKind.PANEL_STOPPED -> "Once a day at most"
     }
 
+    const val CLOSE = "Hide this message"
+
     fun problem(problem: NoticeProblem): String = when (problem) {
         NoticeProblem.BLOCKED -> "Your reminders can't ring. Tap to allow notifications."
         NoticeProblem.LATE -> "Your reminders can be late. Tap to allow alarms."

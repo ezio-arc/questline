@@ -17,6 +17,7 @@ import io.github.ezio4518.questline.core.logging.Logger
 import io.github.ezio4518.questline.core.logging.error
 import io.github.ezio4518.questline.core.model.AppSettings
 import io.github.ezio4518.questline.core.model.Intro
+import io.github.ezio4518.questline.core.model.NoticeProblem
 import io.github.ezio4518.questline.core.model.Settings
 import io.github.ezio4518.questline.core.model.ThemeMode
 import io.github.ezio4518.questline.core.model.WordingMode
@@ -158,7 +159,13 @@ private fun AppSettings.toPreferences(): Map<Preferences.Key<*>, Any> =
     mutablePreferencesOf().also { it.save(this) }.asMap()
 
 private val ON_THIS_DEVICE: Set<Preferences.Key<*>> =
-    setOf(Keys.intro, Keys.openingCountedOn, Keys.titleModelRefusedOn, CalendarKeys.asked)
+    setOf(
+        Keys.intro,
+        Keys.openingCountedOn,
+        Keys.titleModelRefusedOn,
+        Keys.closedNoticeProblem,
+        CalendarKeys.asked
+    )
 
 private object Keys {
     val dayBoundary = stringPreferencesKey("day_boundary")
@@ -174,6 +181,7 @@ private object Keys {
     val intro = stringPreferencesKey("intro")
     val openingCountedOn = stringPreferencesKey("opening_counted_on")
     val titleModelRefusedOn = stringPreferencesKey("title_model_refused_on")
+    val closedNoticeProblem = stringPreferencesKey("closed_notice_problem")
 }
 
 /** A value that this version doesn't know, for example from a newer one, becomes the default. */
@@ -200,7 +208,9 @@ private fun Preferences.toModel(): AppSettings {
         mutedNotices = toMutedNotices(),
         intro = Intro.entries.find { it.name == this[Keys.intro] } ?: default.intro,
         openingCountedOn = date(Keys.openingCountedOn),
-        titleModelRefusedOn = date(Keys.titleModelRefusedOn)
+        titleModelRefusedOn = date(Keys.titleModelRefusedOn),
+        closedNoticeProblem =
+            NoticeProblem.entries.find { it.name == this[Keys.closedNoticeProblem] }
     )
 }
 
@@ -224,6 +234,7 @@ private fun MutablePreferences.save(settings: AppSettings) {
     this[Keys.intro] = settings.intro.name
     settings.openingCountedOn?.let { this[Keys.openingCountedOn] = it.toString() }
     settings.titleModelRefusedOn?.let { this[Keys.titleModelRefusedOn] = it.toString() }
+    settings.closedNoticeProblem?.let { this[Keys.closedNoticeProblem] = it.name }
     saveMuted(settings.mutedNotices)
     savePanel(settings.panel)
     saveNotch(settings.notch)

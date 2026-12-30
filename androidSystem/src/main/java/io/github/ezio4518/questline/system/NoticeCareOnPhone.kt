@@ -26,7 +26,7 @@ class NoticeCareOnPhone(
     private val scope: CoroutineScope,
     private val answers: PermissionAnswers
 ) : NoticeCare {
-    private val current = MutableStateFlow(NoticeHealth())
+    private val current = MutableStateFlow(NoticeHealth(isKnown = false))
     override val health: StateFlow<NoticeHealth> = current.asStateFlow()
 
     private val prefs get() = context.getSharedPreferences(NOTICES_FILE, Context.MODE_PRIVATE)

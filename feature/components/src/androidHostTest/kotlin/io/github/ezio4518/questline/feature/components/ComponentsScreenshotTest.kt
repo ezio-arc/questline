@@ -12,10 +12,12 @@ import androidx.compose.ui.Modifier
 import app.cash.paparazzi.DeviceConfig
 import app.cash.paparazzi.Paparazzi
 import com.android.ide.common.rendering.api.SessionParams
+import io.github.ezio4518.questline.core.model.NoticeProblem
 import io.github.ezio4518.questline.core.model.Outcome
 import io.github.ezio4518.questline.core.rules.AppDay
 import io.github.ezio4518.questline.core.words.ClassicWords
 import io.github.ezio4518.questline.core.words.GenZWords
+import io.github.ezio4518.questline.core.words.NoticeTexts
 import io.github.ezio4518.questline.core.words.PanelTexts
 import io.github.ezio4518.questline.core.words.Words
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
@@ -67,6 +69,16 @@ class ComponentsScreenshotTest {
 
     @Test
     fun rowsLight() = shoot(dark = false) { Rows() }
+
+    @Test
+    fun aNoticeThatCanBeClosed() = shoot {
+        Notice(
+            text = NoticeTexts.problem(NoticeProblem.BLOCKED),
+            icon = QuestlineIcons.Warning,
+            modifier = Modifier.padding(horizontal = Spacing.l),
+            onClose = {}
+        )
+    }
 
     @Test
     fun rowsForAKeyboard() {

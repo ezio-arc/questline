@@ -23,7 +23,7 @@ internal class NoticeCareOnMac(
     private val center: UNUserNotificationCenter,
     private val answers: PermissionAnswers
 ) : NoticeCare {
-    private val current = MutableStateFlow(NoticeHealth())
+    private val current = MutableStateFlow(NoticeHealth(isKnown = false))
     override val health: StateFlow<NoticeHealth> = current.asStateFlow()
 
     override fun check() = look { status ->

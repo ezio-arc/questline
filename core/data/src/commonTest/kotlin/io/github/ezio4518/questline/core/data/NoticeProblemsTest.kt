@@ -18,11 +18,16 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.time.Instant
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.LocalTime
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class NoticeProblemsTest {
     private val settings = InMemorySettingsRepository()
     private val care = FakeNoticeCare(NoticeHealth(isAllowed = false))
@@ -51,9 +56,55 @@ class NoticeProblemsTest {
 
     @Test
     fun soDoesANoticeBeforeMeetings() = runTest {
-        settings.settings.value =
-            AppSettings(calendar = CalendarSettings(isOn = true), mutedNotices = emptySet())
+        settings.settings.value = SAYS_EVENTS
 
         assertEquals(NoticeProblem.BLOCKED, problem(quests()))
+    }
+
+    @Test
+    fun aClosedOneStaysAwayUntilItWasOver() = runTest {
+        settings.settings.value = SAYS_EVENTS
+        val seen = mutableListOf<NoticeProblem?>()
+        backgroundScope.launch { care.problems(quests(), settings).toList(seen) }
+        runCurrent()
+
+        settings.closeBanner(NoticeProblem.BLOCKED)
+        runCurrent()
+        assertEquals(listOf(NoticeProblem.BLOCKED, null), seen)
+
+        care.health.value = NoticeHealth()
+        runCurrent()
+        care.health.value = NoticeHealth(isAllowed = false)
+        runCurrent()
+        assertEquals(listOf(NoticeProblem.BLOCKED, null, NoticeProblem.BLOCKED), seen)
+    }
+
+    @Test
+    fun aClosedOneIsStillClosedAfterARestart() = runTest {
+        settings.settings.value = SAYS_EVENTS
+        settings.closeBanner(NoticeProblem.BLOCKED)
+        care.health.value = NoticeHealth(isKnown = false)
+        val seen = mutableListOf<NoticeProblem?>()
+        backgroundScope.launch { care.problems(quests(), settings).toList(seen) }
+        runCurrent()
+
+        care.health.value = NoticeHealth(isAllowed = false)
+        runCurrent()
+
+        assertEquals(listOf<NoticeProblem?>(null), seen)
+    }
+
+    @Test
+    fun anotherProblemIsNews() = runTest {
+        settings.settings.value = SAYS_EVENTS
+        settings.closeBanner(NoticeProblem.BLOCKED)
+        care.health.value = NoticeHealth(isExact = false)
+
+        assertEquals(NoticeProblem.LATE, problem(quests()))
+    }
+
+    private companion object {
+        val SAYS_EVENTS =
+            AppSettings(calendar = CalendarSettings(isOn = true), mutedNotices = emptySet())
     }
 }

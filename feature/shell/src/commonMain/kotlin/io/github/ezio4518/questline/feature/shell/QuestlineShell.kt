@@ -104,7 +104,8 @@ class ShellState(tab: Tab = Tab.TODAY) {
  * @param showsIntro the pages for a new user stand in place of everything else.
  * @param panelProblem is shown on Today and leads to Settings.
  * @param offer stands on Today until [onOfferAnswer] gets the answer.
- * @param noticeProblem is shown on Today, and a tap on it calls [onNoticeFix].
+ * @param noticeProblem is shown on Today, and a tap on it calls [onNoticeFix]. [onNoticeClose] is
+ * for its button to close it.
  * @param updateStep is shown on Today, and a tap on it calls [onUpdate].
  * @param onUpdatesAllow leads to the permission for updates. Null hides its row in the settings.
  * @param atContent comes on the screen together with the tasks of Today, which ends a start.
@@ -123,6 +124,7 @@ fun QuestlineShell(
     onOfferAnswer: (Offer, Boolean) -> Unit = { _, _ -> },
     noticeProblem: NoticeProblem? = null,
     onNoticeFix: (NoticeProblem) -> Unit = {},
+    onNoticeClose: (NoticeProblem) -> Unit = {},
     updateStep: UpdateStep? = null,
     onUpdate: () -> Unit = {},
     onUpdatesAllow: (() -> Unit)? = null,
@@ -139,7 +141,7 @@ fun QuestlineShell(
     val prompt by prompts.prompt.collectAsStateWithLifecycle()
     val message by prompts.message.collectAsStateWithLifecycle()
     val banners = listOfNotNull(
-        noticeProblem?.let { Banner(NoticeTexts.problem(it)) { onNoticeFix(it) } },
+        noticeProblem?.let { noticeBanner(it, onNoticeFix, onNoticeClose) },
         panelProblem?.let(PanelTexts::problem)?.let { Banner(it, state::openPanelSettings) },
         updateStep?.let { Banner(UpdateTexts.step(it), onUpdate) }
     )
@@ -307,7 +309,13 @@ private fun meetingActions(calendar: CalendarActions, prompts: PromptsViewModel)
 )
 
 /** Something on the phone that the user can put right with a tap. */
-private class Banner(val text: String, val onClick: () -> Unit)
+private class Banner(val text: String, val onClick: () -> Unit, val onClose: (() -> Unit)? = null)
+
+private fun noticeBanner(
+    problem: NoticeProblem,
+    onFix: (NoticeProblem) -> Unit,
+    onClose: (NoticeProblem) -> Unit
+) = Banner(NoticeTexts.problem(problem), { onFix(problem) }, onClose = { onClose(problem) })
 
 private fun bannersAbove(
     banners: List<Banner>,
@@ -323,7 +331,8 @@ private fun bannersAbove(
                     icon = QuestlineIcons.Warning,
                     modifier = Modifier
                         .clickable(role = Role.Button, onClick = banner.onClick)
-                        .padding(bottom = Spacing.l)
+                        .padding(bottom = Spacing.l),
+                    onClose = banner.onClose
                 )
             }
             if (offer != null) {

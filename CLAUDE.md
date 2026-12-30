@@ -436,6 +436,8 @@ Max 6/day by default; each type toggleable. Quiet hours = sleep→wake (except e
 
 Rules: reminders within same 5 min are grouped · never mention streak loss · tap deep-links to exact task/screen.
 
+When the device doesn't let reminders ring, a line on Today says so. It has a close button, and then stays away on that device until the problem was over and comes again. Settings shows the problem all the time.
+
 ---
 
 ## 10. Analytics (no titles/notes/calendar content ever sent)

@@ -21,6 +21,7 @@ import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.data.RemoteStops
 import io.github.ezio4518.questline.core.data.SettingsRepository
 import io.github.ezio4518.questline.core.data.Surface as Sender
+import io.github.ezio4518.questline.core.data.closeBanner
 import io.github.ezio4518.questline.core.data.problems
 import io.github.ezio4518.questline.core.model.AppSettings
 import io.github.ezio4518.questline.core.model.CalendarProblem
@@ -270,6 +271,7 @@ private class QuestlineOnMac(private val koin: Koin) {
                     onOfferAnswer = ::answer,
                     noticeProblem = problem,
                     onNoticeFix = { noticeCare.openNotificationSettings() },
+                    onNoticeClose = { scope.launch { repository.closeBanner(it) } },
                     updateStep = updateStep,
                     onUpdate = updates::goOn,
                     hasKeyboard = true,

@@ -40,6 +40,7 @@ import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.data.RemoteStops
 import io.github.ezio4518.questline.core.data.SettingsRepository
 import io.github.ezio4518.questline.core.data.WHILE_LOOKING
+import io.github.ezio4518.questline.core.data.closeBanner
 import io.github.ezio4518.questline.core.data.problems
 import io.github.ezio4518.questline.core.logging.Logger
 import io.github.ezio4518.questline.core.logging.debug
@@ -165,6 +166,9 @@ class MainActivity : ComponentActivity() {
                     onOfferAnswer = ::answer,
                     noticeProblem = noticeProblem,
                     onNoticeFix = ::fix,
+                    onNoticeClose = { problem ->
+                        lifecycleScope.launch { settingsRepository.closeBanner(problem) }
+                    },
                     updateStep = updateStep,
                     onUpdate = { lifecycleScope.launch { updates.goOn() } },
                     onUpdatesAllow = if (canUpdate || !isPublished) {

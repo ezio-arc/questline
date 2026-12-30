@@ -20,6 +20,7 @@ import io.github.ezio4518.questline.core.model.HandleSettings
 import io.github.ezio4518.questline.core.model.Intro
 import io.github.ezio4518.questline.core.model.NotchSettings
 import io.github.ezio4518.questline.core.model.NoticeKind
+import io.github.ezio4518.questline.core.model.NoticeProblem
 import io.github.ezio4518.questline.core.model.PanelSettings
 import io.github.ezio4518.questline.core.model.PanelSide
 import io.github.ezio4518.questline.core.model.Settings
@@ -71,6 +72,7 @@ private val CHANGED = AppSettings(
     intro = Intro.OPEN,
     openingCountedOn = LocalDate(2026, 12, 24),
     titleModelRefusedOn = LocalDate(2026, 12, 25),
+    closedNoticeProblem = NoticeProblem.BLOCKED,
     notch = NotchSettings(showsDay = false, opensInFullScreen = true),
     panel = PanelSettings(
         isOn = true,
@@ -191,7 +193,13 @@ class StoredSettingsRepositoryTest {
 
         val keys = edit(device).asMap().keys.map { it.name }.toSet()
         assertEquals(
-            setOf("intro", "opening_counted_on", "title_model_refused_on", "calendar_asked_events"),
+            setOf(
+                "intro",
+                "opening_counted_on",
+                "title_model_refused_on",
+                "closed_notice_problem",
+                "calendar_asked_events"
+            ),
             keys
         )
         assertEquals(emptySet(), edit(shared).asMap().keys.map { it.name }.intersect(keys))
