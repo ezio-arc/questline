@@ -26,7 +26,7 @@ For the version:
 - `.github/workflows/release.yml` starts after a green build of `main`. The variable `RELEASES` has to be `on`
 - A `quest/` branch makes 1.3.2 into 1.4.0, and any other branch into 1.3.3. Phones and Macs only compare the number of the release, which always goes up by one
 - Nothing goes out when only texts, tests, tools or the server changed
-- **Both apps are opened over the last release first.** One that ends by itself stops the release, because it could never get a later update. This finds a crash at the start, and no other mistake
+- **Both apps are opened over the last release first.** A new one that ends by itself stops the release, because it could never get a later update. This finds a crash at the start, and no other mistake
 - The keys are in the environment `release`, which only `main` may use. Whoever can merge into `main` can sign a release
 - The jobs with the keys always run on GitHub's machines, and never on Blacksmith's
 - GitHub cancels a job that waits 15 minutes for a Mac. `again.yml` starts it again, up to 5 times
