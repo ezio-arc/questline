@@ -49,7 +49,8 @@ class EventRowsTest {
         isAllDay = false,
         status = Instances.STATUS_CONFIRMED,
         answer = Attendees.ATTENDEE_STATUS_ACCEPTED,
-        availability = Instances.AVAILABILITY_BUSY
+        availability = Instances.AVAILABILITY_BUSY,
+        repeats = true
     )
 
     private fun EventRow.toItem() = toEventItem(mapOf(1L to mine))
@@ -58,6 +59,7 @@ class EventRowsTest {
     fun aRowBecomesAnEvent() {
         val event = row.toItem()!!
         assertEquals(EventId("7"), event.id)
+        assertTrue(event.repeats)
         assertEquals(mine, event.calendarId)
         assertEquals("All hands", event.title)
         assertEquals(EventTime.Timed(row.begin, row.end), event.time)

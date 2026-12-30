@@ -153,8 +153,13 @@ private fun MutablePreferences.put(key: Preferences.Key<*>, value: Any?) {
 private fun AppSettings.toPreferences(): Map<Preferences.Key<*>, Any> =
     mutablePreferencesOf().also { it.save(this) }.asMap()
 
-private val ON_THIS_DEVICE: Set<Preferences.Key<*>> =
-    setOf(Keys.intro, Keys.openingCountedOn, Keys.titleModelRefusedOn, CalendarKeys.asked)
+private val ON_THIS_DEVICE: Set<Preferences.Key<*>> = setOf(
+    Keys.intro,
+    Keys.openingCountedOn,
+    Keys.titleModelRefusedOn,
+    CalendarKeys.asked,
+    CalendarKeys.askedDays
+)
 
 private object Keys {
     val dayBoundary = stringPreferencesKey("day_boundary")

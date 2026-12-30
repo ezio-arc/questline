@@ -121,7 +121,8 @@ internal fun EKEvent.toItem(zone: TimeZone): EventItem? {
         response = user?.participantStatus.toResponse(),
         optional = user?.participantRole == EKParticipantRole.EKParticipantRoleOptional,
         takesTime = availability != EKEventAvailabilityFree,
-        hasGuests = people.any { !it.currentUser }
+        hasGuests = people.any { !it.currentUser },
+        repeats = hasRecurrenceRules
     )
 }
 

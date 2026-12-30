@@ -20,6 +20,7 @@ import io.github.ezio4518.questline.core.data.BackupState
 import io.github.ezio4518.questline.core.sync.SyncProblem
 import io.github.ezio4518.questline.core.sync.User
 import io.github.ezio4518.questline.core.words.AccountTexts
+import io.github.ezio4518.questline.core.words.ClockStyle
 import io.github.ezio4518.questline.core.words.backedUpText
 import io.github.ezio4518.questline.feature.components.Notice
 import io.github.ezio4518.questline.feature.components.QuestlineIcons
@@ -116,7 +117,7 @@ private fun SignedIn(
         title = user.email ?: AccountTexts.ACCOUNT,
         value = if (isOver) AccountTexts.SIGN_IN_AGAIN else AccountTexts.BACK_UP,
         onClick = if (isOver) actions.onSignIn else actions.onBackUp,
-        detail = state.work?.text() ?: backup.status(today),
+        detail = state.work?.text() ?: backup.status(today, QuestlineTheme.clock),
         enabled = !state.isBusy && !backup.isRunning
     )
     backup.problem?.takeUnless { backup.isRunning }?.let {
@@ -144,11 +145,11 @@ private fun SignedIn(
     }
 }
 
-private fun BackupState.status(today: LocalDate): String = when {
+private fun BackupState.status(today: LocalDate, clock: ClockStyle): String = when {
     isRunning -> AccountTexts.RUNNING
 
     else -> syncedAt?.toLocalDateTime(TimeZone.currentSystemDefault())
-        ?.let { backedUpText(it, today) } ?: AccountTexts.NOT_YET
+        ?.let { backedUpText(it, today, clock) } ?: AccountTexts.NOT_YET
 }
 
 private fun SyncProblem.text() = when (this) {

@@ -205,7 +205,7 @@ private fun Fields(
         FieldRow(
             Field.REMINDER,
             DetailsTexts.REMINDER,
-            details.reminderTime?.textOn(state.plannedDay),
+            details.reminderTime?.textOn(state.plannedDay, QuestlineTheme.clock),
             needsDay = true
         )
         FieldRow(Field.ESTIMATE, DetailsTexts.ESTIMATE, details.estimateMin?.let(::minutesText))

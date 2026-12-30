@@ -47,6 +47,7 @@ import io.github.ezio4518.questline.core.model.AppSettings
 import io.github.ezio4518.questline.core.model.CalendarProblem
 import io.github.ezio4518.questline.core.model.NoticeKind
 import io.github.ezio4518.questline.core.model.NoticeProblem
+import io.github.ezio4518.questline.core.notices.DeviceClock
 import io.github.ezio4518.questline.core.rules.TitleWriter
 import io.github.ezio4518.questline.feature.components.TaskAction
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
@@ -90,6 +91,7 @@ class MainActivity : ComponentActivity() {
     private val firstLook: FirstLook by inject()
     private val appScope: CoroutineScope by inject()
     private val titles: TitleWriter by inject()
+    private val deviceClock: DeviceClock by inject()
     private val prompts: PromptsViewModel by viewModel()
     private val rituals: OpenRitual by viewModel()
 
@@ -134,6 +136,7 @@ class MainActivity : ComponentActivity() {
         }
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                deviceClock.check()
                 noticeCare.check()
                 calendar.check()
                 // It can wait for a download, and the panel must not.
@@ -153,7 +156,8 @@ class MainActivity : ComponentActivity() {
             val updateStep by updates.step.collectAsStateWithLifecycle()
             val canUpdate by updates.isAllowed.collectAsStateWithLifecycle()
             val noticeProblem by noticeProblem.collectAsStateWithLifecycle(null)
-            QuestlineTheme(it, titles) {
+            val clock by deviceClock.style.collectAsStateWithLifecycle()
+            QuestlineTheme(it, clock, titles) {
                 QuestlineShell(
                     calendar = calendar,
                     google = google,

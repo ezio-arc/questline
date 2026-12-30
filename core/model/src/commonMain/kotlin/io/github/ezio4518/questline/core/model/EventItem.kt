@@ -19,7 +19,8 @@ data class EventItem(
     val response: EventResponse,
     val optional: Boolean = false,
     val takesTime: Boolean = true,
-    val hasGuests: Boolean = false
+    val hasGuests: Boolean = false,
+    val repeats: Boolean = false
 )
 
 /** All that the phone's calendar app needs to open one day of an event. */

@@ -17,7 +17,7 @@ Compose:
   # tells the celebration to start. What the user copied and the language model are services
   # of the system, like the clipboard.
   CompositionLocalAllowlist:
-    allowedCompositionLocals: LocalSignalColors,LocalWords,LocalCheers,LocalRowCursor,LocalCopied,LocalTitleWriter
+    allowedCompositionLocals: LocalSignalColors,LocalWords,LocalClock,LocalCheers,LocalRowCursor,LocalCopied,LocalTitleWriter
   MissingReadOnlyComposable:
     active: false
   # Asking for the keyboard has to wait until the text field is on the screen.

@@ -112,7 +112,7 @@ The phone's design system stays: colours, the five text sizes, the 4-point grid,
 |---|---|
 | – | ↑ and ↓ go through the rows, and on from a row that was clicked |
 | Swipe right: done | Click the circle, or Space |
-| Swipe left: push | Button on hover, or → |
+| Swipe left: push | Button on hover, or ⌥→. → alone does nothing to a task, because it is hit by accident too easily |
 | Tap on a task: details | Click, or Enter. In the notch both open the window |
 | Hold and drag, with a tick for each task passed | Drag right away, with the same ticks on a trackpad, or ⌥↑ and ⌥↓ |
 | Three dots | Also a right click, or a click with ⌃ |

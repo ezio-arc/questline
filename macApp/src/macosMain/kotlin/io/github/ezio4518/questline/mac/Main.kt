@@ -27,6 +27,7 @@ import io.github.ezio4518.questline.core.model.CalendarProblem
 import io.github.ezio4518.questline.core.model.NoticeKind
 import io.github.ezio4518.questline.core.model.Ritual
 import io.github.ezio4518.questline.core.model.TaskId
+import io.github.ezio4518.questline.core.notices.DeviceClock
 import io.github.ezio4518.questline.core.notices.NoticeAction
 import io.github.ezio4518.questline.core.rules.TitleWriter
 import io.github.ezio4518.questline.core.words.words
@@ -87,6 +88,7 @@ private class QuestlineOnMac(private val koin: Koin) {
     private val analytics: AnalyticsTracker = koin.get()
     private val inFront: WindowInFront = koin.get()
     private val titles: TitleWriter = koin.get()
+    private val deviceClock: DeviceClock = koin.get()
     private val noticeProblem = noticeCare.problems(quests, repository)
 
     private val displays: Displays = koin.get()
@@ -170,6 +172,7 @@ private class QuestlineOnMac(private val koin: Koin) {
     }
 
     private fun lookAtList() {
+        deviceClock.check()
         background.launch { day.look() }
         sync.refresh()
     }
@@ -226,7 +229,8 @@ private class QuestlineOnMac(private val koin: Koin) {
     @Composable
     private fun InNotch(notch: NotchController, place: NotchPlace) {
         val settings by repository.settings.collectAsStateWithLifecycle(AppSettings())
-        QuestlineTheme(words = settings.wording.words) {
+        val clock by deviceClock.style.collectAsStateWithLifecycle()
+        QuestlineTheme(words = settings.wording.words, clock = clock) {
             NotchTheme {
                 NotchRoute(
                     state = notch.state,
@@ -256,7 +260,8 @@ private class QuestlineOnMac(private val koin: Koin) {
         val problem by noticeProblem.collectAsStateWithLifecycle(null)
         val updateStep by updates.step.collectAsStateWithLifecycle()
         val isDark = settings.isDark(look.isDark)
-        QuestlineTheme(dark = isDark, words = settings.wording.words) {
+        val clock by deviceClock.style.collectAsStateWithLifecycle()
+        QuestlineTheme(dark = isDark, words = settings.wording.words, clock = clock) {
             val background = MaterialTheme.colorScheme.background
             LaunchedEffect(background) { window.paint(background, isDark) }
             Surface(Modifier.fillMaxSize(), color = background) {

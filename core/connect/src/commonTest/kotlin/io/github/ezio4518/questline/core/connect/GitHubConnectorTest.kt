@@ -83,7 +83,7 @@ class GitHubConnectorTest {
         assertEquals(Instant.parse("2026-12-03T07:45:13Z"), own.createdAt)
         val queries = fake.queries()
         assertEquals(2, queries.size)
-        assertTrue(queries.all { "is:pr" in it && "is:open" in it })
+        assertTrue(queries.all { "is:pr is:open draft:false" in it })
     }
 
     @Test
@@ -128,6 +128,26 @@ class GitHubConnectorTest {
             Outcome.Unknown,
             github.outcomeOf(item.copy(key = "acme/..#48"), connection)
         )
+    }
+
+    @Test
+    fun aDraftIsNoWorkUntilItIsReady() = runTest {
+        val connection = github.connect(login)
+        fake.put(SEARCH, """{"items":[${found(48)}]}""")
+        val item = github.openItems(connection).first()
+        val draft = ""","draft":true"""
+        val reviewedAt = Instant.parse("2026-12-24T13:00:00Z")
+
+        for (mine in listOf(pull("open", ASHA, more = draft), pull("open", RAVI, ASHA, draft))) {
+            fake.put(PULL, mine)
+            assertEquals(Outcome.NotMine, github.outcomeOf(item, connection))
+        }
+
+        fake.put("$PULL/reviews", "[${review("APPROVED", ASHA)}]")
+        fake.put(PULL, pull("open", RAVI, more = draft))
+        assertEquals(Outcome.Done(reviewedAt), github.outcomeOf(item, connection))
+        fake.put(PULL, pull("closed", ASHA, more = draft))
+        assertEquals(Outcome.Done(), github.outcomeOf(item, connection))
     }
 
     @Test

@@ -7,7 +7,8 @@ interface NoticeWords {
     fun reminder(title: String, isLate: Boolean): String
 
     /** It stays on the screen until [start], so it can't count the minutes. */
-    fun eventSoon(title: String, start: LocalTime): String = "$title at ${start.text()}"
+    fun eventSoon(title: String, start: LocalTime, style: ClockStyle): String =
+        "$title at ${start.text(style)}"
 
     /** What a notification about a task that needs a decision is called. */
     val finalBoss: String

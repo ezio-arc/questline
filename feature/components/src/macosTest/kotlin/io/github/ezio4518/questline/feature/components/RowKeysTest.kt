@@ -65,7 +65,7 @@ class RowKeysTest {
         onNodeWithTag(FIELD).performMouseInput { click() }
         press { pressKey(Key.Spacebar) }
         press { pressKey(Key.Enter) }
-        press { pressKey(Key.DirectionRight) }
+        press { pressAltRight() }
         assertActions()
 
         press { pressKey(Key.Escape) }
@@ -95,10 +95,22 @@ class RowKeysTest {
         showRows()
         press { pressKey(Key.DirectionDown) }
         for (other in listOf(Key.MetaLeft, Key.CtrlLeft, Key.ShiftLeft)) {
-            press { withKeyDown(other) { pressKey(Key.DirectionRight) } }
+            press { withKeyDown(other) { pressAltRight() } }
         }
         press { withKeyDown(Key.AltLeft) { pressKey(Key.Spacebar) } }
         assertActions()
+    }
+
+    @Test
+    fun onlyAltAndRightTogetherPush() = runComposeUiTest {
+        showRows()
+        press { pressKey(Key.DirectionDown) }
+        press { pressKey(Key.DirectionRight) }
+        assertActions()
+
+        press { pressKey(Key.Escape) }
+        press { pressAltRight() }
+        assertActions(TaskAction.Push(tasks.first().id))
     }
 
     @Test
@@ -112,6 +124,9 @@ class RowKeysTest {
 
     private fun assertActions(vararg expected: TaskAction) =
         assertEquals(expected.toList(), actions.toList())
+
+    private fun KeyInjectionScope.pressAltRight() =
+        withKeyDown(Key.AltLeft) { pressKey(Key.DirectionRight) }
 
     private fun done(index: Int) = TaskAction.ChangeDone(TaskId("task $index"), true)
 

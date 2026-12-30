@@ -46,6 +46,7 @@ import io.github.ezio4518.questline.core.rules.AppDay
 import io.github.ezio4518.questline.core.rules.QuickAdd
 import io.github.ezio4518.questline.core.rules.toNewTask
 import io.github.ezio4518.questline.core.rules.toNewTaskForVault
+import io.github.ezio4518.questline.core.words.ClockStyle
 import io.github.ezio4518.questline.core.words.DetailsTexts
 import io.github.ezio4518.questline.core.words.Words
 import io.github.ezio4518.questline.core.words.landsIn
@@ -213,6 +214,7 @@ private fun Understood(
     // The area has chips of its own.
     val byKind = read.tokens.filter { it.kind != QuickAdd.Kind.AREA }.groupBy { it.kind }
     val words = QuestlineTheme.words
+    val clock = QuestlineTheme.clock
     Column {
         Text(
             text = read.goal(words, today.date, isForVault),
@@ -222,7 +224,7 @@ private fun Understood(
         if (byKind.isNotEmpty()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
                 for ((kind, tokens) in byKind) {
-                    PartChip(read.label(kind, words, today), onClick = { onRemove(tokens) })
+                    PartChip(read.label(kind, words, today, clock), onClick = { onRemove(tokens) })
                 }
             }
         }
@@ -264,14 +266,15 @@ private fun QuickAdd.goal(words: Words, today: LocalDate, isForVault: Boolean): 
     return words.landsIn(task.plannedDate, task.tier, today)
 }
 
-private fun QuickAdd.label(kind: QuickAdd.Kind, words: Words, today: AppDay) = when (kind) {
-    QuickAdd.Kind.DATE -> plannedDate.textSeenFrom(today.date)
-    QuickAdd.Kind.TIME -> reminderTime?.textOn(today.copy(date = plannedDate))
-    QuickAdd.Kind.TIER -> words.tier(tier)
-    QuickAdd.Kind.REPEAT -> repeatRule?.text()
-    QuickAdd.Kind.ESTIMATE -> estimateMin?.let(::minutesText)
-    QuickAdd.Kind.AREA -> area?.text
-}.orEmpty()
+private fun QuickAdd.label(kind: QuickAdd.Kind, words: Words, today: AppDay, clock: ClockStyle) =
+    when (kind) {
+        QuickAdd.Kind.DATE -> plannedDate.textSeenFrom(today.date)
+        QuickAdd.Kind.TIME -> reminderTime?.textOn(today.copy(date = plannedDate), clock)
+        QuickAdd.Kind.TIER -> words.tier(tier)
+        QuickAdd.Kind.REPEAT -> repeatRule?.text()
+        QuickAdd.Kind.ESTIMATE -> estimateMin?.let(::minutesText)
+        QuickAdd.Kind.AREA -> area?.text
+    }.orEmpty()
 
 /** Colours the understood parts inside the text field, and leaves the text itself alone. */
 private data class TokenHighlight(val ranges: List<IntRange>, val style: SpanStyle) :

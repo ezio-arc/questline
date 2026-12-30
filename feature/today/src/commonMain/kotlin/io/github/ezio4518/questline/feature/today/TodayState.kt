@@ -25,10 +25,10 @@ import io.github.ezio4518.questline.core.rules.ritualFor
 import io.github.ezio4518.questline.core.rules.streak
 import io.github.ezio4518.questline.core.rules.upNext
 import io.github.ezio4518.questline.core.rules.visibleStreak
+import io.github.ezio4518.questline.feature.components.EventHours
 import io.github.ezio4518.questline.feature.components.Section
 import io.github.ezio4518.questline.feature.components.TaskRowState
 import io.github.ezio4518.questline.feature.components.UpNextState
-import io.github.ezio4518.questline.feature.components.detailOn
 import io.github.ezio4518.questline.feature.components.shownTitle
 import io.github.ezio4518.questline.feature.components.toRowState
 import kotlin.time.Duration
@@ -112,8 +112,8 @@ fun todayState(state: State, calendar: CalendarSnapshot, now: Now, name: String?
 private fun EventItem.toUpNextState(now: Now): UpNextState? = (time as? EventTime.Timed)?.let {
     UpNextState(
         link = EventLink(id, it.start, it.end),
+        hours = EventHours(it, now.today, now.zone),
         title = shownTitle,
-        detail = detailOn(now.today, now.zone),
         untilStart = it.start - now.instant,
         isOptional = optional
     )

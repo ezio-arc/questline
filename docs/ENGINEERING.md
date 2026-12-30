@@ -215,7 +215,7 @@ Google's app, Outlook, ... ─► Android's calendar store ─► PhoneCalendar 
 - The user picks the calendars. At first it is the main one of each account (`IS_PRIMARY`). A calendar that is only on the phone can be picked too.
 - Lock in and Upcoming list the events of a day (`eventsOn`). They have no card and no checkbox, so nobody takes one for a task. Upcoming shows them for a week, between the heading of a day and its tasks, and says so on later days.
 - An event becomes a task only by the user's own tap. "Add prep task" makes a main task on the day of the event, with its id in `linkedEventId`. **The task then holds the title of the event**, and is synced like every other task.
-- "Turn into task?" stands at an event that `soundsLikeTask()`: nobody else is invited, and the title starts with pay, call, submit, buy or book. After any answer the id of the event is in `CalendarSettings.asked`, so nobody is asked twice.
+- "Turn into task?" stands at an event that `soundsLikeTask()`: nobody else is invited, and the title starts with pay, call, submit, buy or book. After a No, or any answer to an event that doesn't repeat, `CalendarSettings.asked` holds its id, so nobody is asked twice. After a yes to one that repeats, it holds only that day (`EventDay`), and the next day asks again. The answers stay on the device, because an event has another id on each one.
 - Events themselves are not stored, not synced and not in any log or analytics event. The one way out is a task that the user made from one.
 
 ## 7. Notifications & day lifecycle plumbing
@@ -241,6 +241,7 @@ task or meeting changed · alarm rings · boot · update · clock or time zone c
 - The file `notices` holds what was said, the meetings too, what was still to come, and each snooze with the time that its task had then. The backup leaves the file out.
 - Only an open reminder of the last five minutes silences the next reminder. A meeting that was added at short notice is said once, right away.
 - **What is said besides reminders**: Lock in (wake + 30 min), Wrap-up (sleep − 1 h), Final Boss (at wake), before a meeting (10 min, **off** at first), calendar stopped (at wake, every day until it is back), panel stopped (once in 24 h). Each has a switch in Settings and its own Android channel, and none comes in the night or long after its time. While the user has the app in front (port `AppInFront`), none of the nudges comes, and one that was said goes away when its time is over: Lock in, Wrap-up, Final Boss, calendar and panel stopped. The screen says the same.
+- **12 or 24 hours**: the port `DeviceClock` holds the setting of the device. The apps give it to `QuestlineTheme` and the engine to its cards, and `core/words` writes the time (`LocalTime.text(style)`). A view model never holds a time as text, so a change of the setting shows at once. Android sends it as `TIME_SET`, and both apps read it again when the user comes back.
 - **At most 6 a day** (`Thresholds.noticesPerDay`). Reminders and the notice before a meeting always come. A reminder counts towards the 6, the notice before a meeting doesn't, or a day full of meetings would have no room for the evening. After 3 days without the user, only these two are left.
 
 ## 8. Testing & quality gates
