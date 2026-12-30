@@ -32,16 +32,16 @@ internal fun rowStep(pressed: RowKey, at: TaskId?, rows: List<TaskRowState>): Ro
     }
     return when {
         pressed.hasOther -> null
-        direction == null -> if (pressed.isAlt) null else row?.stepOf(pressed.key)
+        direction == null -> row?.stepOf(pressed)
         pressed.isAlt -> row?.moved(direction, rows)
         else -> rows.stepFrom(row, direction)
     }
 }
 
-private fun TaskRowState.stepOf(key: Key): RowStep? = when (key) {
-    Key.Spacebar -> RowStep(id, TaskAction.ChangeDone(id, !isDone))
-    Key.DirectionRight -> RowStep(id, swipeLeft)
-    Key.Enter -> RowStep(id, TaskAction.Open(id))
+private fun TaskRowState.stepOf(pressed: RowKey): RowStep? = when (pressed) {
+    RowKey(Key.Spacebar) -> RowStep(id, TaskAction.ChangeDone(id, !isDone))
+    RowKey(Key.DirectionRight, isAlt = true) -> RowStep(id, swipeLeft)
+    RowKey(Key.Enter) -> RowStep(id, TaskAction.Open(id))
     else -> null
 }
 
