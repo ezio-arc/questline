@@ -1,7 +1,6 @@
 package io.github.ezio4518.questline
 
 import android.app.ActivityManager
-import android.content.Intent
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import androidx.compose.ui.geometry.Offset
@@ -259,7 +258,8 @@ class PanelFlowTest {
         allow(isAllowed = false)
         waitFor { !isRunning() }
 
-        context.startActivity(context.appIntent(null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        // As a tap on the icon does it. Right after Home, Android 11 stops an app that opens itself.
+        shell("am start -n ${context.packageName}/${MainActivity::class.java.name}")
         app.waitForText(NOT_ALLOWED)
         // The text alone. What can be tapped also has an empty strip below the box, which can be in
         // sight without it.
