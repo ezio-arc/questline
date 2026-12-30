@@ -1,8 +1,11 @@
 name: Build
 
+# A change of texts alone builds nothing.
 on:
   push:
+    paths-ignore: ["docs/**", "**/*.md"]
   pull_request:
+    paths-ignore: ["docs/**", "**/*.md"]
 
 permissions:
   contents: read
@@ -13,7 +16,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  style:
     # A push already builds the branches of this repository. Only a fork needs the second trigger.
     if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
     runs-on: ubuntu-24.04
@@ -23,14 +26,7 @@ jobs:
         with:
           persist-credentials: false
 
-      # Same Java version as gradle/gradle-daemon-jvm.properties
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 25
-          cache: gradle
-          # A branch can read only the caches of itself and of main, so another copy would push main's out.
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      - uses: ./.github/actions/set-up
 
       - name: Check style and lint
         run: ./gradlew ktlintCheck detekt lint --continue --stacktrace
@@ -42,6 +38,17 @@ jobs:
           name: lint-reports
           path: "**/build/reports/lint-results-*.html"
           retention-days: 7
+
+  build:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/set-up
 
       - name: Look for the address of the server
         run: .github/ping-server.sh --check
@@ -56,9 +63,7 @@ jobs:
         env:
           DEBUG_KEYSTORE: ${{ secrets.DEBUG_KEYSTORE }}
 
-      # A mistake in the style shouldn't hide whether the code works.
       - name: Build the debug app and run unit tests
-        if: ${{ !cancelled() }}
         run: ./gradlew :androidApp:assembleDebug testDebugUnitTest testAndroidHostTest --stacktrace
 
       # The build writes the shape of the database into these files. Without the newest one in the
@@ -144,33 +149,28 @@ jobs:
         with:
           persist-credentials: false
 
-      # Same Java version as gradle/gradle-daemon-jvm.properties
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: 25
-          cache: gradle
-          # A branch can read only the caches of itself and of main, so another copy would push main's out.
-          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
-
-      - name: Look up the version of Kotlin
-        id: kotlin
-        run: sed -n 's/^kotlin = "\(.*\)"/version=\1/p' gradle/libs.versions.toml >> "$GITHUB_OUTPUT"
-
-      # Kotlin's compiler for Apple's systems. Gradle's cache above doesn't hold it.
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        id: konan
-        with:
-          path: ~/.konan
-          key: konan-${{ runner.os }}-${{ steps.kotlin.outputs.version }}
+      - uses: ./.github/actions/set-up
 
       - name: Run the shared tests on the Mac
         run: ./gradlew macosArm64Test --continue --stacktrace
 
+  # Apart from the tests, because putting the program together alone takes about as long as all of them.
+  mac-app:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.fork
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/set-up
+
       # The default Xcode is older than macOS 26. Its SDK has no language model, and Title.swift then
       # leaves out the part that asks it.
+      # With the memory of gradle.properties, putting the program together takes much longer.
       - name: Build the Mac app
-        run: ./gradlew :macApp:bundleApp --stacktrace
+        run: ./gradlew :macApp:bundleApp --stacktrace "-Dorg.gradle.jvmargs=-Xmx6g -XX:+UseParallelGC -Dfile.encoding=UTF-8"
         env:
           DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
 
@@ -180,12 +180,6 @@ jobs:
           code=0
           macApp/build/swift/title < /dev/null || code=$?
           [ "$code" -ne 10 ]
-
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.ref == 'refs/heads/main' && steps.konan.outputs.cache-hit != 'true'
-        with:
-          path: ~/.konan
-          key: ${{ steps.konan.outputs.cache-primary-key }}
 
   # The tables on the server and who may read them, on the Postgres version that Supabase runs.
   database:
