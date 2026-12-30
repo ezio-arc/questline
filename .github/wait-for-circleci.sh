@@ -4,8 +4,8 @@
 # a failure there doesn't tell whether the code is wrong.
 set -eu
 
-# CircleCI reports a job as soon as it knows of it. If it says nothing for so long, it isn't connected.
-quiet=9
+# CircleCI says nothing about a job that waits behind another one. After 10 minutes of that, GitHub is faster.
+quiet=30
 tries=75
 while [ "$tries" -gt 0 ]; do
   state=$(gh api "repos/$GITHUB_REPOSITORY/commits/$SHA/statuses?per_page=100" \

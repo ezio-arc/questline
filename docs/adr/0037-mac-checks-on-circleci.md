@@ -20,6 +20,6 @@ GitHub's Macs are free without a limit, but often none is there: on 30 December 
 - CircleCI starts by itself on every push, with `.circleci/config.yml`. It has no secret of ours, and we have no token of it
 - The job `circleci` in `build.yml` waits for its result on the commit. After a pass, the Mac jobs on GitHub are skipped. After anything else, they run as before
 - A failure on CircleCI also sends the checks to GitHub, because a job fails there in the same way when the free minutes are used up. So a real mistake is seen twice
-- The free plan runs one Mac job at a time. The others wait, and after 25 minutes their checks go to GitHub
+- The free plan runs one Mac job at a time. The others wait, and CircleCI doesn't say so on the commit. After 10 minutes without a word, their checks go to GitHub
 - The release itself stays on GitHub's Mac, because the signing keys don't leave GitHub
 - While `BLACKSMITH` is on, CircleCI would still use up its minutes on every push. This has to be solved before Blacksmith is switched on
