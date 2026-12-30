@@ -522,13 +522,13 @@ internal class SyncTest : SyncedPhones() {
         a.synced()
         val b = Phone()
         b.settings.update { it.copy(theme = ThemeMode.LIGHT) }
-        b.settings.update { it.copy(shareUsage = false) }
+        b.settings.update { it.copy(shareUsage = true) }
 
         listOf(b, a).forEach { it.synced() }
 
         assertEquals(ThemeMode.LIGHT, a.settings.settings.value.theme)
         assertEquals(ThemeMode.LIGHT, b.settings.settings.value.theme)
-        assertTrue(a.settings.settings.value.shareUsage, "Each phone asks for this by itself")
+        assertFalse(a.settings.settings.value.shareUsage, "Each phone asks for this by itself")
     }
 
     @Test

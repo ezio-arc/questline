@@ -26,6 +26,7 @@ class OnboardingTexts internal constructor(private val words: Words) {
     val alarmsDetail = "Without it, a reminder can come late."
     val battery = "Keep the panel running"
     val batteryDetail = "The battery saver may stop it otherwise."
+    val help = "Help make Questline better"
 
     /** Tasks for the pictures, from the first tier to the last. */
     val examples = listOf(

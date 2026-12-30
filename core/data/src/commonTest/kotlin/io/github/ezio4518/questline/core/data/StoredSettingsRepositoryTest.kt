@@ -5,6 +5,7 @@ import androidx.datastore.core.IOException
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -67,7 +68,7 @@ private val CHANGED = AppSettings(
     theme = ThemeMode.SYSTEM,
     wallpaperColors = false,
     wording = WordingMode.CLASSIC,
-    shareUsage = false,
+    shareUsage = true,
     intro = Intro.OPEN,
     openingCountedOn = LocalDate(2026, 12, 24),
     titleModelRefusedOn = LocalDate(2026, 12, 25),
@@ -149,6 +150,15 @@ class StoredSettingsRepositoryTest {
     }
 
     @Test
+    fun theUsageIsOnlySharedAfterAYes() = runTest {
+        edit(shared) { it[stringPreferencesKey("theme")] = "LIGHT" }
+        start { assertFalse(it.read().shareUsage) }
+
+        edit(shared) { it[booleanPreferencesKey("share_usage")] = true }
+        start { assertTrue(it.read().shareUsage) }
+    }
+
+    @Test
     fun unknownValuesBecomeTheDefaults() = runTest {
         edit(shared) {
             it[stringPreferencesKey("day_boundary")] = "4 o'clock"
@@ -218,9 +228,10 @@ class StoredSettingsRepositoryTest {
 
     @Test
     fun aBrokenFileStartsAgainWithoutSharingTheUsage() = runTest {
+        start { it.update { CHANGED } }
         FileSystem.SYSTEM.write(shared) { writeUtf8("junk") }
 
-        start { assertEquals(AppSettings(shareUsage = false), it.settings.first()) }
+        start { assertFalse(it.settings.first().shareUsage) }
 
         assertEquals(listOf("SETTINGS_LOST"), logger.entries.map { it.event })
     }
@@ -233,10 +244,7 @@ class StoredSettingsRepositoryTest {
         start { repository ->
             repository.restoreLost { it.copy(theme = ThemeMode.LIGHT) }
             repository.restoreLost { CHANGED }
-            assertEquals(
-                AppSettings(theme = ThemeMode.LIGHT, shareUsage = false),
-                repository.read()
-            )
+            assertEquals(AppSettings(theme = ThemeMode.LIGHT), repository.read())
         }
     }
 
@@ -262,7 +270,7 @@ class StoredSettingsRepositoryTest {
         }
         val repository = StoredSettingsRepository(broken, fine, logger)
 
-        assertEquals(AppSettings(shareUsage = false), repository.settings.first())
+        assertEquals(AppSettings(), repository.settings.first())
         assertFailsWith<IOException> { repository.read() }
         assertFalse(repository.update { CHANGED })
         assertEquals(

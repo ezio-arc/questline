@@ -31,7 +31,7 @@ class TitlesIfAllowedTest {
     private val clock = object : Clock {
         override fun now() = now
     }
-    private val settings = InMemorySettingsRepository()
+    private val settings = InMemorySettingsRepository(AppSettings(shareUsage = true))
     private val writer = CountedWriter(TitleModel.DOWNLOADABLE)
     private val titles = TitlesIfAllowed(writer, settings, clock)
 

@@ -13,7 +13,7 @@ class InMemorySettingsRepository(start: AppSettings = AppSettings()) : SettingsR
 
     /** What a broken file leaves behind: the defaults, and the wish to get the old ones back. */
     fun lose() {
-        settings.value = AppSettings(shareUsage = false)
+        settings.value = AppSettings()
         wereLost = true
     }
 

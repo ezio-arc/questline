@@ -45,9 +45,6 @@ private val READ_AGAIN = 5.seconds
 /** After a broken file, until [StoredSettingsRepository.restoreLost]. */
 private val WERE_LOST = booleanPreferencesKey("were_lost")
 
-/** Nobody can tell any more whether the user said no to it. */
-private fun withoutAnswers(): MutablePreferences = mutablePreferencesOf(Keys.shareUsage to false)
-
 /**
  * [SettingsRepository] in two small files.
  *
@@ -61,9 +58,8 @@ internal class StoredSettingsRepository(
     private val oneAtATime = Mutex()
 
     override val settings: Flow<AppSettings> =
-        combine(shared.readable(withoutAnswers()), device.readable(emptyPreferences())) { a, b ->
-            (a and b).toModel()
-        }.distinctUntilChanged()
+        combine(shared.readable(), device.readable()) { a, b -> (a and b).toModel() }
+            .distinctUntilChanged()
 
     override suspend fun read(): AppSettings = stored().toModel()
 
@@ -94,11 +90,11 @@ internal class StoredSettingsRepository(
     }
 
     /** Never ends, so a screen follows again as soon as the file can be read. */
-    private fun DataStore<Preferences>.readable(fallback: Preferences): Flow<Preferences> =
+    private fun DataStore<Preferences>.readable(): Flow<Preferences> =
         data.retryWhen { e, attempt ->
             if (e !is IOException) return@retryWhen false
             if (attempt == 0L) logger.error(Event.SETTINGS_NOT_READ, e)
-            emit(fallback)
+            emit(emptyPreferences())
             delay(READ_AGAIN)
             true
         }
@@ -124,7 +120,7 @@ internal fun storedSettings(
         scope = scope
     ) { path().toPath() }
 
-    val user = open(shared, emptyList()) { withoutAnswers().apply { this[WERE_LOST] = true } }
+    val user = open(shared, emptyList()) { mutablePreferencesOf(WERE_LOST to true) }
     val own = open(device, listOf(FromOneFile(user)), ::emptyPreferences)
     return StoredSettingsRepository(user, own, logger)
 }

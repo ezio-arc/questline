@@ -2,6 +2,7 @@ package io.github.ezio4518.questline.core.analytics
 
 import io.github.ezio4518.questline.core.data.CalendarState
 import io.github.ezio4518.questline.core.data.Quests
+import io.github.ezio4518.questline.core.model.AppSettings
 import io.github.ezio4518.questline.core.model.CalendarId
 import io.github.ezio4518.questline.core.model.CalendarProblem
 import io.github.ezio4518.questline.core.model.CalendarSnapshot
@@ -36,7 +37,7 @@ import kotlinx.datetime.LocalDate
 @OptIn(ExperimentalCoroutinesApi::class)
 class AnalyticsTrackerTest {
     private val clock = FakeClock(Instant.parse("2026-12-24T10:00:00Z"))
-    private val settings = InMemorySettingsRepository()
+    private val settings = InMemorySettingsRepository(AppSettings(shareUsage = true))
     private val tracked = mutableListOf<String>()
     private var timesForgotten = 0
     private val analytics = object : Analytics {
@@ -118,6 +119,17 @@ class AnalyticsTrackerTest {
 
         settings.update { it.copy(shareUsage = true) }
         assertEquals(listOf("app_opened {}"), trackedBy(Command.OpenApp))
+    }
+
+    @Test
+    fun aNewUserIsNotTrackedBeforeAYes() = runTracked {
+        settings.settings.value = AppSettings()
+        clock.instant += 1.days
+
+        assertEquals(emptyList(), trackedBy(Command.OpenApp))
+        tracker.introStepLeft(IntroStep.WELCOME, isDone = true)
+        add("Gym")
+        assertEquals(emptyList(), tracked)
     }
 
     @Test

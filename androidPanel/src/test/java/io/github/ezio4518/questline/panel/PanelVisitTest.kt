@@ -3,6 +3,7 @@ package io.github.ezio4518.questline.panel
 import io.github.ezio4518.questline.core.analytics.AnalyticsTracker
 import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.data.Surface
+import io.github.ezio4518.questline.core.model.AppSettings
 import io.github.ezio4518.questline.core.model.Tier
 import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.rules.NewTask
@@ -25,7 +26,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class PanelVisitTest {
     private val clock = FakeClock(Instant.parse("2026-12-25T10:00:00Z"))
-    private val settings = InMemorySettingsRepository()
+    private val settings = InMemorySettingsRepository(AppSettings(shareUsage = true))
     private val events = mutableListOf<String>()
     private var now = 0L
     private lateinit var quests: Quests

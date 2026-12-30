@@ -34,13 +34,6 @@ class SettingsTexts internal constructor(words: Words) {
 
     val data = "Data"
     val shareUsage = "Share anonymous usage"
-    val shareUsageDetailWithoutRecordings =
-        "How you use the app, such as how many tasks you finish. Never what is in your tasks, " +
-            "notes or calendar."
-    val shareUsageDetail =
-        "How you use the app, such as how many tasks you finish, crashes, and recordings of the " +
-            "screens with every text hidden. Never what is in your tasks, notes or calendar. " +
-            "When this is off, AI on this phone writes no titles."
 
     val about = "About"
 
@@ -53,6 +46,18 @@ class SettingsTexts internal constructor(words: Words) {
     fun wording(mode: WordingMode): String = when (mode) {
         WordingMode.GEN_Z -> "Gen Z"
         WordingMode.CLASSIC -> "Classic"
+    }
+
+    /** Also what the first start says. Only a phone reports crashes and needs it for the titles. */
+    fun shareUsageDetail(isPhone: Boolean): String {
+        val usage = "How you use the app, such as how many tasks you finish."
+        val never = "Never what is in your tasks, notes or calendar."
+        return if (isPhone) {
+            "$usage Crash reports go along with it, and recordings of the screens with every " +
+                "text hidden. $never When this is off, AI on this phone writes no titles."
+        } else {
+            "$usage The Mac app sends no crash reports. $never"
+        }
     }
 
     fun version(name: String): String = "Questline $name"

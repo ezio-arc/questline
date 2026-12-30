@@ -17,6 +17,6 @@ A panel that crashes, or a sync that spoils data, must end before every user has
 ## What follows
 
 - There is nothing to set up until something breaks. [flags.md](../flags.md) says what to do then
-- PostHog hears of the app at each start, and not only at the first event. The question holds the random id and the time zone, which PostHog's code adds by itself
-- A user who shares no usage can't be reached. Only an update helps there
+- PostHog hears of the app of a user who shares the usage at each start, and not only at the first event. The question holds the random id and the time zone, which PostHog's code adds by itself
+- A user who shares no usage can't be reached, and sharing is off until they turn it on. Only an update helps there
 - One flag for one version, such as `stop-panel-7`, keeps the fixed version running. So each release needs a new version code

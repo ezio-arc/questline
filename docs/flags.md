@@ -1,6 +1,6 @@
 # Stopping a part of the app from afar
 
-When a part of the app does harm, a feature flag in PostHog turns it off for users who have the app already. They need no update.
+When a part of the app does harm, a feature flag in PostHog turns it off for users who have the app already and share the usage. They need no update.
 
 | Flag | What stops | What the user sees |
 |---|---|---|
@@ -33,7 +33,7 @@ PostHog's free plan has [1,000,000 flag requests a month](https://posthog.com/do
 
 ## Who it doesn't reach
 
-- A user who turned off "Share anonymous usage". The app doesn't talk to PostHog then, and an old stop ends too. When the settings file of the app breaks, it starts again with sharing off
+- **Everybody who doesn't share the usage, which is off at first.** The app doesn't talk to PostHog then, and an old stop ends too. Only an update helps there. When the settings file of the app breaks, it starts again with sharing off
 - The debug app. An app test uses `LocalStops`
 
 A new stop is one more line in `Stoppable`, and a check where that part starts.

@@ -21,8 +21,9 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PanelSwitchTest {
-    private val settings =
-        InMemorySettingsRepository(AppSettings(panel = PanelSettings(isOn = true)))
+    private val settings = InMemorySettingsRepository(
+        AppSettings(shareUsage = true, panel = PanelSettings(isOn = true))
+    )
     private val heard = mutableListOf<Boolean>()
 
     /** Stops the panel, but the answer takes [wait]. */

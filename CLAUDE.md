@@ -208,7 +208,8 @@ Story: sign in and see my day in <90 s.
 3. Setup: wake (07:00), sleep (23:30), day boundary (04:00), wording mode (Gen Z default / Classic).
 4. Permission checklist, each with one-line reason + status pill: Display over other apps, Notifications, Exact alarms, Battery unrestricted.
 5. Show the phone's calendar — optional. **The permission is asked for here, not at sign-in.**
-6. First task prompt: "What's the one thing you need to do today?" → Main Quest.
+6. Share anonymous usage — optional, **off until the user turns it on**, on the same page. It says that crash reports go along.
+7. First task prompt: "What's the one thing you need to do today?" → Main Quest.
 
 States: sign-in failed, offline, permission denied ("Fix" deep link), calendar denied (continue). Back goes through the pages that were open. For somebody who came from Settings, it closes them on the first one.
 AC:
@@ -456,7 +457,7 @@ Rules: reminders within same 5 min are grouped · never mention streak loss · t
 | wording_mode_changed | Toggle | mode |
 | panel_health_issue | Service killed / permission lost | reason, device_brand |
 
-Dashboards: activation funnel, panel share of completions, ghost rate, ritual adoption, panel health by brand. Analytics opt-out in Settings → Data.
+Dashboards: activation funnel, panel share of completions, ghost rate, ritual adoption, panel health by brand. Analytics are opt-in: off until the user turns them on, on the permission page of the first start or in Settings → Data.
 
 ---
 

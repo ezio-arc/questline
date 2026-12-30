@@ -44,10 +44,10 @@ data class AboutApp(
     val recordsScreens: Boolean,
     val groups: Set<SettingsGroup> = SettingsGroup.entries.toSet() - SettingsGroup.NOTCH
 ) {
+    internal val isPhone: Boolean get() = SettingsGroup.EDGE_PANEL in groups
+
     internal val noticeKinds: List<NoticeKind>
-        get() = NoticeKind.entries.filter {
-            it != NoticeKind.PANEL_STOPPED || SettingsGroup.EDGE_PANEL in groups
-        }
+        get() = NoticeKind.entries.filter { it != NoticeKind.PANEL_STOPPED || isPhone }
 }
 
 /**

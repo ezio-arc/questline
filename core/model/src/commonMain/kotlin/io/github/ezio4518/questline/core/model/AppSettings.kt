@@ -9,8 +9,8 @@ data class AppSettings(
     /** The colours of the wallpaper in place of Questline's own. Only Android 12 and later. */
     val wallpaperColors: Boolean = true,
     val wording: WordingMode = WordingMode.GEN_Z,
-    /** Whether the app may report which features are used. */
-    val shareUsage: Boolean = true,
+    /** Whether the app may report which features are used. Nothing goes out before the user's yes. */
+    val shareUsage: Boolean = false,
     val panel: PanelSettings = PanelSettings(),
     val notch: NotchSettings = NotchSettings(),
     val calendar: CalendarSettings = CalendarSettings(),
