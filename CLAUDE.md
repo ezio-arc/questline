@@ -11,7 +11,8 @@
 - I'm a software engineer (Bengaluru). This is a personal Android app project, product-first.
 - Communication: terse, structured, directive. Infer intent; don't ask unless truly blocked.
 - I often dictate in Hinglish; always respond in English.
-- Current phase: **product spec done → next is UI/UX design → then engineering.** Don't jump into code unless I ask.
+- Current phase: **V1 is being built.** `docs/ENGINEERING.md` says how the parts are built and what is only planned. Don't jump into code unless I ask.
+- Never merge a pull request, in any way. The owner does that.
 - When we do get to code: keep the "small details" pinned in specs so engineering doesn't juggle guesses.
 
 ---
@@ -42,7 +43,7 @@ Backups (if Questline is taken):
 
 Rejected: **Main Quest** / **Side Quest** as app name (clash with tier labels).
 
-To do: Play Store + trademark search, domain/handle check, logo, icon (must read well as a tiny edge-handle-style mark too).
+To do: Play Store + trademark search, domain/handle check, logo and icon (must read well as a tiny edge-handle-style mark too). The app has a first version of both.
 
 ---
 
@@ -52,7 +53,7 @@ To do: Play Store + trademark search, domain/handle check, logo, icon (must read
 |---|---|---|
 | 1 | Start: Samsung-Edge-Panel-like panel with a todo/priority list, drag-drop, per-day priority, Google + GitHub connected | Explored |
 | 2 | Broadened to an "everything hub" (Calendar, Reminders, Keep, GitHub, Fit…) with our own data model; integrations as plugins | Kept the architecture idea (own core, plugins), narrowed scope |
-| 3 | **GitHub deprioritised**: PRs/reviews have no priority or due date → no planning signal. Jira is better later (has priority + due date) | GitHub → V3; Jira → V2.2 |
+| 3 | **GitHub deprioritised**: PRs/reviews have no priority or due date → no planning signal. Jira is better later (has priority + due date) | GitHub → V3; Jira → V2.2. Changed later: both came with the inbox of V2.2 ([28](docs/adr/0028-inbox.md), [30](docs/adr/0030-github.md)) |
 | 4 | **V1 = app's own priority list + Google Calendar only** | Locked |
 | 5 | Priority system: Must/Flex tiers + drag rank + push escalation | Locked, renamed Main Quest / Side Quest |
 | 6 | Engineering detail paused; focus on product: competitors, V1/V2 cut, design, login, breakage, extensibility, events vs tasks, Gen Z terms | Done |
@@ -61,6 +62,8 @@ To do: Play Store + trademark search, domain/handle check, logo, icon (must read
 | 9 | App named **Questline** (alternatives: Flick, Clutch, Ledge, Lockd, Sweep) | Pending availability check |
 | 10 | Two Today tiers not enough → **third tier added (26 Oct 2026): Bonus Quest** (Classic: "If there's time") — zero-guilt extras; never escalates, no push count, rolls over quietly. Quick-add `?` = Bonus | Locked |
 | 11 | **Cross-platform (26 Oct 2026)**: Android stays lead (edge panel is Android-only — iOS has no overlay API); iOS = V1.5 fast-follow on a KMP/Compose Multiplatform shared core; iOS surface = lock-screen widget + Today View + Live Activity. See §14a | Locked |
+| 12 | **Calendar comes from the phone's own store (26 Dec 2026)**, not from the Google Calendar API: one permission, no second login, no review by Google. See `docs/adr/0016-phone-calendar.md` | Locked |
+| 13 | **The Mac comes before iOS (28 Dec 2026)**: the same list, opened from the notch. iOS follows on the same shared core. See `docs/mac/README.md` | Locked |
 
 ### Rejected / parked
 - Being a Samsung Edge Panel plugin (Samsung no longer allows third-party panels; we're standalone, any phone).
@@ -68,7 +71,7 @@ To do: Play Store + trademark search, domain/handle check, logo, icon (must read
 - Google Keep integration — **Keep API is Workspace-only, not available for personal Google accounts.** → build own notes later + share-to-app + Takeout import.
 - Google Fit API — **deprecated/being shut down in 2026; use Health Connect (on-device)** for steps/sleep/workouts (V2).
 - Google Reminders — merged into Google Tasks; covered by Google Tasks sync (V2).
-- GitHub in V1/V2 — V3.
+- GitHub in V1. It came in V2.2, for reviews and own pull requests only.
 - Accessibility-service-based panel — not needed; overlay permission is enough and avoids Play policy scrutiny.
 
 ---
@@ -167,26 +170,31 @@ Rule: an event never appears in a task list; a task never appears as an event ch
 | 3 | Final Boss | ↻3 | Push blocked → must choose: Do it today / Pick a date / Send to Vault / Let it go |
 
 - Pushing a Main Quest item: confirm sheet → top of tomorrow's Main Quest + Overdue tag.
-- Recurring instances never escalate (fresh count each day).
+- Recurring instances never escalate (fresh count each day). So a repeating Main Quest is pushed without the question, and a repeating Bonus never goes to the Vault.
+- Delete, "Let it go" and "Send to Vault" on a repeating task ask first, everywhere: **Only this one** (the next one comes as the repeat says) or **All of them** (the repeat ends). A task in the Vault never repeats. A finished one asks on Delete too, while its next one is open.
+- The third push is in the history too, also when the user made it by hand.
+- "Main Quest tomorrow" works for every task, also for a Bonus. Its frozen count starts at 0 then.
 - "Pick a date" and "Send to Vault" reset count to 0 (a decision, not a dodge).
 - **Bonus Quest never escalates**: unfinished Bonus rolls to tomorrow's Bonus with no ↻; after 3 untouched days it returns to the Vault silently. Drag into Main/Side starts a fresh count; drag down into Bonus keeps the existing count frozen (open question: freeze vs reset — decide after research round 1).
 
 ### Completion outcomes
 | Outcome | Condition | Gen Z | Classic | Celebration |
 |---|---|---|---|---|
-| Early | Done before due date | Ate that 🔥 | Done early | Small confetti + haptic |
-| On time | On due date / no due date | W | Done | Haptic tick |
-| Late | After due date | Late but it counts | Done late | Haptic tick |
+| Early | Done before due date | Ate that 🔥 | Done early | The most confetti + haptic |
+| On time | On due date / no due date | W | Done | Confetti + haptic. The message counts the day: First W, Back to back, Hat-trick, 4 W's |
+| Late | After due date | Late but it counts | Done late | A little confetti + haptic |
 | Dropped | Deleted via Let it go | Let it go | Removed | None |
 | Day cleared | All Main Quest done | Clean sweep | All musts done | Full-screen moment, once/day |
 
 ### Day lifecycle
-1. Day boundary (default 04:00, user-set) → rollover runs.
+1. Day boundary (default 04:00, user-set) → rollover runs. A new boundary counts at once. When that makes it another day, the app says so and asks first.
 2. Rollover: unfinished Side Quest → pushed (+1). Unfinished Main Quest → top of tomorrow's Main Quest + Overdue.
 3. **Lock in** (morning, optional, nudged): triage carry-overs, confirm Main Quest, see free time.
 4. The day: work from panel or app.
 5. **Wrap-up** (evening, optional, nudged 1h before sleep): W's, decide rollovers, preview tomorrow.
-6. **Catch-up** replaces rollover after 2+ missed days; escalate once, not per missed day.
+6. **Catch-up** replaces rollover after 2+ missed days; escalate once, not per missed day. That holds too when the alarm still ran on the first day away. It opens only when there is at least one task to show, and goes away unseen when they were all sorted out before.
+7. A Main Quest that an earlier day left open counts for today: the day is only swept when it is done as well.
+8. An open day counts up to tomorrow, for a flight west. A later one comes from a wrong clock, and its open tasks come back to today without a push.
 
 ### Streak
 "On a heater" = consecutive Clean sweep days. Zero-Main-Quest days neither break nor extend. Missed day resets silently (no notification, no red state).
@@ -201,10 +209,11 @@ Story: sign in and see my day in <90 s.
 2. 3 intro cards: Main/Side Quest, edge panel, push escalation. Skippable.
 3. Setup: wake (07:00), sleep (23:30), day boundary (04:00), wording mode (Gen Z default / Classic).
 4. Permission checklist, each with one-line reason + status pill: Display over other apps, Notifications, Exact alarms, Battery unrestricted.
-5. Connect Google Calendar — optional, "Skip for now". **Calendar scope requested here, not at sign-in (incremental auth).**
-6. First task prompt: "What's the one thing you need to do today?" → Main Quest.
+5. Show the phone's calendar — optional. **The permission is asked for here, not at sign-in.**
+6. Share anonymous usage — optional, **off until the user turns it on**, on the same page. It says that crash reports go along.
+7. First task prompt: "What's the one thing you need to do today?" → Main Quest.
 
-States: sign-in failed, offline, permission denied ("Fix" deep link), calendar denied (continue).
+States: sign-in failed, offline, permission denied ("Fix" deep link), calendar denied (continue). Back goes through the pages that were open. For somebody who came from Settings, it closes them on the first one.
 AC:
 - [ ] Reach Today with zero permissions; panel row shows "Panel off".
 - [ ] Skipped permissions re-offered only via Settings → Panel health (no blocking pop-ups).
@@ -212,34 +221,39 @@ AC:
 
 ### F2. Today screen
 Layout top→bottom: date + greeting · all-day banner · Up Next chip · progress ring + free-time line · Main Quest · divider · Side Quest · "W's today" fold · sticky quick-add.
-- Up Next: next timed event within 12h; countdown under 60 min; "Now" while running.
+- Up Next: next timed event within 12h; countdown under 60 min; "Now" while running. An event marked as free never hides a busy one. While a long block runs, the next event takes over an hour before it starts.
+- The meetings of a day go from day boundary to day boundary, so one at 1am belongs to the evening before.
+- Times are written the way the device is set, here and everywhere else: `2:00 – 2:45 pm` or `14:00 – 14:45`. The time dialog follows too. Quick add understands both forms on every device.
 - Free time = wake→sleep minus timed events, rounded to 5 min. Hidden if no calendar.
 - Main Quest >5: inline "Main Quest is stacked. Cut one?" — never blocks.
 
-States: empty, all done (Clean sweep card), calendar disconnected (amber banner), loading (skeleton ≤300 ms before cache).
+States: empty, all done (Clean sweep card), calendar disconnected (amber banner), loading (blank on purpose: the first read is over before a skeleton could be seen, and waits at most 300 ms for the calendar).
 AC:
 - [ ] On 6.1" phone, Up Next + first 3 Main Quest visible without scroll.
 - [ ] Drag across divider changes tier + haptic at crossing.
 - [ ] Completed → fold with 400 ms animation; fold expandable.
 
 ### F3. Tasks
-Fields: title (req, 140 chars), notes, scheduled day, due date, reminder time, estimate (5–480 min, opt), repeat, checklist (≤20), area (V2).
+Fields: title (req, 140 chars), notes, scheduled day, due date, reminder time, estimate (5–480 min, opt), repeat, checklist (≤20), area (Work or Personal).
 
 Quick-add grammar (V1):
 | Input | Parsed as |
 |---|---|
 | `today`, `tod` | Scheduled today |
 | `tmrw`, `tomorrow` | Tomorrow |
-| weekday (`fri`) | Next occurrence |
-| `7am`, `19:30` | Reminder time |
+| `day after tomorrow` | In two days |
+| weekday (`fri`, `on fri`) | Next occurrence |
+| `7am`, `9 am`, `19:30`, `at 7pm` | Reminder time |
 | `!` anywhere | Main Quest |
 | `?` anywhere | Bonus Quest |
-| `every day`, `weekdays`, `every mon` | Repeat |
-| `30m`, `1h` | Estimate |
+| `every day`, `weekdays`, `every mon`, `every mon, thu`, `every mon and thu` | Repeat |
+| `30m`, `1h`, `1h30m`, `1h 30m`, `120min` | Estimate. From 100 minutes on it takes `min`, because `swim 100m` is a distance |
+| `#work`, `#personal` | Area |
 | no date word | Today, bottom of Side Quest |
 
-Parsed tokens highlight live; tap highlight to remove.
-Actions: complete/uncomplete, push, pick a date, send to Vault, duplicate, delete (5 s undo), **share-to-app** (Android share sheet → new Side Quest task with text/link in notes).
+Parsed tokens highlight live; tap highlight to remove. The area has its own chips: a tap sets it, a second tap takes it away.
+The quick add has a field for notes, in the app, in the panel and in the notch. No word of them counts as a day or a tier. What is typed is still there after Back or a tap beside the form. Only Cancel drops it. With a keyboard, Tab goes from the title to the notes and ⌘Enter adds.
+Actions: complete/uncomplete, push, pick a date, send to Vault, duplicate, delete (5 s undo), **share-to-app** (Android share sheet → the same form, with text/link in the notes. A shared page is a Side Quest; a shared text is read like a copied message, so "urgent" makes it a Main Quest and a day moves it), **copy-to-app** (a copied chat message fills the form: title, day, time, `!` for "urgent", area; the whole message goes into the notes; where the device has a language model, it writes the title; on a phone only while "Share anonymous usage" is on. Android: a button in the form and the menu above a selected text; Mac: the same button and ⌃⌥V).
 AC:
 - [ ] All parser rows pass; unrecognised words stay in title.
 - [ ] Every destructive action → 5 s Undo.
@@ -256,27 +270,28 @@ AC:
 - [ ] Pick a date / Send to Vault reset badge.
 
 ### F5. Day lifecycle
-- **Lock in** (one screen, <60 s): carry-overs with Keep / Side Quest / Vault chips · Main Quest (drag) · meetings strip · free time vs total estimate · "Let's go".
-- **Wrap-up**: W's count + list · unfinished with Push / Main tomorrow / Vault chips · tomorrow preview · "Done for today".
-- **Catch-up** (2+ missed days): grouped by original day; bulk "Move all to today", "Send all to Vault".
+- **Lock in** (one screen, <60 s): carry-overs with Keep / Side Quest / Vault chips · Main Quest (drag) · quick add · meetings strip · free time vs total estimate · "Let's go".
+- **Wrap-up**: W's count + list · unfinished with Done / Push / Main tomorrow / Vault chips ("Main tomorrow" only where a push would not go there anyway) · tomorrow preview · "Done for today".
+- **Catch-up** (2+ missed days): grouped by original day; bulk "Move all to today", "Send all to Vault". When nothing is left to decide, a single "Done" ends it.
 AC:
 - [ ] Rollover runs at boundary even with app closed; visible on next open.
 - [ ] Lock in / Wrap-up never forced; dismiss changes nothing.
 
 ### F6. Google Calendar (read-only)
+- It reads the phone's own calendar (decision 12), so every account that the phone syncs is there.
 - Calendar picker (default: primary only).
 - Classification: timed → Up Next + meetings strip; all-day → banner; focus-time → protected, excluded from free time; declined → hidden; optional-attendee → greyed.
-- **Prep task**: from event detail, "Add prep task" → Main Quest task on event's day, linked.
-- **Suggest-to-task**: events with no guests + title starting with a verb (Pay, Call, Submit, Buy, Book) show "Turn into task?" once. Event stays in Google.
+- **Prep task**: from event detail, "Add prep task" → Main Quest task on event's day, linked. The task takes the title of the event, and is synced like any other task.
+- **Suggest-to-task**: events with no guests + title starting with a verb (Pay, Call, Submit, Buy, Book) show "Turn into task?" once. For an event that repeats, a yes is about that day only and the next one asks again, and a No is for all its days. Event stays in Google.
 - Google Tasks that appear in Calendar are tasks, never events (no duplicates).
-- Sync: pull on open + every 15 min while panel active.
-States: not connected, connected, syncing, access expired (amber + Reconnect), no events ("No meetings today").
+- Fresh: the phone tells the app about each change. How soon it knows itself depends on its own sync.
+States: not connected, connected, syncing, permission gone (amber + Reconnect), no events ("No meetings today").
 AC:
-- [ ] Expired access never shows an empty day — always Reconnect state.
-- [ ] Event moved in Google updates Up Next within 15 min.
+- [ ] A missing permission never shows an empty day — always Reconnect state.
+- [ ] An event that moved updates Up Next as soon as the phone has synced it.
 
 ### F7. Vault & Upcoming
-- Vault: undated, newest first, search, swipe right → Today Side Quest.
+- Vault: undated, the one that got there last on top, search, swipe right → Today Side Quest. A task that is sent there loses its tier and comes back as Side Quest. A tier that is typed in the Vault stays.
 - Upcoming: next 7 days, events (greyed) + tasks; drag task to another day.
 AC: [ ] Vault → Today lands at bottom of Side Quest.
 
@@ -289,10 +304,11 @@ AC: [ ] Vault → Today lands at bottom of Side Quest.
 - Streak shown on Today header only after 3 consecutive days; hidden at 0.
 
 ### F11. Settings & data
-Day (boundary, wake, sleep, Main Quest cap 3–8) · Behaviour (escalation on/off, auto-rollover on/off) · Panel · Notifications · Calendar (accounts, calendars) · Appearance (system/dark/light, Material You, wording) · Data (backup status, export JSON/CSV, delete account) · Panel health · About.
+Day (boundary up to the wake time or 12:00, whichever is earlier; wake, sleep, Main Quest cap 3–8) · Behaviour (escalation on/off, auto-rollover on/off) · Panel · Notifications · Calendar (accounts, calendars) · Appearance (system/dark/light, Material You, wording) · Data (backup status, export JSON/CSV, delete account) · Panel health · About.
 AC:
 - [ ] Sign-in on new phone restores tasks, settings, push history.
-- [ ] Delete account removes all data + signs out, with typed confirmation.
+- [ ] Delete account removes all data on the server + signs out, with typed confirmation. The tasks on the phone stay.
+- [ ] Sign out can remove the tasks from the device. After the login has ended, a second question says how many are only there and gone for good. "Keep them" stands out.
 
 **Not in V1:** GitHub, Jira, Gmail, habits, Health Connect, notes, widgets, focus timer, timeline, AI planning, sharing/teams, iOS (→ V1.5, §14a), web, non-English.
 
@@ -312,9 +328,9 @@ Primary surface. Opens <200 ms, readable in 2 s.
 | Visible width | 2–8 dp | 4 dp |
 | Opacity | 10–100% | 50% |
 | Colour | Accent, white, grey | Accent |
-| Hide in | Full-screen apps, keyboard open, chosen apps | Full-screen + keyboard on |
+| Hide in | Full-screen apps, keyboard open. From Android 11 on. Not in chosen apps: that would need to see every app the user opens (`docs/adr/0010-no-hide-in-chosen-apps.md`) | Both on |
 
-Gesture conflict rule: keep handle out of top/bottom 15% (system back + notification gestures). Swipe must travel 24 dp inward to open; shorter passes through.
+Gesture conflict rule: keep handle out of top/bottom 15% (system back + notification gestures). Swipe must travel 24 dp inward to open. An overlay can't hand a touch back to the app below, so a shorter swipe and a scroll along the edge do nothing on the strip of the handle.
 
 ### Anatomy (top→bottom)
 1. Header: date, progress ring (Main done/total), open-app icon.
@@ -322,7 +338,8 @@ Gesture conflict rule: keep handle out of top/bottom 15% (system back + notifica
 3. Main Quest list.
 4. Divider "Side Quest".
 5. Side Quest list.
-6. Quick-add (bottom; above keyboard when focused).
+6. Bonus Quest list, then the "W's today" fold.
+7. Quick-add (bottom; above keyboard when focused).
 Width: 85% screen on phones; 360 dp max on tablets/foldables. Blurred scrim on Android 12+, solid below.
 
 ### Gestures
@@ -330,13 +347,13 @@ Width: 85% screen on phones; 360 dp max on tablets/foldables. Blurred scrim on A
 |---|---|---|
 | Swipe in from handle | Open | Follows finger |
 | Swipe out / tap scrim / back | Close | Slide out |
-| Long-press 300 ms + drag | Reorder / change tier | Lift shadow; haptic on divider cross |
+| Long-press (the phone's own hold time) + drag | Reorder / change tier | Lift shadow; a light tick for each task passed (not inside a day of Upcoming, where no order is kept), a clearer one on divider cross. A line below its heading marks the section that the task would go to |
 | Swipe row right | Complete | Green fill, outcome toast, haptic |
 | Swipe row left | Push | Amber fill, badge update; Final Boss if 3rd |
 | Tap row | Expand inline (notes, due, history, actions) | Expand |
 | Tap Up Next | Open event in Google Calendar | — |
 | Tap open-app | Full app on Today | — |
-Every action → 5 s Undo inside panel.
+Every action → 5 s Undo inside panel. The 5 seconds wait while a question covers the bar. The row menu has Move up and Move down for whoever can't drag: "Now 2 of 5", with Undo.
 
 ### States
 | State | Shows |
@@ -370,7 +387,7 @@ Dark-first, bold, calm. One accent. Big type for current task. Motion only to co
 | Icons | Material Symbols Rounded 24 dp |
 | Elevation | Flat; shadow only on dragged row |
 
-Motion: panel release 250 ms emphasised easing · complete 400 ms strike + collapse · Ate that 600 ms confetti · Clean sweep 1.2 s full-screen once/day, tap to skip · divider cross haptic + highlight. Reduced motion → instant changes + static badges.
+Motion: panel release 250 ms emphasised easing · complete 400 ms strike + collapse · done task 1 s confetti out of its checkbox · Clean sweep 2.2 s full-screen once/day, tap to skip · divider cross haptic + highlight. Reduced motion → instant changes + static badges.
 
 Accessibility (launch blockers): contrast 4.5:1 text / 3:1 UI both themes · 48 dp targets (handle auto-widens to 32 dp with TalkBack) · every swipe action also in row menu + TalkBack custom actions · holds at 200% font (2-line wrap then truncate) · celebrations never the only signal.
 
@@ -382,7 +399,7 @@ UX writing rules:
 5. No emoji in system copy; allowed in celebrations.
 6. Exact numbers ("Pushed 3 times since Mon").
 
-Copy deck (V1 core):
+Copy deck (V1 core). All texts are in `core/words`, where new ones are added:
 | Key | Gen Z | Classic |
 |---|---|---|
 | tier.main | Main Quest | Must do |
@@ -417,11 +434,13 @@ Max 6/day by default; each type toggleable. Quiet hours = sleep→wake (except e
 | Lock in nudge | Wake + 30 min if not done | On | 3 main quests today, 2 meetings. lock in? | Open | Default |
 | Wrap-up nudge | Sleep − 1h if not done | On | 4 W's today. 2 left, wrap up? | Open | Default |
 | Final Boss alert | Task hits 3rd push at rollover | On | "submit form" is the final boss. decide today. | Open | Default |
-| Event heads-up | 10 min before event | Off | standup in 10 | Open in Calendar | Default |
-| Calendar expired | Token revoked/expired | On, 1/24h | Calendar needs reconnecting | Reconnect | Default |
+| Event heads-up | 10 min before event. For one in the night: at the wake time, if it is still ahead. Doesn't count towards the 6 | Off | Standup at 9:00 am (or 09:00). Starts soon | Open in Calendar | Default |
+| Calendar expired | Permission taken away | On, 1/24h | Calendar needs reconnecting | Reconnect | Default |
 | Panel stopped | System killed panel | On, 1/24h | Panel got switched off by your phone. Fix it? | Fix | Low |
 
 Rules: reminders within same 5 min are grouped · never mention streak loss · tap deep-links to exact task/screen.
+
+When the device doesn't let reminders ring, a line on Today says so. It has a close button, and then stays away on that device until the problem was over and comes again. Settings shows the problem all the time.
 
 ---
 
@@ -444,7 +463,7 @@ Rules: reminders within same 5 min are grouped · never mention streak loss · t
 | wording_mode_changed | Toggle | mode |
 | panel_health_issue | Service killed / permission lost | reason, device_brand |
 
-Dashboards: activation funnel, panel share of completions, ghost rate, ritual adoption, panel health by brand. Analytics opt-out in Settings → Data.
+Dashboards: activation funnel, panel share of completions, ghost rate, ritual adoption, panel health by brand. Analytics are opt-in: off until the user turns them on, on the permission page of the first start or in Settings → Data.
 
 ---
 
@@ -453,8 +472,8 @@ Dashboards: activation funnel, panel share of completions, ghost rate, ritual ad
 | # | Risk | Impact | Likelihood | Guardrail | Owner |
 |---|---|---|---|---|---|
 | 1 | Google changes/retires API (Keep, Fit already did) | High | Med | App fully useful with Calendar off; connectors optional + isolated | PM |
-| 2 | Calendar access expires silently → day looks free | High | High | Dedicated expired state; never render empty calendar on error | Design |
-| 3 | Google OAuth verification (Calendar = sensitive scope) delays public launch | High | High | Start verification at beta; closed beta <100 test users | PM |
+| 2 | Calendar permission goes away silently → day looks free | High | High | Dedicated expired state; never render empty calendar on error | Design |
+| 3 | Gone with decision 12: Google has no calendar scope to review. It comes back with the calendar write access of V2-1 | – | – | – | – |
 | 4 | OEM battery savers kill panel (Xiaomi, Vivo, Oppo, Samsung) | High | High | Onboarding checklist, brand fix guides, Panel health | Design+PM |
 | 5 | Edge swipe fights system back gesture | Med | High | Conflict rule, adjustable handle, mis-swipe metric | Design |
 | 6 | Escalation spiral fills Main Quest | Med | Med | Final Boss, stacked warning, soft cap | PM |
@@ -485,19 +504,19 @@ Dashboards: activation funnel, panel share of completions, ghost rate, ritual ad
 
 ### V2.1 — Capture everywhere
 - **V2-5 Widgets + tile**: Today widget (Main Quest w/ checkboxes), Up Next widget, Quick-add widget, Quick Settings tile. Reuse panel components; respect wording mode.
-- **V2-6 Voice add + richer parsing**: durations, "every other week", "end of month", areas (`#work`).
+- **V2-6 Voice add + richer parsing**: durations, "every other week", "end of month".
 - **V2-7 Google Tasks two-way sync** (covers old Google Reminders): Google owns title/notes/due/done; app owns tier/rank/push count (Google Tasks has no priority field). Task also shown in Calendar appears once, as task.
-- **V2-8 Areas**: coloured tags (≤10); panel/Today filter; optional time-based auto-filter (Work, weekdays 10:00–19:00).
+- **V2-8 Areas**: done so far: Work and Personal, chosen with a chip in the form or typed as `#work` / `#personal`, with a filter in Today, the panel and the notch. A new task starts in the area that is shown, and the filter ends when it would hide a new task, on an empty day, and when the panel or the notch closes. Still open: own areas (≤10) with colours; optional time-based auto-filter (Work, weekdays 10:00–19:00).
 
 ### V2.2 — Inputs & insights
-- **V2-9 Inbox + connectors**: one Inbox; triage to Today/Vault/Let it go. **Jira first** (priority + due date map to Main/Side suggestion). Gmail starred → Inbox. Connector items never enter Today without user action. GitHub stays V3.
+- **V2-9 Inbox + connectors**: one Inbox; triage to Today/Vault/Let it go. **Jira first** (priority + due date map to Main/Side suggestion). Gmail starred → Inbox. Connector items never enter Today without user action. GitHub is in too: reviews that wait for the user, and own open pull requests. Still open: the Main/Side suggestion from Jira's priority and due date, which needs a new column, and Gmail.
 - **V2-10 Recap**: weekly/monthly W's, Clean sweeps, best day, most-ghosted task, estimate accuracy; shareable "Wrapped"-style card (no titles unless opted in); one honest nudge per recap.
 - **V2-11 Panel 2.0**: swipeable pages (Today, Upcoming, Reps, Inbox); optional second handle on opposite edge; panel styles (glass, solid, minimal).
 
 V2 success: habit active after 2 weeks 40% · Replan applied weekly 20% WAU · widget installed 35% WAU · Inbox triaged <24h 70% · D30 30%.
 
 ### V3+ parking lot
-GitHub, notes / brain-dump (+ Keep share-in, Takeout import), Wear OS tile, AI day planner, accountability buddies, web app, Notion/Todoist import. (iOS moved up to V1.5 — §14a.)
+Notes / brain-dump (+ Keep share-in, Takeout import), Wear OS tile, AI day planner, accountability buddies, web app, Notion/Todoist import. (iOS moved up to V1.5 — §14a.)
 
 ---
 
@@ -515,10 +534,10 @@ Release:
 |---|---|---|
 | Internal alpha | 10–15 | All P0 AC pass; no data loss 2 wks |
 | Closed beta | ≤100 testers | Panel <200 ms; mis-swipe <10%; D7 40%+ |
-| Public V1 | Play Store, English, India first | Google verification approved; crash-free 99.5%+ |
+| Public V1 | Play Store, English, India first | Crash-free 99.5%+ |
 
 Open questions:
-- [ ] Lock name: verify **Questline** on Play Store + trademark search; fall back to Flick / Clutch / Ledge if taken. Logo + brand identity still to do.
+- [ ] Lock name: verify **Questline** on Play Store + trademark search; fall back to Flick / Clutch / Ledge if taken. The logo is a first version, the brand identity is still to do.
 - [ ] Main Quest cap 5 or 3? (decide after research round 1)
 - [ ] Lock in as default first screen each morning, or nudge only?
 - [ ] Free forever vs paid tier from V2 (Replan, Recap, extra connectors)?
@@ -531,8 +550,7 @@ Open questions:
 - Android-first, cross-platform core (§14a). Kotlin + Jetpack Compose + Material 3 on Android; shared logic in Kotlin Multiplatform.
 - Panel: `SYSTEM_ALERT_WINDOW` overlay + foreground service. **No Accessibility service.**
 - Local-first: Room as source of truth; panel reads local DB only (instant open); background sync via WorkManager.
-- Auth: Google sign-in via Credential Manager; incremental scopes (Calendar read at connect step; Calendar write only in V2).
-- Calendar API `eventType` covers default / focusTime / outOfOffice / workingLocation / birthday / fromGmail — use for classification.
+- Auth: Google sign-in via Credential Manager; no calendar scope (decision 12); Calendar write only in V2.
 - Ranking: fractional indexing (e.g. LexoRank-style string keys) so a drag writes one row.
 - Draft task model:
   `Task { id, title, notes, tier, rank, plannedDate, dueDate?, reminderAt?, estimateMin?, repeatRule?, pushCount, pushHistory[], status, outcome?, linkedEventId?, source, sourceId?, createdAt, completedAt? }`
@@ -568,7 +586,6 @@ The core model (items, tiers, push escalation, rituals, copy deck) is 100% share
 ### New constraints this creates
 - **Sign in with Apple becomes mandatory** on iOS once Google sign-in is offered → auth layer needs two providers + account linking from day one.
 - Cross-device sync needs a real backend (Google-account-tied backup alone can't serve iOS). Local-first stays; sync mechanism decided at engineering phase.
-- Google OAuth verification (risk #3) now covers the iOS client too.
 
 ### Design impact (current phase)
 - §8 tokens stay platform-neutral. iOS surface mock (lock-screen widget + Live Activity) added to the V1 prototype set.
@@ -576,9 +593,9 @@ The core model (items, tiers, push escalation, rituals, copy deck) is 100% share
 
 ## 15. Next steps
 
-1. **UI/UX design for V1** (current next step): screens = Onboarding (6 steps), Today, Task detail, Quick-add, Final Boss sheet, Main Quest push confirm, Lock in, Wrap-up, Catch-up, Vault, Upcoming, Settings (+ Panel health), and the **edge panel** in all states from §7.
+1. ~~**UI/UX design for V1**~~ (done): screens = Onboarding (6 steps), Today, Task detail, Quick-add, Final Boss sheet, Main Quest push confirm, Lock in, Wrap-up, Catch-up, Vault, Upcoming, Settings (+ Panel health), and the **edge panel** in all states from §7.
 2. Clickable prototype → research round 2.
-3. Then engineering plan (architecture, repo setup, milestones) using §14 as starting point.
+3. ~~Engineering plan~~ → `docs/ENGINEERING.md`. The code for V1 comes in stacked pull requests.
 
 ## Sources
 - Android Authority — Panels app hands-on: https://androidauthority.com/panels-android-app-hands-on-3703804

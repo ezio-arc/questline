@@ -1,0 +1,233 @@
+package io.github.ezio4518.questline.panel
+
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.content.res.Configuration
+import android.os.Build
+import android.os.IBinder
+import android.view.WindowManager
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import io.github.ezio4518.questline.core.analytics.AnalyticsTracker
+import io.github.ezio4518.questline.core.data.Backup
+import io.github.ezio4518.questline.core.data.CalendarFeed
+import io.github.ezio4518.questline.core.data.Connections
+import io.github.ezio4518.questline.core.data.Quests
+import io.github.ezio4518.questline.core.data.RemoteStops
+import io.github.ezio4518.questline.core.data.SettingsRepository
+import io.github.ezio4518.questline.core.data.Stoppable
+import io.github.ezio4518.questline.core.data.Surface
+import io.github.ezio4518.questline.core.data.WHILE_LOOKING
+import io.github.ezio4518.questline.core.model.AppSettings
+import io.github.ezio4518.questline.core.model.TaskId
+import io.github.ezio4518.questline.core.notices.DeviceClock
+import io.github.ezio4518.questline.core.notices.NoticeEngine
+import io.github.ezio4518.questline.core.rules.TitleWriter
+import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
+import io.github.ezio4518.questline.feature.components.theme.colorScheme
+import io.github.ezio4518.questline.feature.components.theme.isDark
+import io.github.ezio4518.questline.feature.panel.PanelRoute
+import io.github.ezio4518.questline.feature.panel.goBack
+import io.github.ezio4518.questline.feature.prompts.PromptsViewModel
+import io.github.ezio4518.questline.feature.today.TodayViewModel
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.launch
+import org.koin.android.ext.android.inject
+
+private const val NOTIFICATION = 1
+
+/** Keeps the edge panel above all apps for as long as the user has it on. */
+class PanelService : Service() {
+    private val quests: Quests by inject()
+    private val backup: Backup by inject()
+    private val connections: Connections by inject()
+    private val settings: SettingsRepository by inject()
+    private val calendar: CalendarFeed by inject()
+    private val links: PanelLinks by inject()
+    private val care: PanelCareOnPhone by inject()
+    private val analytics: AnalyticsTracker by inject()
+    private val notices: NoticeEngine by inject()
+    private val stops: RemoteStops by inject()
+    private val titles: TitleWriter by inject()
+    private val deviceClock: DeviceClock by inject()
+    private val appScope: CoroutineScope by inject()
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val guard by lazy {
+        // The report outlives the service, so it has the scope of the app.
+        PanelGuard(this, appScope, care, analytics, onPermissionGone = ::stopSelf)
+    }
+    private val visit by lazy { PanelVisit(appScope, quests, analytics) }
+    private val leaving by lazy {
+        LeaveWatch(
+            this,
+            onLeave = { windows?.state?.run { if (openness > 0f) close() } },
+            onScreenOff = { windows?.state?.hide() }
+        )
+    }
+    private var windows: PanelWindows? = null
+    private var shown: AppSettings? = null
+    private var isGuarded = false
+    private var following: Job? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        // Android stops the app when this doesn't come within seconds, so it comes first.
+        val notification = panelNotification(onTap = intentFor(null))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val type = ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+            startForeground(NOTIFICATION, notification, type)
+        } else {
+            startForeground(NOTIFICATION, notification)
+        }
+        isRunning = canShowPanel() && tryToShowWindows()
+        if (isRunning) leaving.start() else stopSelf()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (isRunning && !isGuarded) {
+            isGuarded = true
+            guard.begin()
+            notices.panelIsBack()
+        }
+        return START_STICKY
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // The size of the screen and the colours can both be new.
+        shown?.let { windows?.show(it) }
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        if (isRunning) leaving.stop()
+        windows?.remove()
+        isRunning = false
+        isOpen = false
+        hasDraft = { false }
+        super.onDestroy()
+    }
+
+    /** The user can take the permission away between the question and the first window. */
+    private fun tryToShowWindows(): Boolean = try {
+        showWindows()
+        true
+    } catch (_: WindowManager.BadTokenException) {
+        windows = null
+        false
+    }
+
+    private fun showWindows() {
+        visit.startIn(scope)
+        val windows = PanelWindows(
+            overlayContext(),
+            onOpen = {
+                isOpen = true
+                deviceClock.check()
+                visit.open()
+                following?.cancel()
+                following = scope.launch {
+                    launch { connections.follow() }
+                    backup.follow(WHILE_LOOKING)
+                }
+            },
+            onHide = {
+                isOpen = false
+                visit.end()
+                following?.cancel()
+            }
+        ).also { this.windows = it }
+        hasDraft = { windows.state.draft != null }
+        val models = ViewModelProvider(
+            windows.viewModelStoreOwner,
+            viewModelFactory {
+                initializer { TodayViewModel(quests, calendar.snapshots, Surface.PANEL) }
+                initializer { PromptsViewModel(quests, SavedStateHandle(), Surface.PANEL) }
+            }
+        )
+        val prompts = models[PromptsViewModel::class]
+        windows.show(
+            onBack = { windows.state.goBack(prompts.prompt.value, prompts::answer) }
+        ) {
+            val current by settings.settings.collectAsStateWithLifecycle(null)
+            val clock by deviceClock.style.collectAsStateWithLifecycle()
+            current?.let {
+                QuestlineTheme(it, clock, titles) {
+                    PanelRoute(
+                        state = windows.state,
+                        side = it.panel.handle.side,
+                        todayViewModel = models[TodayViewModel::class],
+                        promptsViewModel = prompts,
+                        onAppOpen = ::openApp,
+                        onEventOpen = { event -> leave { links.open(event) } },
+                        onLinkOpen = { address -> leave { links.open(address) } }
+                    )
+                }
+            }
+        }
+        scope.launch {
+            combine(settings.settings, stops.stopped, ::Pair).collect { (settings, stopped) ->
+                shown = settings
+                if (settings.panel.isOn && Stoppable.PANEL !in stopped) {
+                    windows.show(settings)
+                } else {
+                    guard.end(isPaused = settings.panel.isOn)
+                    stopSelf()
+                }
+            }
+        }
+    }
+
+    private fun PanelWindows.show(settings: AppSettings) {
+        val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        val dark = settings.isDark(isSystemDark = night == Configuration.UI_MODE_NIGHT_YES)
+        showHandle(settings.panel, accent = colorScheme(settings, dark).primary.toArgb())
+    }
+
+    private fun openApp(task: TaskId?) = leave { startActivity(intentFor(task)) }
+
+    /** Outside of a screen, Android needs the flag to open one. */
+    private fun intentFor(task: TaskId?) =
+        links.intentFor(task).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    private fun leave(open: () -> Unit) {
+        visit.act()
+        windows?.state?.close()
+        open()
+    }
+
+    companion object {
+        @Volatile
+        internal var isRunning = false
+            private set
+
+        /** Whether the user looks at the panel. */
+        @Volatile
+        private var isOpen = false
+
+        @Volatile
+        private var hasDraft: () -> Boolean = { false }
+
+        /** Also with a task half typed in the closed panel, which only the memory holds. */
+        val isInUse: Boolean get() = isOpen || hasDraft()
+
+        /** Android can throw while the app isn't open. [PanelReturn] is for then. */
+        fun start(context: Context) =
+            ContextCompat.startForegroundService(context, Intent(context, PanelService::class.java))
+    }
+}

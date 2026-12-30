@@ -1,0 +1,126 @@
+package io.github.ezio4518.questline.feature.today
+
+import io.github.ezio4518.questline.core.model.Area
+import io.github.ezio4518.questline.core.model.CalendarId
+import io.github.ezio4518.questline.core.model.CalendarSnapshot
+import io.github.ezio4518.questline.core.model.DayRecord
+import io.github.ezio4518.questline.core.model.EventId
+import io.github.ezio4518.questline.core.model.EventItem
+import io.github.ezio4518.questline.core.model.EventResponse
+import io.github.ezio4518.questline.core.model.EventTime
+import io.github.ezio4518.questline.core.model.EventType
+import io.github.ezio4518.questline.core.model.Outcome
+import io.github.ezio4518.questline.core.model.Rank
+import io.github.ezio4518.questline.core.model.Settings
+import io.github.ezio4518.questline.core.model.Task
+import io.github.ezio4518.questline.core.model.TaskId
+import io.github.ezio4518.questline.core.model.TaskStatus
+import io.github.ezio4518.questline.core.model.Tier
+import io.github.ezio4518.questline.core.rules.Now
+import io.github.ezio4518.questline.core.rules.State
+import io.github.ezio4518.questline.feature.components.Section
+import io.github.ezio4518.questline.feature.components.TaskRowState
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atTime
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
+import kotlinx.datetime.toInstant
+
+// Made-up data for the previews and the screenshots.
+
+/**
+ * The same day on every run, for previews and screenshots: Thursday 24 December, 1:22 pm. Also for
+ * the pictures of the edge panel.
+ */
+fun sampleToday(): TodayState = with(sampleNow()) {
+    todayState(fakeState(this), sampleCalendar(this), this, NAME)
+}
+
+private val SAMPLE_AREAS = mapOf(
+    "Submit visa form" to Area.PERSONAL,
+    "Finish Q4 planning doc" to Area.WORK,
+    "Gym, legs day" to Area.PERSONAL,
+    "Pay electricity bill" to Area.PERSONAL,
+    "Reply to CA about taxes" to Area.WORK,
+    "Watch the Compose layouts talk" to Area.WORK
+)
+
+/** The same, with an area for some of the tasks. */
+fun sampleTodayWithAreas(): TodayState {
+    fun TaskRowState.withArea() = copy(area = SAMPLE_AREAS[title])
+    val today = sampleToday()
+    return today.copy(
+        tiers = today.tiers.map { tier -> Section(tier.key, tier.tasks.map { it.withArea() }) },
+        done = today.done.map { it.withArea() }
+    )
+}
+
+internal fun sampleNow(): Now {
+    val zone = TimeZone.of("Asia/Kolkata")
+    val instant = LocalDate(2026, 12, 24).atTime(LocalTime(13, 22)).toInstant(zone)
+    return Now(instant, zone, Settings().dayBoundary)
+}
+
+internal const val NAME = "Alex"
+
+internal fun fakeState(now: Now): State {
+    val today = now.today
+    fun task(rank: Char, title: String, tier: Tier) = Task(
+        id = TaskId("fake-$rank"),
+        title = title,
+        tier = tier,
+        rank = Rank(rank.toString()),
+        createdAt = now.instant - 48.hours,
+        plannedDate = today
+    )
+    return State(
+        tasks = listOf(
+            task('a', "Submit visa form", Tier.MAIN).copy(pushCount = 2, overdue = true),
+            task('b', "Finish Q4 planning doc", Tier.MAIN).copy(estimateMin = 60),
+            task('c', "Gym, legs day", Tier.MAIN).copy(reminderTime = LocalTime.parse("19:00")),
+            task('d', "Pay electricity bill", Tier.MAIN)
+                .copy(status = TaskStatus.Done(now.instant - 1.minutes, Outcome.ON_TIME)),
+            task('e', "Reply to CA about taxes", Tier.SIDE).copy(pushCount = 1),
+            task('f', "Book cab for airport run", Tier.SIDE)
+                .copy(reminderTime = LocalTime.parse("17:30")),
+            task('g', "Morning run 5k", Tier.SIDE)
+                .copy(status = TaskStatus.Done(now.instant - 2.minutes, Outcome.EARLY)),
+            task('h', "Order protein and creatine", Tier.BONUS),
+            task('i', "Watch the Compose layouts talk", Tier.BONUS)
+        ),
+        records = (1..4).map { daysAgo ->
+            DayRecord(today.minus(daysAgo, DateTimeUnit.DAY), mainTotal = 3, mainDone = 3)
+        }
+    )
+}
+
+internal fun sampleCalendar(now: Now) = CalendarSnapshot.Connected(fakeEvents(now))
+
+private fun fakeEvents(now: Now): List<EventItem> {
+    fun event(title: String, time: EventTime, type: EventType = EventType.DEFAULT) = EventItem(
+        id = EventId(title),
+        calendarId = CalendarId("primary"),
+        title = title,
+        time = time,
+        type = type,
+        response = EventResponse.ACCEPTED
+    )
+
+    val reviewStart = now.instant + 38.minutes
+    val focusStart = now.instant + 158.minutes
+    val allDay = EventTime.AllDay(now.today, now.today.plus(1, DateTimeUnit.DAY))
+    return listOf(
+        event("Robin's birthday", allDay, EventType.BIRTHDAY),
+        event("Design review", EventTime.Timed(reviewStart, reviewStart + 45.minutes)),
+        event(
+            "Focus block",
+            EventTime.Timed(focusStart, focusStart + 90.minutes),
+            EventType.FOCUS_TIME
+        )
+    )
+}

@@ -1,0 +1,60 @@
+package io.github.ezio4518.questline.core.rules
+
+import io.github.ezio4518.questline.core.model.Settings
+import io.github.ezio4518.questline.core.model.Task
+import io.github.ezio4518.questline.core.model.TaskStatus
+import io.github.ezio4518.questline.core.model.Tier
+import kotlinx.datetime.DateTimeUnit
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
+
+/** The open tasks of one tier, from top to bottom. */
+fun List<Task>.openIn(tier: Tier, date: LocalDate): List<Task> =
+    filter { it.status == TaskStatus.Open && it.tier == tier && it.plannedDate == date }
+        .sortedWith(BY_RANK)
+
+/** The open tasks that Today shows in one tier: what earlier days left behind, then [today]'s. */
+fun List<Task>.openToday(tier: Tier, today: LocalDate): List<Task> =
+    filter { it.tier == tier && it.isLeftFromBefore(today) }
+        .sortedWith(compareBy<Task> { it.plannedDate }.then(BY_RANK)) + openIn(tier, today)
+
+/** What the next day holds already, tier by tier. */
+fun List<Task>.openTomorrow(now: Now): List<Task> =
+    Tier.entries.flatMap { openIn(it, now.tomorrow) }
+
+/** Shows "Main Quest is stacked. Cut one?". It never blocks anything. */
+fun mainQuestIsStacked(tasks: List<Task>, today: LocalDate, settings: Settings): Boolean =
+    tasks.openToday(Tier.MAIN, today).size > settings.mainQuestCap
+
+/** Whether the row gets the red tag. */
+fun Task.showsOverdue(today: LocalDate): Boolean = status == TaskStatus.Open &&
+    (overdue || isLeftFromBefore(today) || dueDate?.let { it < today } ?: false)
+
+/**
+ * An open task from a day that is over. With auto-rollover off these stay where they are, and Today
+ * has to show them for the user to decide.
+ */
+fun Task.isLeftFromBefore(today: LocalDate): Boolean {
+    val planned = plannedDate
+    return status == TaskStatus.Open && planned != null && planned < today
+}
+
+/** The tasks without a day. The one that came last is on top, see [placedInVault]. */
+fun List<Task>.inVault(): List<Task> =
+    filter { it.status == TaskStatus.Open && it.plannedDate == null }
+        .sortedWith(compareByDescending<Task> { it.rank }.thenByDescending { it.createdAt })
+
+const val UPCOMING_DAYS = 7
+
+/**
+ * The [UPCOMING_DAYS] days after [today], also the free ones, and each later day that has a task.
+ * Without those, a task planned further ahead would be nowhere to be found.
+ */
+fun List<Task>.upcoming(today: LocalDate): Map<LocalDate, List<Task>> {
+    val planned = filter { it.status == TaskStatus.Open }
+        .sortedWith(compareBy<Task> { it.tier }.then(BY_RANK))
+        .groupBy { it.plannedDate }
+    val soon = (1..UPCOMING_DAYS).map { today.plus(it, DateTimeUnit.DAY) }
+    val later = planned.keys.filterNotNull().filter { it > soon.last() }.sorted()
+    return (soon + later).associateWith { planned[it].orEmpty() }
+}

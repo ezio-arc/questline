@@ -1,0 +1,26 @@
+language = C
+package = io.github.ezio4518.questline.mac.hotkey
+linkerOpts = -framework Carbon
+---
+#include <Carbon/Carbon.h>
+
+static OSStatus hotKeyPressed(EventHandlerCallRef next, EventRef event, void *action) {
+    EventHotKeyID id;
+    OSStatus status = GetEventParameter(event, kEventParamDirectObject, typeEventHotKeyID, NULL, sizeof(id), NULL, &id);
+    if (status == noErr) ((void (*)(int)) action)((int) id.id);
+    return status;
+}
+
+// Calls the action with the id of each key below that is pressed, in any app. The interface is old,
+// but it is the only one that macOS allows without a permission.
+static void onHotKey(void (*action)(int)) {
+    EventTypeSpec pressed = { kEventClassKeyboard, kEventHotKeyPressed };
+    InstallEventHandler(GetApplicationEventTarget(), hotKeyPressed, 1, &pressed, (void *) action, NULL);
+}
+
+// For Control, Option and the key. Returns 0 also when another app has the same keys.
+static int registerControlOption(unsigned int keyCode, unsigned int id) {
+    EventHotKeyRef ref;
+    EventHotKeyID hotKey = { 'Qstl', id };
+    return RegisterEventHotKey(keyCode, controlKey | optionKey, hotKey, GetApplicationEventTarget(), 0, &ref);
+}

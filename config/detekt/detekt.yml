@@ -1,0 +1,61 @@
+# Changes to the default rules of detekt and Compose Rules. Compose functions are named like classes,
+# and nothing calls a preview.
+#
+# A rule with `active: false` and no reason next to it is one that the code still breaks. Take the
+# line out to see where.
+complexity:
+  LongParameterList:
+    active: false
+    # A composable takes its data and every event as parameters.
+    ignoreAnnotated: ['Composable']
+  # The default list of test folders, plus androidHostTest and macosTest.
+  TooManyFunctions:
+    excludes: ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/jvmTest/**', '**/androidUnitTest/**', '**/androidInstrumentedTest/**', '**/jsTest/**', '**/iosTest/**', '**/macosTest/**', '**/androidHostTest/**']
+
+Compose:
+  # The theme and the wording mode, which every component below the root needs, and where a tick
+  # tells the celebration to start. What the user copied and the language model are services
+  # of the system, like the clipboard.
+  CompositionLocalAllowlist:
+    allowedCompositionLocals: LocalSignalColors,LocalWords,LocalClock,LocalCheers,LocalRowCursor,LocalCopied,LocalTitleWriter
+  MissingReadOnlyComposable:
+    active: false
+  # Asking for the keyboard has to wait until the text field is on the screen.
+  UnnecessaryLaunchedEffect:
+    active: false
+    allowedCallReceiverTypes: ['androidx.compose.ui.focus.FocusRequester']
+
+coroutines:
+  InjectDispatcher:
+    active: false
+  # It doesn't see the serializers that the compiler writes, nor that a call with one suspends.
+  RedundantSuspendModifier:
+    active: false
+
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']
+  MemberNameEqualsClassName:
+    active: false
+  NoNameShadowing:
+    active: false
+
+style:
+  AbstractClassCanBeConcreteClass:
+    active: false
+  # Logging goes through core:logging, whose types keep task titles out.
+  ForbiddenImport:
+    active: true
+    excludes: ['**/LogcatLogger.kt', '**/LogcatAnalytics.kt']
+    forbiddenImports:
+      - value: 'android.util.Log'
+        reason: 'Use Logger from core:logging.'
+  # The default list of test folders, plus androidHostTest and macosTest. A preview shows sample values.
+  MagicNumber:
+    excludes: ['**/test/**', '**/androidTest/**', '**/commonTest/**', '**/jvmTest/**', '**/androidUnitTest/**', '**/androidInstrumentedTest/**', '**/jsTest/**', '**/iosTest/**', '**/macosTest/**', '**/androidHostTest/**', '**/*.kts']
+    ignoreAnnotated: ['Preview']
+  # ktlint finds them too. This one sees only Android, and there an import for Apple looks unused.
+  UnusedImport:
+    active: false
+  UnusedPrivateFunction:
+    ignoreAnnotated: ['Preview']

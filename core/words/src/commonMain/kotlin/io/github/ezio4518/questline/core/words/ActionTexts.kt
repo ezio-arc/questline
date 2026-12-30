@@ -1,0 +1,41 @@
+package io.github.ezio4518.questline.core.words
+
+import io.github.ezio4518.questline.core.model.ChecklistItem
+import io.github.ezio4518.questline.core.model.Task
+import io.github.ezio4518.questline.core.model.Tier
+import io.github.ezio4518.questline.core.rules.Refusal
+import kotlinx.datetime.LocalDate
+
+// Texts that are the same sentence in every wording, around a word that is not.
+
+fun Words.moveTo(tier: Tier): String = "Move to ${tier(tier)}"
+
+fun Words.sendToVault(): String = "Move to $vault"
+
+fun Words.wasSentToVault(): String = "Moved to $vault"
+
+fun Words.wasMovedTo(tier: Tier): String = "Moved to ${tier(tier)}"
+
+fun Words.addedToVault(): String = "Added to $vault"
+
+fun movedTo(date: LocalDate, today: LocalDate): String = "Moved to ${date.inSentence(today)}"
+
+fun addedTo(date: LocalDate, today: LocalDate): String = "Added to ${date.inSentence(today)}"
+
+/** `It goes to tomorrow, in Main Quest`, or `It waits in The Vault` without a [date]. */
+fun Words.landsIn(date: LocalDate?, tier: Tier, today: LocalDate): String =
+    date?.let { "It goes to ${it.inSentence(today)}, in ${tier(tier)}" } ?: "It waits in $vault"
+
+/** `Now 2 of 5`. */
+fun placeText(place: Int, count: Int): String = "Now $place of $count"
+
+fun Words.refusal(reason: Refusal): String = when (reason) {
+    Refusal.TITLE_BLANK -> "A title can't be empty"
+    Refusal.TITLE_TOO_LONG -> titleTooLong
+    Refusal.NOTES_TOO_LONG -> DetailsTexts.NOTES_TOO_LONG
+    Refusal.ESTIMATE_OUT_OF_RANGE ->
+        "An estimate is ${Task.MIN_ESTIMATE_MIN} minutes to ${minutesText(Task.MAX_ESTIMATE_MIN)}"
+
+    Refusal.DATE_IN_PAST -> "That day is over"
+    Refusal.CHECKLIST_FULL -> "A checklist can have ${ChecklistItem.MAX_PER_TASK} items at most"
+}

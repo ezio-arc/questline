@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key>
+    <string>io.github.ezio4518.questline</string>
+    <key>CFBundleName</key>
+    <string>Questline</string>
+    <key>CFBundleExecutable</key>
+    <string>Questline</string>
+    <key>CFBundleIconFile</key>
+    <string>Questline</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>@version@</string>
+    <key>CFBundleVersion</key>
+    <string>@build@</string>
+    <key>LSMinimumSystemVersion</key>
+    <string>12.0</string>
+    <!-- It lives in the notch and the menu bar, not in the Dock. -->
+    <key>LSUIElement</key>
+    <true/>
+    <!-- macOS shows them in its question. The first one is for macOS 14 and later. -->
+    <key>NSCalendarsFullAccessUsageDescription</key>
+    <string>Questline shows your meetings and your free time beside your tasks. It only reads them, and they stay on your Mac unless you turn one into a task.</string>
+    <key>NSCalendarsUsageDescription</key>
+    <string>Questline shows your meetings and your free time beside your tasks. It only reads them, and they stay on your Mac unless you turn one into a task.</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+</dict>
+</plist>

@@ -1,0 +1,12 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- The mark of the app icon. Android draws it in one colour. -->
+    <path
+        android:pathData="M12.35,18.63A7.75,7.75 0 1 1 18.63,12.35M14.75,14.75L20.25,20.25"
+        android:strokeWidth="2.75"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+</vector>

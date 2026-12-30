@@ -1,0 +1,321 @@
+package io.github.ezio4518.questline.feature.today
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import io.github.ezio4518.questline.core.model.Area
+import io.github.ezio4518.questline.core.model.CalendarProblem
+import io.github.ezio4518.questline.core.model.EventLink
+import io.github.ezio4518.questline.core.model.Ritual
+import io.github.ezio4518.questline.core.model.Tier
+import io.github.ezio4518.questline.core.rules.QuickAdd
+import io.github.ezio4518.questline.core.words.CalendarTexts
+import io.github.ezio4518.questline.core.words.freeTimeText
+import io.github.ezio4518.questline.core.words.longText
+import io.github.ezio4518.questline.feature.components.AreaFilter
+import io.github.ezio4518.questline.feature.components.CalendarNotice
+import io.github.ezio4518.questline.feature.components.CleanSweepCard
+import io.github.ezio4518.questline.feature.components.Notice
+import io.github.ezio4518.questline.feature.components.ProgressRing
+import io.github.ezio4518.questline.feature.components.QuestlineIcons
+import io.github.ezio4518.questline.feature.components.QuickAdder
+import io.github.ezio4518.questline.feature.components.RowGroup
+import io.github.ezio4518.questline.feature.components.RowKeys
+import io.github.ezio4518.questline.feature.components.SectionDrag
+import io.github.ezio4518.questline.feature.components.TaskAction
+import io.github.ezio4518.questline.feature.components.UpNextChip
+import io.github.ezio4518.questline.feature.components.rememberSectionDrag
+import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
+import io.github.ezio4518.questline.feature.components.theme.Spacing
+import io.github.ezio4518.questline.feature.components.tierList
+
+/**
+ * The day at a glance. It draws [today] and reports what the user does. Only whether the done tasks
+ * are unfolded lives here, because nobody else needs it.
+ */
+@Composable
+fun TodayScreen(
+    today: TodayState,
+    onAction: (TaskAction) -> Unit,
+    onAdd: (typed: QuickAdd, onFail: () -> Unit) -> Unit,
+    onRitualOpen: (Ritual) -> Unit,
+    onEventOpen: (EventLink) -> Unit,
+    onCalendarFix: (CalendarProblem) -> Unit,
+    modifier: Modifier = Modifier,
+    banner: (@Composable () -> Unit)? = null,
+    areas: AreaChoice = rememberSaveable(saver = AreaChoice.Saver) { AreaChoice() },
+    messageBar: @Composable () -> Unit = {}
+) {
+    val area = areas.shownOn(today)
+    val shown = today.only(area)
+    val onRowAction = { action: TaskAction -> onAction(today.withHidden(action, area)) }
+    val listState = rememberLazyListState()
+    val drag = rememberSectionDrag(shown.tiers, listState) { task, tier, below ->
+        onRowAction(TaskAction.Move(task.id, tier, below?.id))
+        true
+    }
+    var showDone by rememberSaveable { mutableStateOf(false) }
+
+    Scaffold(
+        modifier = modifier,
+        snackbarHost = messageBar,
+        bottomBar = {
+            QuickAdder(
+                today = today.day,
+                onAdd = { typed, onFail ->
+                    areas.showsToo(typed)
+                    onAdd(typed, onFail)
+                },
+                area = area
+            )
+        }
+    ) { insets ->
+        val rows = shown.tiers.flatMap { it.tasks } + if (showDone) shown.done else emptyList()
+        RowKeys(rows, listState, onRowAction, Modifier.padding(insets)) {
+            LazyColumn(
+                state = listState,
+                contentPadding = PaddingValues(horizontal = Spacing.xl, vertical = Spacing.l)
+            ) {
+                item(key = "header", contentType = "header") {
+                    // As an item of its own, a banner that comes later would be above the screen.
+                    Column {
+                        banner?.invoke()
+                        TodayHeader(today, onEventOpen, onCalendarFix)
+                    }
+                }
+                today.ritual?.let { ritual ->
+                    item(key = "ritual", contentType = "ritual") {
+                        RitualCard(
+                            ritual = ritual,
+                            today = today,
+                            onClick = { onRitualOpen(ritual) },
+                            modifier = Modifier.animateItem().padding(top = Spacing.l)
+                        )
+                    }
+                }
+                if (!today.isEmpty) {
+                    item(key = "areas", contentType = "areas") {
+                        AreaFilter(area, { areas.area = it }, Modifier.padding(top = Spacing.m))
+                    }
+                }
+                tasks(today, area, drag, onRowAction)
+                doneToday(shown.done, showDone, { showDone = !showDone }, onAction)
+            }
+        }
+    }
+}
+
+private fun LazyListScope.tasks(
+    today: TodayState,
+    area: Area?,
+    drag: SectionDrag<Tier>,
+    onAction: (TaskAction) -> Unit
+) {
+    if (today.isEmpty) {
+        item(key = "empty", contentType = "empty") { EmptyDay(Modifier.animateItem()) }
+        return
+    }
+    for (tier in Tier.entries) {
+        val isSwept = tier == Tier.MAIN && today.isSwept
+        if (isSwept) {
+            item(key = "swept", contentType = "swept") {
+                CleanSweepCard(Modifier.animateItem().padding(top = Spacing.l))
+            }
+        }
+        // A task that the finger brings here needs a row, or the drag would end.
+        if (!isSwept || !drag.isEmpty(tier)) tierList(tier, drag, onAction, area)
+    }
+}
+
+@Composable
+private fun TodayHeader(
+    today: TodayState,
+    onEventOpen: (EventLink) -> Unit,
+    onCalendarFix: (CalendarProblem) -> Unit
+) {
+    val words = QuestlineTheme.words
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.m)) {
+        Column {
+            DateLine(today)
+            Text(
+                text = words.greeting(today.name),
+                modifier = Modifier.semantics { heading() },
+                style = MaterialTheme.typography.displaySmall
+            )
+        }
+        if (today.allDay.isNotEmpty()) AllDayEvents(today.allDay)
+        today.calendarProblem?.let { CalendarNotice(it, onClick = { onCalendarFix(it) }) }
+        today.upNext?.let { UpNextChip(it, onEventOpen) }
+        if (today.mainTotal > 0 || today.freeTime != null) Progress(today)
+        today.stackedCap?.let { Notice(words.stacked(it), QuestlineIcons.Warning) }
+    }
+}
+
+/** Offers the ritual, and is gone once it is done or its time is over. */
+@Composable
+private fun RitualCard(
+    ritual: Ritual,
+    today: TodayState,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val words = QuestlineTheme.words
+    fun open(tier: Tier) = today.tiers.first { it.key == tier }.tasks.size
+    RowGroup(title = words.rituals.name(ritual), modifier = modifier) {
+        Row(
+            modifier = Modifier
+                .clickable(role = Role.Button, onClick = onClick)
+                .heightIn(min = 56.dp)
+                .padding(horizontal = Spacing.l, vertical = Spacing.s),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = when (ritual) {
+                    Ritual.LOCK_IN -> words.rituals.lockInLine(open(Tier.MAIN), today.meetings)
+                    Ritual.WRAP_UP ->
+                        words.rituals.wrapUpLine(today.done.size, open(Tier.MAIN) + open(Tier.SIDE))
+                },
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyLarge
+            )
+            Icon(QuestlineIcons.ChevronRight, contentDescription = null)
+        }
+    }
+}
+
+@Composable
+private fun DateLine(today: TodayState) {
+    val streak = today.streak
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.s)) {
+        Text(
+            text = today.date.longText(),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodySmall
+        )
+        if (streak != null) {
+            Text(
+                text = QuestlineTheme.words.streak(streak),
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.titleSmall
+            )
+        }
+    }
+}
+
+private const val MOST_ALL_DAY = 3
+
+@Composable
+private fun AllDayEvents(titles: List<String>) {
+    val colors = MaterialTheme.colorScheme
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+        verticalArrangement = Arrangement.spacedBy(Spacing.s)
+    ) {
+        for (title in titles.take(MOST_ALL_DAY)) {
+            Row(
+                modifier = Modifier
+                    .background(colors.surfaceContainerHigh, CircleShape)
+                    .padding(horizontal = Spacing.m, vertical = Spacing.xs),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.s),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = QuestlineIcons.AllDay,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = colors.primary
+                )
+                Text(
+                    text = title,
+                    overflow = TextOverflow.Ellipsis,
+                    maxLines = 1,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+        val hidden = titles.size - MOST_ALL_DAY
+        if (hidden > 0) {
+            Text(
+                text = CalendarTexts.more(hidden),
+                modifier = Modifier.padding(vertical = Spacing.xs),
+                color = colors.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall
+            )
+        }
+    }
+}
+
+/** The ring, and beside it the same in words with the free time. */
+@Composable
+private fun Progress(today: TodayState) {
+    Row(
+        modifier = Modifier.semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(Spacing.m),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (today.mainTotal > 0) ProgressRing(today.mainDone, today.mainTotal)
+        Column {
+            if (today.mainTotal > 0) {
+                Text(
+                    text = QuestlineTheme.words.mainDone(today.mainDone, today.mainTotal),
+                    style = MaterialTheme.typography.titleMedium
+                )
+            }
+            today.freeTime?.let {
+                Text(
+                    text = freeTimeText(it),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyDay(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier.fillMaxWidth().padding(vertical = 40.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(QuestlineTheme.words.emptyToday, style = MaterialTheme.typography.titleLarge)
+    }
+}
+
+@Preview
+@Composable
+private fun TodayScreenPreview() {
+    QuestlineTheme {
+        TodayScreen(sampleToday(), {}, { _, _ -> }, {}, {}, {})
+    }
+}

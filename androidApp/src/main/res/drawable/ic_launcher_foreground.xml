@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A Q for Questline. Its ring is a day that fills up, and its tail is the handle of the edge panel. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M54.56,71.19A20.5,20.5 0 1 1 71.19,54.56"
+        android:strokeWidth="8.5"
+        android:strokeColor="#FFEDF0F7"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M61,61L72.5,72.5"
+        android:strokeWidth="8.5"
+        android:strokeColor="#FFA2B2FF"
+        android:strokeLineCap="round" />
+</vector>
