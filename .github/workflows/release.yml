@@ -49,8 +49,14 @@ jobs:
 
       - id: next
         run: |
-          branch=$(gh api "repos/$GITHUB_REPOSITORY/commits/$COMMIT/pulls" --jq '.[0].head.ref // ""')
-          tools/next-version.sh "$branch" | tee -a "$GITHUB_OUTPUT"
+          tag=$(git tag --list 'v*' | grep -E '^v[0-9]+$' | sort -V | tail -1 || true)
+          branches=()
+          range=(--max-count=1 "$COMMIT")
+          [ -z "$tag" ] || range=("$tag..$COMMIT")
+          for commit in $(git rev-list "${range[@]}"); do
+            branches+=("$(gh api "repos/$GITHUB_REPOSITORY/commits/$commit/pulls" --jq '.[0].head.ref // ""')")
+          done
+          tools/next-version.sh "${branches[@]}" | tee -a "$GITHUB_OUTPUT"
           last=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName --jq .tagName || true)
           echo "last=$last" >> "$GITHUB_OUTPUT"
         env:

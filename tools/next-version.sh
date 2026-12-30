@@ -2,7 +2,8 @@
 # Prints the number and the name of the next release, as in "number=7" and "name=1.2.0". Prints
 # nothing when the app is the same as in the last release.
 #
-#   tools/next-version.sh quest/links     the branch that was merged. A quest is a new feature
+#   tools/next-version.sh quest/links boss/crash     what was merged since then. A quest is a new
+#                                                    feature, so the middle number goes up
 #
 # The tags count and not the releases, because a tag stays when a bad release is deleted. Its number
 # must not come back, as the devices that have it would not take the new one.
@@ -27,9 +28,9 @@ if [ -n "$tag" ]; then
 fi
 
 IFS=. read -r major minor patch <<<"$name"
-case "${1:-}" in
-    quest/*) name=$major.$((minor + 1)).0 ;;
-    *) name=$major.$minor.$((patch + 1)) ;;
-esac
+name=$major.$minor.$((patch + 1))
+for branch in "$@"; do
+    [[ $branch != quest/* ]] || name=$major.$((minor + 1)).0
+done
 echo "number=$((last + 1))"
 echo "name=$name"

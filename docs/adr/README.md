@@ -44,3 +44,4 @@ Why the app is built the way it is, one page for each decision. The details of t
 | 33 | [LeakCanary in the debug app](0033-leakcanary.md) |
 | 34 | [A Supabase project of its own for the debug app](0034-debug-server.md) |
 | 35 | [The checks run on Blacksmith, and on GitHub when that is used up](0035-blacksmith.md) |
+| 36 | [Every merge that changes the app is a release](0036-release-on-merge.md) |

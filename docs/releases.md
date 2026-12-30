@@ -3,24 +3,36 @@
 The app gets its next version from the GitHub releases of this repository and installs it by itself.
 
 ```
-tools/release.sh --publish          phone, 1 minute after the user
-   │                                leaves the app, or every 6 hours.
-   │                                Mac, every 6 hours
-   ▼                                        │
-GitHub release v7                           ▼
-├── version.txt  "7"  ◄──────────  is it higher than mine?
-├── questline.apk     ◄──────────  phone ─┬► install while nobody
-└── Questline.zip     ◄──────────  Mac   ─┘  looks at the app or panel
+merge into main ─► Build ─► Release ─► open both apps over the last release
+                                              │
+                                              ▼
+GitHub release v7                    phone, 1 minute after the user
+├── version.txt  "7"  ◄───────────   leaves the app, or every 6 hours.
+├── questline.apk                    Mac, every 6 hours: is it higher than mine?
+└── Questline.zip                             │
+                              ┌───────────────┴───────────────┐
+                              ▼                               ▼
+                   it can install by itself         a line on Today, and a tap
 ```
 
-## Send a release
+## How one is made
 
-1. Merge into `main`, and check out the newest `main`
-2. `tools/release.sh` builds and signs `build/release/questline.apk` and `Questline.zip`. It needs a Mac with Apple silicon. It only sends the names of the code to Firebase, so that crashes can be read
-3. **Install both over the last release, open them and try them.** A new installation doesn't show a broken migration of the database
-4. `tools/release.sh --publish` sends exactly these files to everybody
+`.github/workflows/release.yml` does all of it after a green build of `main`, when the variable `RELEASES` of the repository is `on` ([decision 36](adr/0036-release-on-merge.md)):
 
-The script counts the version up by itself. It stops when a key is not the one of the earlier releases, and `--publish` also when the files are missing, changed or from another commit, when `main` has something newer, or when the build of this commit on GitHub isn't green.
+1. `tools/next-version.sh` picks the version. It stops when the app is the same as in the last release
+2. `tools/release-android.sh` and `tools/release-mac.sh` build and sign. They only send the names of the code to Firebase, so that crashes can be read
+3. `tools/try-android.sh` and `tools/try-mac.sh` open the last release, then the new one with the same data. This finds a broken migration of the database
+4. `tools/publish.sh` sends both files and sets the tag
+
+| What was merged | 1.3.2 becomes |
+|---|---|
+| A `quest/` branch, so a feature | 1.4.0 |
+| Any other branch | 1.3.3 |
+| Only texts, tests, tools or the server | No release |
+
+- **Stop all releases:** set `RELEASES` to anything else
+- **Try without sending:** start the workflow "Release" by hand on `main`, without `publish`. The files are at the bottom of its run
+- **Without GitHub:** `tools/release.sh` builds both on a Mac with Apple silicon. Try them, and then send exactly these files with `tools/release.sh --publish`
 
 ## The keys
 
@@ -36,6 +48,7 @@ Every phone refuses an app with another key. **If the key is lost, no phone can 
 - `tools/questline.lineage` is no secret. It proves that the first key trusts the second one, so the app installs over a copy with the first key
 - **Google Cloud must know the SHA-1 of a key**, or the Google login fails in an app that it signed. Each key needs an Android client of its own there
 - `QUESTLINE_KEYSTORE`, `QUESTLINE_KEYSTORE_PASSWORD`, `QUESTLINE_FIRST_KEYSTORE`, `QUESTLINE_MAC_KEY` and `QUESTLINE_KEY_PASSWORD` (the Mac key) point the scripts to copies elsewhere
+- GitHub has a copy of all of them in the environment `release`, which only `main` may use: `RELEASE_KEYSTORE`, `FIRST_KEYSTORE`, `MAC_KEY` and `GOOGLE_SERVICES` as base64, and `RELEASE_KEYSTORE_PASSWORD`
 - The debug apps of GitHub have a key of their own, in the secret `DEBUG_KEYSTORE`. It never signs a release
 
 ## What the user sees
@@ -58,7 +71,7 @@ On the phone, an update waits:
 
 A phone never goes back to a lower version. Fix the bug and send a higher one. Until it arrives, a flag can stop the panel, the sync or the recordings ([flags.md](flags.md)).
 
-- **An app that crashes at its start may never get the fix.** The updater runs in the same app, so the crash can end it first. Those users have to install the new version by hand. That is why step 3 goes over the last release
+- **An app that crashes at its start may never get the fix.** The updater runs in the same app, so the crash can end it first. Those users have to install the new version by hand. That is why step 3 opens it over the last release
 - **Delete a bad release, but never its tag** (no `--cleanup-tag`). The script takes the next number from the tags, and a number that comes back is no update for whoever has it
 - **A broken release sends an error report:** `UPDATE_BROKEN` for a missing file or a `version.txt` without a number, and `UPDATE_REFUSED` for an APK with another version in it or one that Android refuses. A phone doesn't try a refused version again, so only a higher number helps
 - When the network or the disk fails, the app tries 5 more times, and then again with the check after 6 hours
