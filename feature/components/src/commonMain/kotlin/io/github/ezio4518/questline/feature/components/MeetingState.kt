@@ -5,6 +5,7 @@ import io.github.ezio4518.questline.core.model.CalendarSnapshot
 import io.github.ezio4518.questline.core.model.EventItem
 import io.github.ezio4518.questline.core.model.EventLink
 import io.github.ezio4518.questline.core.model.EventTime
+import io.github.ezio4518.questline.core.model.day
 import io.github.ezio4518.questline.core.rules.Now
 import io.github.ezio4518.questline.core.rules.eventsOn
 import io.github.ezio4518.questline.core.rules.soundsLikeTask
@@ -28,7 +29,8 @@ data class MeetingState(
     val title: String,
     val detail: String,
     val isOptional: Boolean = false,
-    val asksForTask: Boolean = false
+    val asksForTask: Boolean = false,
+    val repeats: Boolean = false
 )
 
 /** What can be done with an event. The event itself stays as it is in the calendar. */
@@ -45,7 +47,7 @@ fun CalendarSnapshot.meetingsOn(date: LocalDate, now: Now): List<MeetingState>? 
     (this as? CalendarSnapshot.Connected)?.let { calendar ->
         // An invite to two accounts of the user is one meeting.
         eventsOn(calendar.events, date, now).groupBy { it.title to it.time }.values.map { same ->
-            val asksForTask = same.all { it.soundsLikeTask() && it.id !in calendar.asked }
+            val asksForTask = same.all { it.soundsLikeTask() && it.link.day !in calendar.asked }
             same.first().toMeetingState(date, now.zone).copy(asksForTask = asksForTask)
         }
     }
@@ -64,7 +66,7 @@ fun EventItem.detailOn(date: LocalDate, zone: TimeZone): String {
 }
 
 private fun EventItem.toMeetingState(date: LocalDate, zone: TimeZone) =
-    MeetingState(link, date, shownTitle, detailOn(date, zone), optional)
+    MeetingState(link, date, shownTitle, detailOn(date, zone), optional, repeats = repeats)
 
 private val EventItem.link: EventLink
     get() = when (val time = time) {

@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.data.Surface
+import io.github.ezio4518.questline.core.model.EventDay
 import io.github.ezio4518.questline.core.model.EventId
 import io.github.ezio4518.questline.core.model.EventLink
 import io.github.ezio4518.questline.core.model.Outcome
@@ -13,6 +14,7 @@ import io.github.ezio4518.questline.core.model.Task
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.TaskStatus
 import io.github.ezio4518.questline.core.model.Tier
+import io.github.ezio4518.questline.core.model.day
 import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.rules.NewTask
 import io.github.ezio4518.questline.core.rules.State
@@ -34,6 +36,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -611,7 +614,7 @@ class PromptsViewModelTest {
     @Test
     fun onlyUndoOfTheTaskInPlaceOfAMeetingAsksAgain() = runPrompts {
         start(gym)
-        val askedAgain = mutableListOf<EventId>()
+        val askedAgain = mutableListOf<EventDay>()
         for (isPrep in listOf(true, false)) {
             viewModel.addTask(MEETING, isPrep)
             runCurrent()
@@ -619,7 +622,26 @@ class PromptsViewModelTest {
             runCurrent()
             assertEquals(listOf(gym.title), titles())
         }
-        assertEquals(listOf(MEETING.link.id), askedAgain)
+        assertEquals(listOf(MEETING.link.day), askedAgain)
+    }
+
+    @Test
+    fun undoAsksAgainOnlyAboutItsOwnDayOfARepeatingMeeting() = runPrompts {
+        start(gym)
+        val next = MEETING.copy(link = MEETING.link.copy(start = NOON + 1.days, end = NOON + 1.days))
+        viewModel.addTask(MEETING, isPrep = false)
+        runCurrent()
+        viewModel.addTask(next, isPrep = false)
+        runCurrent()
+
+        val askedAgain = mutableListOf<EventDay>()
+        viewModel.undo(assertNotNull(viewModel.message.value), askedAgain::add)
+        runCurrent()
+        assertEquals(listOf(next.link.day), askedAgain)
+
+        viewModel.addTask(MEETING, isPrep = false)
+        runCurrent()
+        assertEquals(listOf(gym.title, MEETING.title), titles())
     }
 
     private fun titles() = repository.state.value.tasks.map { it.title }

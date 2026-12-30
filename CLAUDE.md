@@ -278,7 +278,7 @@ AC:
 - Calendar picker (default: primary only).
 - Classification: timed → Up Next + meetings strip; all-day → banner; focus-time → protected, excluded from free time; declined → hidden; optional-attendee → greyed.
 - **Prep task**: from event detail, "Add prep task" → Main Quest task on event's day, linked. The task takes the title of the event, and is synced like any other task.
-- **Suggest-to-task**: events with no guests + title starting with a verb (Pay, Call, Submit, Buy, Book) show "Turn into task?" once. Event stays in Google.
+- **Suggest-to-task**: events with no guests + title starting with a verb (Pay, Call, Submit, Buy, Book) show "Turn into task?" once. For an event that repeats, a yes is about that day only and the next one asks again, and a No is for all its days. Event stays in Google.
 - Google Tasks that appear in Calendar are tasks, never events (no duplicates).
 - Fresh: the phone tells the app about each change. How soon it knows itself depends on its own sync.
 States: not connected, connected, syncing, permission gone (amber + Reconnect), no events ("No meetings today").

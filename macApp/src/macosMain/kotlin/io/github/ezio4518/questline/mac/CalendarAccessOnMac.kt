@@ -8,7 +8,7 @@ import io.github.ezio4518.questline.core.data.CalendarFeed
 import io.github.ezio4518.questline.core.data.SettingsRepository
 import io.github.ezio4518.questline.core.model.CalendarProblem
 import io.github.ezio4518.questline.core.model.CalendarSettings
-import io.github.ezio4518.questline.core.model.EventId
+import io.github.ezio4518.questline.core.model.EventDay
 import io.github.ezio4518.questline.core.model.EventLink
 import io.github.ezio4518.questline.feature.shell.CalendarActions
 import kotlin.time.Instant
@@ -72,9 +72,10 @@ internal class CalendarAccessOnMac(
         )
     }
 
-    override fun answered(event: EventId) = change { it.copy(asked = it.asked + event) }
+    override fun answered(day: EventDay, asksNextTime: Boolean) =
+        change { it.copy(asked = it.asked.with(day, asksNextTime)) }
 
-    override fun askAgain(event: EventId) = change { it.copy(asked = it.asked - event) }
+    override fun askAgain(day: EventDay) = change { it.copy(asked = it.asked.without(day)) }
 
     /** To be called on every return to the app. */
     fun check() {

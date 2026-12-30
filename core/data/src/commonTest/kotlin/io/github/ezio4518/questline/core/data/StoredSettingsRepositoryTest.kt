@@ -12,8 +12,10 @@ import androidx.datastore.preferences.core.preferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import io.github.ezio4518.questline.core.model.AppSettings
+import io.github.ezio4518.questline.core.model.AskedEvents
 import io.github.ezio4518.questline.core.model.CalendarId
 import io.github.ezio4518.questline.core.model.CalendarSettings
+import io.github.ezio4518.questline.core.model.EventDay
 import io.github.ezio4518.questline.core.model.EventId
 import io.github.ezio4518.questline.core.model.HandleColor
 import io.github.ezio4518.questline.core.model.HandleSettings
@@ -33,6 +35,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -83,7 +86,10 @@ private val CHANGED = AppSettings(
         isOn = true,
         chosen = setOf(CalendarId("me/family")),
         isOffered = false,
-        asked = setOf(EventId("7"))
+        asked = AskedEvents(
+            events = setOf(EventId("7")),
+            days = setOf(EventDay(EventId("A 1/RID=2"), Instant.parse("2026-12-28T09:00:00Z")))
+        )
     ),
     mutedNotices = setOf(NoticeKind.LOCK_IN, NoticeKind.WRAP_UP)
 )
@@ -157,6 +163,7 @@ class StoredSettingsRepositoryTest {
             it[intPreferencesKey("handle_position")] = 0
             it[stringPreferencesKey("handle_side")] = "TOP"
             it[stringSetPreferencesKey("muted_notices")] = setOf("LOCK_IN", "WEATHER")
+            it[stringSetPreferencesKey("calendar_asked_days")] = setOf("7", "7 ", "monday 7")
         }
 
         val expected = AppSettings(
@@ -191,7 +198,13 @@ class StoredSettingsRepositoryTest {
 
         val keys = edit(device).asMap().keys.map { it.name }.toSet()
         assertEquals(
-            setOf("intro", "opening_counted_on", "title_model_refused_on", "calendar_asked_events"),
+            setOf(
+                "intro",
+                "opening_counted_on",
+                "title_model_refused_on",
+                "calendar_asked_events",
+                "calendar_asked_days"
+            ),
             keys
         )
         assertEquals(emptySet(), edit(shared).asMap().keys.map { it.name }.intersect(keys))
@@ -210,7 +223,7 @@ class StoredSettingsRepositoryTest {
                 val settings = repository.settings.first()
                 assertEquals(ThemeMode.LIGHT, settings.theme)
                 assertEquals(Intro.DONE, settings.intro)
-                assertEquals(setOf(EventId("7")), settings.calendar.asked)
+                assertEquals(AskedEvents(setOf(EventId("7"))), settings.calendar.asked)
             }
         }
         assertEquals(setOf("theme"), edit(shared).asMap().keys.map { it.name }.toSet())

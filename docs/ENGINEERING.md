@@ -215,7 +215,7 @@ Google's app, Outlook, ... ─► Android's calendar store ─► PhoneCalendar 
 - The user picks the calendars. At first it is the main one of each account (`IS_PRIMARY`). A calendar that is only on the phone can be picked too.
 - Lock in and Upcoming list the events of a day (`eventsOn`). They have no card and no checkbox, so nobody takes one for a task. Upcoming shows them for a week, between the heading of a day and its tasks, and says so on later days.
 - An event becomes a task only by the user's own tap. "Add prep task" makes a main task on the day of the event, with its id in `linkedEventId`. **The task then holds the title of the event**, and is synced like every other task.
-- "Turn into task?" stands at an event that `soundsLikeTask()`: nobody else is invited, and the title starts with pay, call, submit, buy or book. After any answer the id of the event is in `CalendarSettings.asked`, so nobody is asked twice.
+- "Turn into task?" stands at an event that `soundsLikeTask()`: nobody else is invited, and the title starts with pay, call, submit, buy or book. After a No, or any answer to an event that doesn't repeat, `CalendarSettings.asked` holds its id, so nobody is asked twice. After a yes to one that repeats, it holds only that day (`EventDay`), and the next day asks again. The answers stay on the device, because an event has another id on each one.
 - Events themselves are not stored, not synced and not in any log or analytics event. The one way out is a task that the user made from one.
 
 ## 7. Notifications & day lifecycle plumbing
