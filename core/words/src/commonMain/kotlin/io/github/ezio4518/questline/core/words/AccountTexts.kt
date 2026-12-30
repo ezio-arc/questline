@@ -51,9 +51,20 @@ object AccountTexts {
         "What about the tasks on this device? The backup stays either way."
     const val KEEP = "Keep them"
     const val REMOVE = "Remove them"
-    const val SIGN_OUT_AFTER_THE_END =
-        "The tasks stay on this device, because the last changes may not be in the backup. To " +
-            "remove them, sign in again first."
+
+    const val TASKS_AT_RISK = "Remove tasks for good?"
+    const val REMOVE_FOR_GOOD = "Remove for good"
+
+    /** @param count those that are not in the backup as they are here. */
+    fun tasksAtRisk(count: Int): String {
+        val lost = when (count) {
+            0 -> "The last changes on this device may not be in the backup."
+            1 -> "1 task, or your last change to it, is only on this device."
+            else -> "$count tasks, or your last changes to them, are only on this device."
+        }
+        return "Your login has ended. $lost If you remove the tasks, that is gone for good. To " +
+            "back it up first, sign in again."
+    }
 
     const val OTHER_ACCOUNT = "Another account"
     const val USE_OTHER_ACCOUNT = "Use this account"

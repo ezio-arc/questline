@@ -223,11 +223,20 @@ class Connections(
 /**
  * What leaves this device when somebody signs out and wants nothing to stay.
  *
- * @property eraseTasks says no, and does nothing, while something isn't on the server yet.
+ * @property tasksNotBackedUp how many tasks would be gone for good.
+ * @property eraseTasks says no, and does nothing, while something isn't on the server yet. Only with
+ * `evenIfOnlyHere`, the explicit wish of the user, it goes on.
  * @property disconnect comes after that. It also removes what a last look put into the inbox. It says
  * no when a token may still be here.
  */
-class DeviceEraser(val eraseTasks: suspend () -> Boolean, val disconnect: suspend () -> Boolean) {
-    constructor(connections: Connections, storage: Storage) :
-        this(storage::erase, { connections.disconnectAll() != ConnectProblem.NOT_SAVED })
+class DeviceEraser(
+    val tasksNotBackedUp: suspend () -> Int,
+    val eraseTasks: suspend (evenIfOnlyHere: Boolean) -> Boolean,
+    val disconnect: suspend () -> Boolean
+) {
+    constructor(connections: Connections, storage: Storage) : this(
+        tasksNotBackedUp = storage::tasksNotBackedUp,
+        eraseTasks = storage::erase,
+        disconnect = { connections.disconnectAll() != ConnectProblem.NOT_SAVED }
+    )
 }

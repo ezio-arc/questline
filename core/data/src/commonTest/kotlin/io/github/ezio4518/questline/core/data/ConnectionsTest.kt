@@ -283,10 +283,10 @@ class ConnectionsTest {
         device.take()
         val eraser = DeviceEraser(device.connections, storage)
 
-        assertFalse(eraser.eraseTasks(), "The server has nothing of it yet")
+        assertFalse(eraser.eraseTasks(false), "The server has nothing of it yet")
         assertEquals(1, storage.tasks.state.first().tasks.size)
         SyncEngine({ FakeSyncServer() }, storage.sync, logger).sync("me")
-        assertTrue(eraser.eraseTasks())
+        assertTrue(eraser.eraseTasks(false))
         assertTrue(eraser.disconnect())
 
         assertEquals(emptyList(), store.saved)

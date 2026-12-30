@@ -41,7 +41,10 @@ data class BackupState(
     val isRunning: Boolean = false,
     val syncedAt: Instant? = null,
     val problem: SyncProblem? = null
-)
+) {
+    /** The login has ended, and nothing can go to the server until the next one. */
+    val isOver: Boolean get() = problem == SyncProblem.SIGNED_OUT
+}
 
 /** @property userId whose sync had the [problem]. */
 internal data class SyncProgress(

@@ -42,4 +42,11 @@ class AccountScreenshotTest {
 
     @Test
     fun signingOut() = shoot(AccountWork.SIGN_OUT)
+
+    @Test
+    fun tasksAtRisk() = paparazzi.snapshot {
+        QuestlineTheme(dark = true) {
+            TasksAtRiskDialog(count = 3, onAnswer = {}, onDismiss = {})
+        }
+    }
 }

@@ -55,12 +55,14 @@ internal fun AccountRows(
         }
     }
     state.otherUser?.let { OtherAccountDialog(it, actions.onOtherUserAnswer) }
+    state.tasksAtRisk?.let {
+        TasksAtRiskDialog(it, actions.onSignOut, actions.onTasksAtRiskForget)
+    }
     when (question) {
         Question.SIGN_OUT -> SignOutDialog(
-            canRemove = !state.backup.isOver,
-            onAnswer = { remove ->
+            onAnswer = { tasks ->
                 question = null
-                actions.onSignOut(remove)
+                actions.onSignOut(tasks)
             },
             onDismiss = { question = null }
         )
@@ -76,8 +78,6 @@ internal fun AccountRows(
         null -> Unit
     }
 }
-
-private val BackupState.isOver: Boolean get() = problem == SyncProblem.SIGNED_OUT
 
 @Composable
 private fun SignIn(work: AccountWork?, onClick: () -> Unit) {
@@ -169,39 +169,6 @@ fun AccountProblem.text(): String = when (this) {
     AccountProblem.NOT_DELETED -> AccountTexts.NOT_DELETED
 }
 
-/** @param canRemove false when nobody can tell whether the backup has all of the tasks. */
-@Composable
-private fun SignOutDialog(
-    canRemove: Boolean,
-    onAnswer: (removeTasks: Boolean) -> Unit,
-    onDismiss: () -> Unit
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        confirmButton = {
-            TextButton(onClick = { onAnswer(false) }) {
-                Text(if (canRemove) AccountTexts.KEEP else AccountTexts.SIGN_OUT)
-            }
-        },
-        dismissButton = {
-            Cancel(onDismiss)
-            if (canRemove) {
-                TextButton(onClick = { onAnswer(true) }) { Text(AccountTexts.REMOVE) }
-            }
-        },
-        title = { Text(AccountTexts.SIGN_OUT) },
-        text = {
-            Text(
-                if (canRemove) {
-                    AccountTexts.SIGN_OUT_QUESTION
-                } else {
-                    AccountTexts.SIGN_OUT_AFTER_THE_END
-                }
-            )
-        }
-    )
-}
-
 @Composable
 private fun OtherAccountDialog(user: User, onAnswer: (isWanted: Boolean) -> Unit) {
     AlertDialog(
@@ -228,5 +195,5 @@ private fun DeleteDialog(onDelete: () -> Unit, onDismiss: () -> Unit) = TextDial
 )
 
 @Composable
-private fun Cancel(onClick: () -> Unit) =
+internal fun Cancel(onClick: () -> Unit) =
     TextButton(onClick = onClick) { Text(QuestlineTheme.words.cancel) }

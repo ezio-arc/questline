@@ -12,7 +12,6 @@ import io.github.ezio4518.questline.core.logging.error
 import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.sync.Account
 import io.github.ezio4518.questline.core.sync.GoogleProof
-import io.github.ezio4518.questline.core.sync.Session
 import io.github.ezio4518.questline.core.sync.SyncException
 import io.github.ezio4518.questline.core.sync.SyncOutcome
 import io.github.ezio4518.questline.core.sync.SyncProblem
@@ -32,8 +31,6 @@ private enum class AccountEvent { SIGN_IN_REFUSED, ACCOUNT_NOT_DELETED }
 
 private enum class AccountField { PROBLEM, STATUS }
 
-private const val MAX_TRIES = 3
-
 /** What the user is waiting for. */
 enum class AccountWork { SIGN_IN, SIGN_OUT, DELETE }
 
@@ -50,13 +47,18 @@ enum class AccountProblem {
     NOT_DELETED
 }
 
-/** @property otherUser the user chose this account, but the tasks here are in the backup of another. */
+/**
+ * @property otherUser the user chose this account, but the tasks here are in the backup of another.
+ * @property tasksAtRisk the user wants to remove the tasks, but so many aren't in the backup, and
+ * after the end of the login they can't get there.
+ */
 @Immutable
 data class AccountState(
     val backup: BackupState = BackupState(),
     val work: AccountWork? = null,
     val problem: AccountProblem? = null,
-    val otherUser: User? = null
+    val otherUser: User? = null,
+    val tasksAtRisk: Int? = null
 ) {
     val isBusy: Boolean get() = work != null
 }
@@ -65,7 +67,7 @@ data class AccountState(
 class AccountViewModel(
     private val account: Account,
     private val backup: Backup,
-    private val eraser: DeviceEraser,
+    eraser: DeviceEraser,
     private val quests: Quests,
     private val logger: Logger,
     private val scope: CoroutineScope,
@@ -77,10 +79,17 @@ class AccountViewModel(
 
     private val progress = MutableStateFlow(Progress())
     private val question = MutableStateFlow<Question?>(null)
+    private val tasksAtRisk = MutableStateFlow<Int?>(null)
+    private val signOut = SignOut(account, backup, eraser, quests)
 
     val state: StateFlow<AccountState?> =
-        combine(backup.state, progress, question) { backup, progress, question ->
-            AccountState(backup, progress.work, progress.problem, question?.user)
+        combine(backup.state, progress, question, tasksAtRisk) {
+                backup,
+                progress,
+                question,
+                tasks
+            ->
+            AccountState(backup, progress.work, progress.problem, question?.user, tasks)
         }.asScreenState(viewModelScope, worker)
 
     fun signIn(google: GoogleLogin) = run(AccountWork.SIGN_IN, viewModelScope) {
@@ -132,29 +141,15 @@ class AccountViewModel(
         }
     }
 
-    /** @param removeTasks only after all of them are on the server. */
-    fun signOut(google: GoogleLogin, removeTasks: Boolean) = run(AccountWork.SIGN_OUT, scope) {
-        val ended = if (removeTasks) signOutAndErase() else account.signOut()
-        if (removeTasks && ended == null) {
-            AccountProblem.NOT_REMOVED
-        } else {
-            val tokensStay = removeTasks && !eraser.disconnect()
-            if (removeTasks) quests.send(Command.OpenApp)
-            ended?.let { account.logOut(it) }
-            google.forget()
-            AccountProblem.TOKENS_STAY.takeIf { tokensStay }
-        }
+    /** After the end of the login, [TasksHere.REMOVE] only finds out what would be lost. */
+    fun signOut(google: GoogleLogin, tasks: TasksHere) = run(AccountWork.SIGN_OUT, scope) {
+        val lost = if (tasks == TasksHere.REMOVE) signOut.tasksAtRisk() else null
+        tasksAtRisk.value = lost
+        if (lost == null) signOut.run(google, tasks) else null
     }
 
-    /** What comes in after a backup, such as a task from the panel, gets a backup of its own. */
-    private suspend fun signOutAndErase(): Session? {
-        var ended: Session? = null
-        var triesLeft = MAX_TRIES
-        while (ended == null && triesLeft > 0 && backup.sync() is SyncOutcome.Done) {
-            ended = account.signOut(eraser.eraseTasks)
-            triesLeft--
-        }
-        return ended
+    fun forgetTasksAtRisk() {
+        tasksAtRisk.value = null
     }
 
     fun deleteAccount(google: GoogleLogin) = run(AccountWork.DELETE, scope) {

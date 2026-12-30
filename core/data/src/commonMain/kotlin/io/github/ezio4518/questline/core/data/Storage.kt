@@ -66,12 +66,29 @@ class Storage internal constructor(
     }
 
     /**
+     * How many tasks the server doesn't have as they are here. One that was only changed since the
+     * last backup counts too.
+     */
+    suspend fun tasksNotBackedUp(): Int {
+        val changed = sync.changes().mapNotNull { row ->
+            when (row.key.kind) {
+                TASK -> row.key.id
+                CHECKLIST_ITEM, PUSH_EVENT -> (row.body[TASK_ID] as? JsonPrimitive)?.content
+                else -> null
+            }
+        }.toSet()
+        return allTasks().count { it.id.value in changed }
+    }
+
+    /**
      * Removes every task and every item of the inbox from this phone. The settings stay.
      *
+     * @param evenIfOnlyHere the user knows that some of it is on no server, and wants it gone.
      * @return false when the server doesn't have all of it yet. Then nothing was removed.
      */
-    suspend fun erase(): Boolean = database.withWriteTransaction {
-        if (sync.changes().any { it.key.kind != SETTINGS }) return@withWriteTransaction false
+    suspend fun erase(evenIfOnlyHere: Boolean = false): Boolean = database.withWriteTransaction {
+        val isSafe = sync.changes().none { it.key.kind != SETTINGS }
+        if (!isSafe && !evenIfOnlyHere) return@withWriteTransaction false
         database.syncDao().deleteBases()
         with(database.eraseDao()) {
             // Children first, because of the foreign keys.

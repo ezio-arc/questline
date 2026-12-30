@@ -32,6 +32,7 @@ fun SettingsRoute(
             onSignIn = { accountViewModel.signIn(google) },
             onBackUp = accountViewModel::backUp,
             onSignOut = { accountViewModel.signOut(google, it) },
+            onTasksAtRiskForget = accountViewModel::forgetTasksAtRisk,
             onDelete = { accountViewModel.deleteAccount(google) },
             onOtherUserAnswer = accountViewModel::answerOtherUser
         )

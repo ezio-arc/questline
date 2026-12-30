@@ -305,6 +305,7 @@ Day (boundary up to the wake time or 12:00, whichever is earlier; wake, sleep, M
 AC:
 - [ ] Sign-in on new phone restores tasks, settings, push history.
 - [ ] Delete account removes all data on the server + signs out, with typed confirmation. The tasks on the phone stay.
+- [ ] Sign out can remove the tasks from the device. After the login has ended, a second question says how many are only there and gone for good. "Keep them" stands out.
 
 **Not in V1:** GitHub, Jira, Gmail, habits, Health Connect, notes, widgets, focus timer, timeline, AI planning, sharing/teams, iOS (→ V1.5, §14a), web, non-English.
 

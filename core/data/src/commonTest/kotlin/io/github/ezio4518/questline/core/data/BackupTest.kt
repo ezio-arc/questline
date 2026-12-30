@@ -456,6 +456,23 @@ class BackupTest {
         assertEquals(emptyList(), phone.tasks())
     }
 
+    @Test
+    fun theUserCanEraseWhatIsOnlyHere() = runTest {
+        val phone = Phone(backgroundScope)
+        val visa = phone.add("Visa")
+        phone.add("Gym")
+        phone.backup.sync()
+        assertEquals(0, phone.storage.tasksNotBackedUp())
+
+        phone.quests.send(Command.AddItem(visa, "Photos"))
+        phone.quests.send(Command.Edit(visa) { it.copy(notes = "Bring photos") })
+        phone.add("From the panel")
+        assertEquals(2, phone.storage.tasksNotBackedUp())
+
+        assertTrue(phone.storage.erase(evenIfOnlyHere = true))
+        assertEquals(emptyList(), phone.tasks())
+    }
+
     // The database works on real threads, which the virtual time of runTest doesn't wait for.
     @Test
     fun onlyOwnChangesAskForASync() = runBlocking {

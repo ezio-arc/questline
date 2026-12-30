@@ -33,6 +33,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -99,8 +100,9 @@ class AccountViewModelTest {
     }
 
     private val eraser = DeviceEraser(
-        eraseTasks = {
-            val isEmptied = unsent == 0
+        tasksNotBackedUp = { unsent },
+        eraseTasks = { evenIfOnlyHere ->
+            val isEmptied = unsent == 0 || evenIfOnlyHere
             if (isEmptied) erased++ else unsent--
             isEmptied
         },
@@ -250,14 +252,14 @@ class AccountViewModelTest {
         val model = signedIn()
 
         server.problem = SyncProblem.OFFLINE
-        model.signOut(proof, removeTasks = true)
+        model.signOut(proof, TasksHere.REMOVE)
         runCurrent()
         assertEquals(AccountProblem.NOT_REMOVED, model.now.problem)
         assertEquals(0, erased + disconnected + forgotten)
         assertNotNull(sessions.saved)
 
         server.problem = null
-        model.signOut(proof, removeTasks = true)
+        model.signOut(proof, TasksHere.REMOVE)
         runCurrent()
         assertEquals(listOf(1, 1, 1), listOf(erased, disconnected, forgotten))
         assertNull(sessions.saved)
@@ -268,7 +270,7 @@ class AccountViewModelTest {
         val model = signedIn()
         canDisconnect = false
 
-        model.signOut(proof, removeTasks = true)
+        model.signOut(proof, TasksHere.REMOVE)
         runCurrent()
 
         assertEquals(AccountProblem.TOKENS_STAY, model.now.problem)
@@ -281,7 +283,7 @@ class AccountViewModelTest {
         val pulls = server.pulls
         unsent = 1
 
-        model.signOut(proof, removeTasks = true)
+        model.signOut(proof, TasksHere.REMOVE)
         runCurrent()
 
         assertEquals(2, server.pulls - pulls)
@@ -294,7 +296,7 @@ class AccountViewModelTest {
         val model = signedIn()
         unsent = Int.MAX_VALUE
 
-        model.signOut(proof, removeTasks = true)
+        model.signOut(proof, TasksHere.REMOVE)
         runCurrent()
 
         assertEquals(0, erased + disconnected)
@@ -307,7 +309,7 @@ class AccountViewModelTest {
         val model = signedIn()
         val answer = CompletableDeferred<Unit>().also { logout = it }
 
-        model.signOut(proof, removeTasks = false)
+        model.signOut(proof, TasksHere.KEEP)
         runCurrent()
         assertEquals(AccountWork.SIGN_OUT, model.now.work)
         assertEquals(0, forgotten)
@@ -322,7 +324,7 @@ class AccountViewModelTest {
     fun anOldProblemIsGoneAfterTheNextBackup() = runTest(main) {
         val model = signedIn()
         server.problem = SyncProblem.OFFLINE
-        model.signOut(proof, removeTasks = true)
+        model.signOut(proof, TasksHere.REMOVE)
         runCurrent()
         server.problem = null
 
@@ -337,7 +339,7 @@ class AccountViewModelTest {
         val model = signedIn()
         server.problem = SyncProblem.OFFLINE
 
-        model.signOut(proof, removeTasks = false)
+        model.signOut(proof, TasksHere.KEEP)
         runCurrent()
 
         assertEquals(0, erased + disconnected)
@@ -368,5 +370,53 @@ class AccountViewModelTest {
         assertNull(problemAfterDelete())
         assertNull(sessions.saved)
         assertEquals(1, forgotten)
+    }
+
+    /** The server refuses the old login at the next request, whatever that one is for. */
+    private fun TestScope.withEndedLogin(): AccountViewModel = signedIn().also {
+        clock.instant += 1.days
+        status = HttpStatusCode.BadRequest
+        it.deleteAccount(proof)
+        runCurrent()
+        assertEquals(true, it.now.backup.isOver)
+    }
+
+    @Test
+    fun afterTheEndOfTheLoginTasksAreOnlyRemovedWithASecondYes() = runTest(main) {
+        val model = withEndedLogin()
+        unsent = 3
+
+        model.signOut(proof, TasksHere.REMOVE)
+        runCurrent()
+        assertEquals(3, model.now.tasksAtRisk)
+        assertEquals(0, erased + disconnected + forgotten)
+        assertNotNull(sessions.saved)
+
+        model.forgetTasksAtRisk()
+        runCurrent()
+        assertNull(model.now.tasksAtRisk)
+
+        model.signOut(proof, TasksHere.REMOVE)
+        runCurrent()
+        model.signOut(proof, TasksHere.REMOVE_FOR_GOOD)
+        runCurrent()
+        assertNull(model.now.tasksAtRisk)
+        assertEquals(listOf(1, 1, 1), listOf(erased, disconnected, forgotten))
+        assertNull(sessions.saved)
+    }
+
+    @Test
+    fun afterTheEndOfTheLoginTheTasksCanStay() = runTest(main) {
+        val model = withEndedLogin()
+        unsent = 3
+        model.signOut(proof, TasksHere.REMOVE)
+        runCurrent()
+
+        model.signOut(proof, TasksHere.KEEP)
+        runCurrent()
+
+        assertNull(model.now.tasksAtRisk)
+        assertEquals(0, erased + disconnected)
+        assertNull(sessions.saved)
     }
 }

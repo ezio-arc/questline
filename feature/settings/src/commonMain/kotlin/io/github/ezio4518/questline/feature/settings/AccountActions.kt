@@ -4,7 +4,8 @@ package io.github.ezio4518.questline.feature.settings
 class AccountActions(
     val onSignIn: () -> Unit = {},
     val onBackUp: () -> Unit = {},
-    val onSignOut: (removeTasks: Boolean) -> Unit = {},
+    val onSignOut: (TasksHere) -> Unit = {},
+    val onTasksAtRiskForget: () -> Unit = {},
     val onDelete: () -> Unit = {},
     val onOtherUserAnswer: (isWanted: Boolean) -> Unit = {}
 )
