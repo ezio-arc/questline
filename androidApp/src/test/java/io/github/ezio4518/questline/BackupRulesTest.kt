@@ -15,6 +15,7 @@ class BackupRulesTest {
         "connections.xml",
         "posthog-android-${PostHogProject.TOKEN}.xml",
         "CLARITY_SHARED_PREFERENCES.xml",
+        "com.google.firebase.crashlytics.xml",
         "profiling"
     )
 

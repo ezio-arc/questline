@@ -9,6 +9,8 @@
         <!-- The random ids of this phone at PostHog and Clarity. With them, two phones count as one. -->
         <exclude domain="sharedpref" path="posthog-android-phc_mnnBWUM2ZafL4tf2U8rkotH8qtbAyRH4euwXqCnTknwy.xml" />
         <exclude domain="sharedpref" path="CLARITY_SHARED_PREFERENCES.xml" />
+        <!-- Crashlytics keeps the yes here and starts before the settings are read. A new phone waits for them. -->
+        <exclude domain="sharedpref" path="com.google.firebase.crashlytics.xml" />
         <!-- Crashlytics can ask Android for a copy of the memory, which holds task titles. -->
         <exclude domain="file" path="profiling" />
         <!-- The login of this phone. Two phones that share one end it for both. -->
@@ -25,6 +27,8 @@
         <!-- The random ids of this phone at PostHog and Clarity. With them, two phones count as one. -->
         <exclude domain="sharedpref" path="posthog-android-phc_mnnBWUM2ZafL4tf2U8rkotH8qtbAyRH4euwXqCnTknwy.xml" />
         <exclude domain="sharedpref" path="CLARITY_SHARED_PREFERENCES.xml" />
+        <!-- Crashlytics keeps the yes here and starts before the settings are read. A new phone waits for them. -->
+        <exclude domain="sharedpref" path="com.google.firebase.crashlytics.xml" />
         <!-- Crashlytics can ask Android for a copy of the memory, which holds task titles. -->
         <exclude domain="file" path="profiling" />
         <!-- The login of this phone. Two phones that share one end it for both. -->
