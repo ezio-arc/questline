@@ -28,6 +28,7 @@ import io.github.ezio4518.questline.core.data.Surface
 import io.github.ezio4518.questline.core.data.WHILE_LOOKING
 import io.github.ezio4518.questline.core.model.AppSettings
 import io.github.ezio4518.questline.core.model.TaskId
+import io.github.ezio4518.questline.core.notices.DeviceClock
 import io.github.ezio4518.questline.core.notices.NoticeEngine
 import io.github.ezio4518.questline.core.rules.TitleWriter
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
@@ -61,6 +62,7 @@ class PanelService : Service() {
     private val notices: NoticeEngine by inject()
     private val stops: RemoteStops by inject()
     private val titles: TitleWriter by inject()
+    private val deviceClock: DeviceClock by inject()
     private val appScope: CoroutineScope by inject()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val guard by lazy {
@@ -136,6 +138,7 @@ class PanelService : Service() {
             overlayContext(),
             onOpen = {
                 isOpen = true
+                deviceClock.check()
                 visit.open()
                 following?.cancel()
                 following = scope.launch {
@@ -162,8 +165,9 @@ class PanelService : Service() {
             onBack = { windows.state.goBack(prompts.prompt.value, prompts::answer) }
         ) {
             val current by settings.settings.collectAsStateWithLifecycle(null)
+            val clock by deviceClock.style.collectAsStateWithLifecycle()
             current?.let {
-                QuestlineTheme(it, titles) {
+                QuestlineTheme(it, clock, titles) {
                     PanelRoute(
                         state = windows.state,
                         side = it.panel.handle.side,

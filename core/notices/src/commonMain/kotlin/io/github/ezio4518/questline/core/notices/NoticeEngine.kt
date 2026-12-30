@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -53,9 +54,12 @@ class NoticeEngine(
     /** For as long as the app runs, every change sets the alarm again. */
     fun startIn(scope: CoroutineScope) {
         scope.launch {
-            combine(quests.snapshots, settings.settings, calendar) { snapshot, settings, calendar ->
-                val wishes = settings.run { Triple(mutedNotices, panel.isOn, wording) }
-                Triple(snapshot.state, wishes, calendar)
+            val wishes = settings.settings.map {
+                Triple(it.mutedNotices, it.panel.isOn, it.wording)
+            }
+            val state = quests.snapshots.map { it.state }
+            combine(state, wishes, calendar, phone.clock.style) { state, wishes, calendar, style ->
+                listOf(state, wishes, calendar, style)
             }.distinctUntilChanged().collect { tick() }
         }
     }
@@ -153,7 +157,7 @@ class NoticeEngine(
     ): NoticeLog {
         val (new, old) = open.partition { log.hasWaitedFor(it) || log.isUnsaidMeeting(it) }
         for (planned in old) {
-            phone.notifier.refresh(settings.wording.words.card(planned.notice))
+            phone.notifier.refresh(settings.card(planned.notice, phone))
         }
         val late = new.filter(log::hasWaitedFor)
         if (late.isNotEmpty()) reports.due(late.size, late = now.instant - late.first().at)
@@ -202,7 +206,7 @@ class NoticeEngine(
         var after = log
         val sent = allowed.sortedByDescending { it is Notice.Reminder }.filter { notice ->
             val isSilent = after.isQuiet(notice, now.instant, openReminders)
-            val isShown = phone.notifier.show(settings.wording.words.card(notice), isSilent)
+            val isShown = phone.notifier.show(settings.card(notice, phone), isSilent)
             if (isShown && !isSilent) {
                 after = after.copy(lastSound = now.instant, soundOf = notice.key)
             }
@@ -221,6 +225,9 @@ private val PANEL = Notice.PanelStopped().key
 private val List<Planned>.keys: Set<String> get() = map { it.notice.key }.toSet()
 
 private val Now.panelId: String get() = "$PANEL $today"
+
+private fun AppSettings.card(notice: Notice, phone: PhoneOutlets) =
+    wording.words.card(notice, phone.clock.style.value)
 
 /** Who turned the panel off has nothing to fix. */
 private val AppSettings.wantsPanelNotice: Boolean

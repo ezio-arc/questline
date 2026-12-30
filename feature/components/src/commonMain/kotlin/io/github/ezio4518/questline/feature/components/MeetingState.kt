@@ -10,28 +10,26 @@ import io.github.ezio4518.questline.core.rules.Now
 import io.github.ezio4518.questline.core.rules.eventsOn
 import io.github.ezio4518.questline.core.rules.soundsLikeTask
 import io.github.ezio4518.questline.core.words.CalendarTexts
-import io.github.ezio4518.questline.core.words.eventTimeText
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
-import kotlinx.datetime.toLocalDateTime
 
 /**
  * One event on one day.
  *
- * @property detail its time, and whether the user has to be there.
  * @property asksForTask whether to offer to turn it into a task.
  */
 @Immutable
 data class MeetingState(
     val link: EventLink,
-    val date: LocalDate,
+    val hours: EventHours,
     val title: String,
-    val detail: String,
     val isOptional: Boolean = false,
     val asksForTask: Boolean = false,
     val repeats: Boolean = false
-)
+) {
+    val date: LocalDate get() = hours.day
+}
 
 /** What can be done with an event. The event itself stays as it is in the calendar. */
 @Immutable
@@ -54,19 +52,8 @@ fun CalendarSnapshot.meetingsOn(date: LocalDate, now: Now): List<MeetingState>? 
 
 val EventItem.shownTitle: String get() = title.ifBlank { CalendarTexts.NO_TITLE }
 
-/** The part of the event that is on [date], and whether the user has to be there. */
-fun EventItem.detailOn(date: LocalDate, zone: TimeZone): String {
-    val times = when (val time = time) {
-        is EventTime.Timed ->
-            eventTimeText(time.start.toLocalDateTime(zone), time.end.toLocalDateTime(zone), date)
-
-        is EventTime.AllDay -> CalendarTexts.ALL_DAY
-    }
-    return if (optional) "$times · ${CalendarTexts.OPTIONAL}" else times
-}
-
 private fun EventItem.toMeetingState(date: LocalDate, zone: TimeZone) =
-    MeetingState(link, date, shownTitle, detailOn(date, zone), optional, repeats = repeats)
+    MeetingState(link, EventHours(time, date, zone), shownTitle, optional, repeats = repeats)
 
 private val EventItem.link: EventLink
     get() = when (val time = time) {

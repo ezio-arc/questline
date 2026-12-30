@@ -9,6 +9,7 @@ import io.github.ezio4518.questline.core.rules.toNewTask
 import io.github.ezio4518.questline.core.testing.FakeClock
 import io.github.ezio4518.questline.core.testing.InMemoryTaskRepository
 import io.github.ezio4518.questline.core.testing.testQuests
+import io.github.ezio4518.questline.core.words.ClockStyle
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.time.Duration.Companion.days
@@ -193,6 +194,16 @@ class NoticeEngineTest {
         ringAt("19:00")
         send(Command.Edit(gym) { it.copy(title = "Swim") })
         assertEquals("Swim, now. | Side Quest · 7:00 pm", phone.shown.values.single().line)
+        assertEquals(1, phone.said.size)
+    }
+
+    @Test
+    fun aReminderOnTheScreenFollowsTheClockOfThePhone() = runEngine {
+        add("Gym 7pm")
+        ringAt("19:00")
+        phone.style.value = ClockStyle.HOURS_24
+        runCurrent()
+        assertEquals("Gym, now. | Side Quest · 19:00", phone.shown.values.single().line)
         assertEquals(1, phone.said.size)
     }
 

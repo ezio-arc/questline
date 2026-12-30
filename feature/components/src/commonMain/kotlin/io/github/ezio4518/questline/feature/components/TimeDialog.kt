@@ -12,16 +12,18 @@ import androidx.compose.material3.TimeInput
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
+import io.github.ezio4518.questline.core.words.ClockStyle
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.Spacing
 import kotlinx.datetime.LocalTime
 
 /**
- * A clock to pick a time of the day. All times in the app are written with am and pm.
+ * A clock to pick a time of the day.
  *
  * @param onRemove for a time that can also be none.
  * @param message says which times are not possible.
@@ -38,7 +40,9 @@ fun TimeDialog(
     message: String? = null
 ) {
     val words = QuestlineTheme.words
-    val picker = rememberTimePickerState(time.hour, time.minute, is24Hour = false)
+    val is24Hour = QuestlineTheme.clock == ClockStyle.HOURS_24
+    // The picker keeps the style that it starts with.
+    val picker = key(is24Hour) { rememberTimePickerState(time.hour, time.minute, is24Hour) }
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = {

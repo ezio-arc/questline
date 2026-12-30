@@ -24,11 +24,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.ezio4518.questline.core.model.EventId
 import io.github.ezio4518.questline.core.model.EventLink
+import io.github.ezio4518.questline.core.model.EventTime
 import io.github.ezio4518.questline.core.words.CalendarTexts
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.Spacing
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 
 private val ANSWERS = listOf(CalendarTexts.MAKE_TASK to true, CalendarTexts.NO_TASK to false)
 
@@ -62,7 +65,7 @@ fun MeetingRow(meeting: MeetingState, actions: MeetingActions, modifier: Modifie
                 style = MaterialTheme.typography.bodyMedium
             )
             Text(
-                text = meeting.detail,
+                text = meeting.hours.text(meeting.isOptional, QuestlineTheme.clock),
                 color = colors.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall
             )
@@ -98,10 +101,10 @@ fun MeetingRow(meeting: MeetingState, actions: MeetingActions, modifier: Modifie
 @Composable
 private fun MeetingRowPreview() {
     val start = Instant.parse("2026-12-24T14:00:00Z")
-    val link = EventLink(EventId("1"), start, start)
+    val end = start + 45.minutes
+    val link = EventLink(EventId("1"), start, end)
+    val hours = EventHours(EventTime.Timed(start, end), LocalDate(2026, 12, 24), TimeZone.UTC)
     QuestlineTheme {
-        val meeting =
-            MeetingState(link, LocalDate(2026, 12, 24), "Design review", "2:00 – 2:45 pm")
-        MeetingRow(meeting, MeetingActions())
+        MeetingRow(MeetingState(link, hours, "Design review"), MeetingActions())
     }
 }

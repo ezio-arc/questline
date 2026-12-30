@@ -6,24 +6,34 @@ import kotlinx.datetime.LocalTime
 private const val NOON = 12
 private const val MINUTES_PER_HOUR = 60
 
-/** `7:00 pm`. */
-fun LocalTime.text(): String = "${clock()} ${half()}"
+/** How the device writes the times of a day. */
+enum class ClockStyle { HOURS_12, HOURS_24 }
+
+/** `7:00 pm` or `19:00`. */
+fun LocalTime.text(style: ClockStyle): String = when (style) {
+    ClockStyle.HOURS_12 -> "${clock()} ${half()}"
+    ClockStyle.HOURS_24 -> "${hour.twoDigits()}:${minute.twoDigits()}"
+}
 
 /**
  * `2:00 – 2:45 pm`, and `11:30 am – 12:15 pm` when the halves of the day differ. An [end] before
- * [start] is on the next day, so it names both halves too.
+ * [start] is on the next day, so it names both halves too. With 24 hours it is `14:00 – 14:45`.
  */
-fun timeRangeText(start: LocalTime, end: LocalTime): String {
-    val from = if (start.half() == end.half() && start <= end) start.clock() else start.text()
-    return "$from – ${end.text()}"
+fun timeRangeText(start: LocalTime, end: LocalTime, style: ClockStyle): String {
+    val saysHalfOnce =
+        style == ClockStyle.HOURS_12 && start.half() == end.half() && start <= end
+    val from = if (saysHalfOnce) start.clock() else start.text(style)
+    return "$from – ${end.text(style)}"
 }
 
 private fun LocalTime.clock(): String {
     val shown = if (hour % NOON == 0) NOON else hour % NOON
-    return "$shown:${minute.toString().padStart(2, '0')}"
+    return "$shown:${minute.twoDigits()}"
 }
 
 private fun LocalTime.half(): String = if (hour < NOON) "am" else "pm"
+
+private fun Int.twoDigits() = toString().padStart(2, '0')
 
 /** `45m`, `1h` or `3h 25m`. */
 fun minutesText(minutes: Int): String {

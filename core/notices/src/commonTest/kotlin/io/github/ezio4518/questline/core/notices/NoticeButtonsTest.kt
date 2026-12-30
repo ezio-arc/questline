@@ -9,6 +9,7 @@ import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.Tier
 import io.github.ezio4518.questline.core.model.WordingMode
 import io.github.ezio4518.questline.core.rules.Notice
+import io.github.ezio4518.questline.core.words.ClockStyle
 import io.github.ezio4518.questline.core.words.words
 import kotlin.test.Test
 import kotlin.test.assertContains
@@ -46,7 +47,7 @@ class NoticeButtonsTest {
     fun theSystemKnowsAllButtonsBeforeTheFirstNotice() {
         assertEquals(NoticeKind.entries.toSet(), notices.map { it.kind }.toSet())
         for (mode in WordingMode.entries) {
-            for (buttons in notices.map { mode.words.card(it).buttons }) {
+            for (buttons in notices.map { mode.words.card(it, ClockStyle.HOURS_12).buttons }) {
                 if (buttons.isNotEmpty()) assertContains(noticeButtonSets, buttons)
             }
         }

@@ -105,7 +105,8 @@ class UpcomingViewModelTest {
         val quests = testQuests(InMemoryTaskRepository(), backgroundScope, clock)
         val mine = event("Call mum", "2026-12-25T10:00:00Z", "2026-12-25T11:00:00Z")
         val copy = mine.copy(id = EventId("2"), calendarId = CalendarId("work"))
-        val calendar = flowOf(CalendarSnapshot.Connected(listOf(mine, copy), AskedEvents(setOf(copy.id))))
+        val calendar =
+            flowOf(CalendarSnapshot.Connected(listOf(mine, copy), AskedEvents(setOf(copy.id))))
         val viewModel = UpcomingViewModel(quests, calendar, main)
         backgroundScope.launch { viewModel.state.collect() }
         runCurrent()

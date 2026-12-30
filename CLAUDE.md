@@ -220,6 +220,7 @@ AC:
 Layout top→bottom: date + greeting · all-day banner · Up Next chip · progress ring + free-time line · Main Quest · divider · Side Quest · "W's today" fold · sticky quick-add.
 - Up Next: next timed event within 12h; countdown under 60 min; "Now" while running. An event marked as free never hides a busy one. While a long block runs, the next event takes over an hour before it starts.
 - The meetings of a day go from day boundary to day boundary, so one at 1am belongs to the evening before.
+- Times are written the way the device is set, here and everywhere else: `2:00 – 2:45 pm` or `14:00 – 14:45`. The time dialog follows too. Quick add understands both forms on every device.
 - Free time = wake→sleep minus timed events, rounded to 5 min. Hidden if no calendar.
 - Main Quest >5: inline "Main Quest is stacked. Cut one?" — never blocks.
 
@@ -429,7 +430,7 @@ Max 6/day by default; each type toggleable. Quiet hours = sleep→wake (except e
 | Lock in nudge | Wake + 30 min if not done | On | 3 main quests today, 2 meetings. lock in? | Open | Default |
 | Wrap-up nudge | Sleep − 1h if not done | On | 4 W's today. 2 left, wrap up? | Open | Default |
 | Final Boss alert | Task hits 3rd push at rollover | On | "submit form" is the final boss. decide today. | Open | Default |
-| Event heads-up | 10 min before event. For one in the night: at the wake time, if it is still ahead. Doesn't count towards the 6 | Off | Standup at 9:00 am. Starts soon | Open in Calendar | Default |
+| Event heads-up | 10 min before event. For one in the night: at the wake time, if it is still ahead. Doesn't count towards the 6 | Off | Standup at 9:00 am (or 09:00). Starts soon | Open in Calendar | Default |
 | Calendar expired | Permission taken away | On, 1/24h | Calendar needs reconnecting | Reconnect | Default |
 | Panel stopped | System killed panel | On, 1/24h | Panel got switched off by your phone. Fix it? | Fix | Low |
 

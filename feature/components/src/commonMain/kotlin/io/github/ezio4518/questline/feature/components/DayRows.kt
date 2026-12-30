@@ -33,7 +33,7 @@ fun DayRows(
         for (time in DayTime.entries) {
             ValueRow(
                 title = texts.of(time),
-                value = settings.of(time).text(),
+                value = settings.of(time).text(QuestlineTheme.clock),
                 onClick = { editing = time },
                 detail = texts.dayBoundaryDetail.takeIf { time == DayTime.BOUNDARY }
             )

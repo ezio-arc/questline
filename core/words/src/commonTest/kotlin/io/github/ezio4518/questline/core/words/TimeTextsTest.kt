@@ -2,6 +2,8 @@ package io.github.ezio4518.questline.core.words
 
 import io.github.ezio4518.questline.core.model.RepeatRule
 import io.github.ezio4518.questline.core.rules.AppDay
+import io.github.ezio4518.questline.core.words.ClockStyle.HOURS_12
+import io.github.ezio4518.questline.core.words.ClockStyle.HOURS_24
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -17,16 +19,20 @@ import kotlinx.datetime.atTime
 class TimeTextsTest {
     @Test
     fun midnightAndNoonAreTwelve() {
-        assertEquals("12:05 am", LocalTime(0, 5).text())
-        assertEquals("12:00 pm", LocalTime(12, 0).text())
-        assertEquals("7:30 pm", LocalTime(19, 30).text())
+        assertEquals("12:05 am", LocalTime(0, 5).text(HOURS_12))
+        assertEquals("12:00 pm", LocalTime(12, 0).text(HOURS_12))
+        assertEquals("7:30 pm", LocalTime(19, 30).text(HOURS_12))
     }
 
     @Test
     fun aRangeSaysAmOrPmOnce() {
-        assertEquals("2:00 – 2:45 pm", timeRangeText(LocalTime(14, 0), LocalTime(14, 45)))
-        assertEquals("11:30 am – 12:15 pm", timeRangeText(LocalTime(11, 30), LocalTime(12, 15)))
-        assertEquals("2:00 pm – 1:00 pm", timeRangeText(LocalTime(14, 0), LocalTime(13, 0)))
+        val two = LocalTime(14, 0)
+        assertEquals("2:00 – 2:45 pm", timeRangeText(two, LocalTime(14, 45), HOURS_12))
+        assertEquals(
+            "11:30 am – 12:15 pm",
+            timeRangeText(LocalTime(11, 30), LocalTime(12, 15), HOURS_12)
+        )
+        assertEquals("2:00 pm – 1:00 pm", timeRangeText(two, LocalTime(13, 0), HOURS_12))
     }
 
     @Test
@@ -35,28 +41,56 @@ class TimeTextsTest {
         val saturday = LocalDate(2026, 12, 26)
         val start = friday.atTime(22, 0)
         val end = saturday.atTime(6, 0)
-        assertEquals("10:00 pm – Sat 6:00 am", eventTimeText(start, end, friday))
-        assertEquals("Until 6:00 am", eventTimeText(start, end, saturday))
-        assertEquals("Until Sat 6:00 am", eventTimeText(start.date(24), end, friday))
-        assertEquals("10:00 pm – 12:00 am", eventTimeText(start, saturday.atTime(0, 0), friday))
-        assertEquals("Until 12:00 am", eventTimeText(start.date(24), saturday.atTime(0, 0), friday))
-        assertEquals("10:00 – 11:00 pm", eventTimeText(start, friday.atTime(23, 0), friday))
+        assertEquals("10:00 pm – Sat 6:00 am", timesOn(friday, start, end))
+        assertEquals("Until 6:00 am", timesOn(saturday, start, end))
+        assertEquals("Until Sat 6:00 am", timesOn(friday, start.date(24), end))
+        assertEquals("10:00 pm – 12:00 am", timesOn(friday, start, saturday.atTime(0, 0)))
+        assertEquals("Until 12:00 am", timesOn(friday, start.date(24), saturday.atTime(0, 0)))
+        assertEquals("10:00 – 11:00 pm", timesOn(friday, start, friday.atTime(23, 0)))
         assertEquals(
             "Sat 1:00 – 2:00 am",
-            eventTimeText(saturday.atTime(1, 0), saturday.atTime(2, 0), friday)
+            timesOn(friday, saturday.atTime(1, 0), saturday.atTime(2, 0))
         )
     }
 
     @Test
     fun aReminderInTheNightNamesItsRealDay() {
         val friday = AppDay(LocalDate(2026, 12, 25), startsAt = LocalTime(4, 0))
-        assertEquals("Sat 12:00 am", LocalTime(0, 0).textOn(friday))
-        assertEquals("Sat 3:59 am", LocalTime(3, 59).textOn(friday))
-        assertEquals("4:00 am", LocalTime(4, 0).textOn(friday))
-        assertEquals("7:00 pm", LocalTime(19, 0).textOn(friday))
-        assertEquals("3:00 am", LocalTime(3, 0).textOn(friday.copy(startsAt = LocalTime(2, 0))))
-        assertEquals("3:00 am", LocalTime(3, 0).textOn(null))
+        assertEquals("Sat 12:00 am", LocalTime(0, 0).textOn(friday, HOURS_12))
+        assertEquals("Sat 3:59 am", LocalTime(3, 59).textOn(friday, HOURS_12))
+        assertEquals("4:00 am", LocalTime(4, 0).textOn(friday, HOURS_12))
+        assertEquals("7:00 pm", LocalTime(19, 0).textOn(friday, HOURS_12))
+        val earlier = friday.copy(startsAt = LocalTime(2, 0))
+        assertEquals("3:00 am", LocalTime(3, 0).textOn(earlier, HOURS_12))
+        assertEquals("3:00 am", LocalTime(3, 0).textOn(null, HOURS_12))
     }
+
+    @Test
+    fun with24HoursNothingSaysAmOrPm() {
+        val friday = LocalDate(2026, 12, 25)
+        val saturday = LocalDate(2026, 12, 26)
+        val start = friday.atTime(22, 0)
+        assertEquals("00:05", LocalTime(0, 5).text(HOURS_24))
+        assertEquals("19:30", LocalTime(19, 30).text(HOURS_24))
+        assertEquals("09:00 – 09:45", timeRangeText(LocalTime(9, 0), LocalTime(9, 45), HOURS_24))
+        assertEquals(
+            "22:00 – Sat 06:00",
+            eventTimeText(start, saturday.atTime(6, 0), friday, HOURS_24)
+        )
+        assertEquals(
+            "Sat 03:00",
+            LocalTime(3, 0).textOn(AppDay(friday, startsAt = LocalTime(4, 0)), HOURS_24)
+        )
+        assertEquals("Standup at 19:30", standupAt(LocalTime(19, 30), HOURS_24))
+        assertEquals("Standup at 7:30 pm", standupAt(LocalTime(19, 30), HOURS_12))
+        assertEquals("Backed up today, 22:00", backedUpText(start, friday, HOURS_24))
+    }
+
+    private fun timesOn(day: LocalDate, start: LocalDateTime, end: LocalDateTime) =
+        eventTimeText(start, end, day, HOURS_12)
+
+    private fun standupAt(start: LocalTime, style: ClockStyle) =
+        GenZWords.notices.eventSoon("Standup", start, style)
 
     private fun LocalDateTime.date(day: Int) = LocalDate(2026, 12, day).atTime(time)
 
