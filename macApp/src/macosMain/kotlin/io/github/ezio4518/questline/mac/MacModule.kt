@@ -43,6 +43,7 @@ import io.github.ezio4518.questline.core.sync.SessionStore
 import io.github.ezio4518.questline.core.sync.Supabase
 import io.github.ezio4518.questline.core.sync.SupabaseSyncClient
 import io.github.ezio4518.questline.core.sync.SyncEngine
+import io.github.ezio4518.questline.core.sync.nameOfSession
 import io.github.ezio4518.questline.core.sync.questlineServer
 import io.github.ezio4518.questline.feature.details.DetailsViewModel
 import io.github.ezio4518.questline.feature.inbox.InboxViewModel
@@ -86,8 +87,8 @@ internal val macModule = module {
     single { get<Storage>().inbox }
     single { ExportSource(get(), get()) }
     single { Quests(get(), get(), get(), get()) }
-    single { Supabase(questlineServer) }
-    single<SessionStore> { SessionInKeychain(get()) }
+    single { Supabase(questlineServer(isPublished)) }
+    single<SessionStore> { SessionInKeychain(get(), nameOfSession(isPublished)) }
     single { Account(get(), get()) }
     single { SyncEngine({ user -> SupabaseSyncClient(get(), get(), user) }, get(), get()) }
     single { UsageSender(version, build, "macOS", systemVersion()) }
@@ -183,6 +184,9 @@ private fun aboutApp() = AboutApp(
 private val version: String get() = info("CFBundleShortVersionString").orEmpty()
 
 private val build: Int get() = info("CFBundleVersion")?.toIntOrNull() ?: 0
+
+/** A build without a release number has the 1, see the build file of this module. */
+private val isPublished: Boolean get() = build > 1
 
 private fun info(key: String) = NSBundle.mainBundle.objectForInfoDictionaryKey(key) as? String
 

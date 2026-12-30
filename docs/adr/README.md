@@ -42,3 +42,4 @@ Why the app is built the way it is, one page for each decision. The details of t
 | 31 | [PostHog for events](0031-posthog.md) |
 | 32 | [A running app doesn't mean that the user is here](0032-who-opens-the-day.md) |
 | 33 | [LeakCanary in the debug app](0033-leakcanary.md) |
+| 34 | [A Supabase project of its own for the debug app](0034-debug-server.md) |

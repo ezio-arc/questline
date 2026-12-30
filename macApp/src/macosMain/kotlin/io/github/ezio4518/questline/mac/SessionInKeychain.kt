@@ -10,8 +10,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
-internal class SessionInKeychain(logger: Logger) : SessionStore {
-    private val item = KeychainItem(logger, account = "session")
+internal class SessionInKeychain(logger: Logger, name: String) : SessionStore {
+    private val item = KeychainItem(logger, account = name)
     private val json = Json { ignoreUnknownKeys = true }
 
     override suspend fun read(): Session? = withContext(Dispatchers.IO) {

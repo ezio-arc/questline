@@ -26,7 +26,7 @@ class StoredSessionOnPhoneTest {
     private val login =
         Session("me", "me@example.com", "access", "refresh", Instant.fromEpochSeconds(0))
 
-    private fun start() = StoredSession(context, KEY)
+    private fun start() = StoredSession(context, "session", KEY)
 
     private fun loseTheKey() =
         KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.deleteEntry(KEY)

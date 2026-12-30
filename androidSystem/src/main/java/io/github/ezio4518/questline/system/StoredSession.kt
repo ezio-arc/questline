@@ -14,26 +14,29 @@ import kotlinx.serialization.json.Json
 /** The backup rules of the app leave this file out. */
 private const val FILE = "account"
 private const val KEY = "account"
-private const val LOCKED = "locked_session"
-
-/** What an older version wrote. The first read turns it into [LOCKED]. */
-private const val OLD = "session"
 
 /** The login, encrypted. Without its key the user is signed out, and signs in again. */
 class StoredSession internal constructor(
     private val prefs: () -> SharedPreferences,
-    private val lock: TextLock
+    private val lock: TextLock,
+    name: String
 ) : SessionStore {
+    /** What an older version wrote. The first read turns it into the locked one. */
+    private val oldName = name
+    private val lockedName = "locked_$name"
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** @param key a test needs another one, because the Keystore is the same for the real app. */
-    constructor(context: Context, key: String = KEY) :
-        this({ context.getSharedPreferences(FILE, Context.MODE_PRIVATE) }, KeystoreLock(key))
+    /**
+     * @param name for the login alone, so that two servers never share one.
+     * @param key a test needs another one, because the Keystore is the same for the real app.
+     */
+    constructor(context: Context, name: String, key: String = KEY) :
+        this({ context.getSharedPreferences(FILE, Context.MODE_PRIVATE) }, KeystoreLock(key), name)
 
     override suspend fun read(): Session? = withContext(Dispatchers.IO) {
-        val old = prefs().getString(OLD, null)
+        val old = prefs().getString(oldName, null)
         try {
-            if (old != null) renew(old) else prefs().getString(LOCKED, null)?.let(::open)
+            if (old != null) renew(old) else prefs().getString(lockedName, null)?.let(::open)
         } catch (_: LockRefusedException) {
             throw SessionLockedException()
         }
@@ -62,7 +65,7 @@ class StoredSession internal constructor(
     }
 
     private fun save(locked: String?) = prefs().edit(commit = true) {
-        putString(LOCKED, locked)
-        remove(OLD)
+        putString(lockedName, locked)
+        remove(oldName)
     }
 }

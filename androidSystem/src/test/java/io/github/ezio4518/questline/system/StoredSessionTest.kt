@@ -41,7 +41,7 @@ class StoredSessionTest {
     private val prefs = FakePrefs()
     private val lock = FakeLock()
 
-    private fun start() = StoredSession({ prefs }, lock)
+    private fun start(name: String = OLD_NAME) = StoredSession({ prefs }, lock, name)
 
     private fun assertNoTokenCanBeRead() {
         assertFalse(prefs.texts.toString(), login.refreshToken in prefs.texts.toString())
@@ -53,6 +53,16 @@ class StoredSessionTest {
 
         assertEquals(login, start().read())
         assertNoTokenCanBeRead()
+    }
+
+    @Test
+    fun aLoginToAnotherServerNeitherSeesThisOneNorEndsIt() = runTest {
+        start().write(login)
+
+        assertNull(start("debug").read())
+        start("debug").write(null)
+
+        assertEquals(login, start().read())
     }
 
     @Test

@@ -206,7 +206,7 @@ Speed limits, the same way as for the phone panel: first frame below 100 ms, bel
 open macApp/build/Questline.app
 ```
 
-Its tasks are in `~/Library/Application Support/Questline`. After "Sign in with Google" they are the ones of the phone.
+Its tasks are in `~/Library/Application Support/Questline`. A build without a release number uses the debug project of Supabase, see [decision 34](../adr/0034-debug-server.md).
 
 Without a key, macOS sees a new app after each build, and asks again before it gives out the login. `tools/sign-mac.sh macApp/build/Questline.app` signs it with the key of the releases.
 

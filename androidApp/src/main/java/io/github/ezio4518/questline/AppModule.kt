@@ -40,6 +40,7 @@ import io.github.ezio4518.questline.core.sync.SessionStore
 import io.github.ezio4518.questline.core.sync.Supabase
 import io.github.ezio4518.questline.core.sync.SupabaseSyncClient
 import io.github.ezio4518.questline.core.sync.SyncEngine
+import io.github.ezio4518.questline.core.sync.nameOfSession
 import io.github.ezio4518.questline.core.sync.questlineServer
 import io.github.ezio4518.questline.feature.components.theme.hasWallpaperColors
 import io.github.ezio4518.questline.feature.details.DetailsViewModel
@@ -108,8 +109,10 @@ val appModule = module {
     single { get<Storage>().inbox }
     single { ExportSource(get(), get()) }
     single { Quests(get(), get(), get(), get()) }
-    single { Supabase(questlineServer) }
-    single<SessionStore> { StoredSession(androidContext()) }
+    single { Supabase(questlineServer(androidContext().isPublished)) }
+    single<SessionStore> {
+        StoredSession(androidContext(), nameOfSession(androidContext().isPublished))
+    }
     single { Account(get(), get()) }
     single { SyncEngine({ user -> SupabaseSyncClient(get(), get(), user) }, get(), get()) }
     single { Backup(get(), get(), get(), get(), get()) }
