@@ -66,6 +66,7 @@ class PanelFlowTest {
     fun turnOff() {
         turn(isOn = false)
         allow(isAllowed = false)
+        share(isOn = false)
     }
 
     @Test
@@ -156,6 +157,7 @@ class PanelFlowTest {
 
     @Test
     fun theAnswerOnTheScreenOfThePhoneIsCountedOnTheWayBack() {
+        share(isOn = true)
         allow(isAllowed = false)
         shell("logcat -c")
         app.waitForText(OFFER)
@@ -225,6 +227,7 @@ class PanelFlowTest {
     @Test
     fun aStopFromAfarEndsThePanelAndTakingItBackBringsItBack() {
         val stopped = (GlobalContext.get().get<StopSource>() as LocalStops).stopped
+        share(isOn = true)
         allow(isAllowed = true)
         turn(isOn = true)
         waitFor { isRunning() }
@@ -291,6 +294,10 @@ class PanelFlowTest {
         instrumentation.uiAutomation.waitForIdle(STAYS_MS, WAIT_MS)
         shell("input swipe $start $y ${screen.widthPixels / 2} $y 250")
         waitFor { app.onNodeWithText(until).isDisplayed() }
+    }
+
+    private fun share(isOn: Boolean) = runBlocking {
+        GlobalContext.get().get<SettingsRepository>().update { it.copy(shareUsage = isOn) }
     }
 
     private fun turn(
