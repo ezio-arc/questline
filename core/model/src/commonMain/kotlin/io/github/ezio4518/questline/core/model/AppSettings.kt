@@ -11,6 +11,8 @@ data class AppSettings(
     val wording: WordingMode = WordingMode.GEN_Z,
     /** Whether the app may report which features are used. Nothing goes out before the user's yes. */
     val shareUsage: Boolean = false,
+    /** What the user chose for the recordings. Only [mayRecord] tells whether one may run. */
+    val recordScreens: Boolean = false,
     val panel: PanelSettings = PanelSettings(),
     val notch: NotchSettings = NotchSettings(),
     val calendar: CalendarSettings = CalendarSettings(),
@@ -21,6 +23,9 @@ data class AppSettings(
     /** When the user last wanted no model that writes titles on this device. */
     val titleModelRefusedOn: LocalDate? = null
 ) {
+    /** The recordings are a part of the usage, so a no to that ends them too. */
+    val mayRecord: Boolean get() = shareUsage && recordScreens
+
     /** Whether the user wants to hear of a meeting before it starts. */
     val saysEvents: Boolean
         get() = calendar.isOn && NoticeKind.EVENT_SOON !in mutedNotices

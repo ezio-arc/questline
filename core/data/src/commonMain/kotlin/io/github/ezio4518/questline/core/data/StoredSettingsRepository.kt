@@ -167,6 +167,7 @@ private object Keys {
     val wallpaperColors = booleanPreferencesKey("wallpaper_colors")
     val wording = stringPreferencesKey("wording")
     val shareUsage = booleanPreferencesKey("share_usage")
+    val recordScreens = booleanPreferencesKey("record_screens")
     val intro = stringPreferencesKey("intro")
     val openingCountedOn = stringPreferencesKey("opening_counted_on")
     val titleModelRefusedOn = stringPreferencesKey("title_model_refused_on")
@@ -190,6 +191,7 @@ private fun Preferences.toModel(): AppSettings {
         wallpaperColors = this[Keys.wallpaperColors] ?: default.wallpaperColors,
         wording = WordingMode.entries.find { it.name == this[Keys.wording] } ?: default.wording,
         shareUsage = this[Keys.shareUsage] ?: default.shareUsage,
+        recordScreens = this[Keys.recordScreens] ?: default.recordScreens,
         panel = toPanelSettings(),
         notch = toNotchSettings(),
         calendar = toCalendarSettings(),
@@ -217,6 +219,7 @@ private fun MutablePreferences.save(settings: AppSettings) {
     this[Keys.wallpaperColors] = settings.wallpaperColors
     this[Keys.wording] = settings.wording.name
     this[Keys.shareUsage] = settings.shareUsage
+    this[Keys.recordScreens] = settings.recordScreens
     this[Keys.intro] = settings.intro.name
     settings.openingCountedOn?.let { this[Keys.openingCountedOn] = it.toString() }
     settings.titleModelRefusedOn?.let { this[Keys.titleModelRefusedOn] = it.toString() }

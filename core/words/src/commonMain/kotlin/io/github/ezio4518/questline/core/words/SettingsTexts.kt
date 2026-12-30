@@ -34,6 +34,10 @@ class SettingsTexts internal constructor(words: Words) {
 
     val data = "Data"
     val shareUsage = "Share anonymous usage"
+    val recordScreens = "Share recordings of the screens"
+    val recordScreensDetail =
+        "What you tap and how you move through the app, with every text and picture hidden. " +
+            "Only while you share the usage."
 
     val about = "About"
 
@@ -53,8 +57,8 @@ class SettingsTexts internal constructor(words: Words) {
         val usage = "How you use the app, such as how many tasks you finish."
         val never = "Never what is in your tasks, notes or calendar."
         return if (isPhone) {
-            "$usage Crash reports go along with it, and recordings of the screens with every " +
-                "text hidden. $never When this is off, AI on this phone writes no titles."
+            "$usage Crash reports go along with it. $never When this is off, AI on this phone " +
+                "writes no titles."
         } else {
             "$usage The Mac app sends no crash reports. $never"
         }

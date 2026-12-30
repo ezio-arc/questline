@@ -64,7 +64,7 @@ Only a build with a release number sends anything, and only while [the switch](#
 - **PostHog also tells the app what has to stop** ([flags.md](flags.md)). That question holds the random id and the time zone.
 - **Nothing links an id to the account.**
 - **The emulator counts too**, with `$is_emulator = true`. Each chart needs a filter for that.
-- **Recordings of the screens go to Microsoft Clarity**, from Android 10 on, with every text and picture hidden ([ADR 20](adr/0020-hidden-recordings.md)). Clarity also sends the time zone, the user agent, the model of the phone, the screen size, whether the developer options and USB debugging are on, how often the phone was started, where the app was installed from, and a random id that stays. By default they go out on Wi-Fi only, which is [a setting on Clarity's website](https://learn.microsoft.com/en-us/clarity/mobile-sdk/sdk-data-capture-rules).
+- **Recordings of the screens go to Microsoft Clarity**, from Android 10 on and only after a yes of their own, with every text and picture hidden ([ADR 20](adr/0020-hidden-recordings.md)). Clarity also sends the time zone, the user agent, the model of the phone, the screen size, whether the developer options and USB debugging are on, how often the phone was started, where the app was installed from, and a random id that stays. By default they go out on Wi-Fi only, which is [a setting on Clarity's website](https://learn.microsoft.com/en-us/clarity/mobile-sdk/sdk-data-capture-rules).
 - **Crashes go to Firebase Crashlytics.** A report holds the type of the error, the stack, and our last log lines without the debug ones. The message of an error is taken out, because it can repeat a task title, and so are the messages of the errors behind it. Only an `OutOfMemoryError` keeps its message, which holds sizes. Crashlytics adds the model and the state of the phone, such as free memory, and [random ids for the installation and the session](https://firebase.google.com/support/privacy).
 
 ### The switch
@@ -74,6 +74,7 @@ Only a build with a release number sends anything, and only while [the switch](#
 - **Before a yes nothing is sent**: no event, no crash report, no recording and no question about [stops](flags.md). The app starts neither PostHog nor Clarity. Firebase starts with the app, but its manifest entry keeps the collection off
 - **Who has the app already keeps the stored answer.** Without one, nobody has agreed, so it is off
 - **Crash reports go along with the switch**, on the phone. The Mac app has none, and says so
+- **Recordings have a second switch below it**, "Share recordings of the screens". It is off at first too, does nothing while the first one is off, and is only there from Android 10 on
 
 What still waits on the device when the switch goes off:
 

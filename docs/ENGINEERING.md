@@ -46,7 +46,7 @@ Where a row names a [decision](adr/README.md), the reasons and what was rejected
 | Ranking | Fractional indexing (LexoRank-style string keys) | Drag = 1 row update, syncs without reindex storms | Integer positions |
 | Analytics | **PostHog** | [Decision 31](adr/0031-posthog.md) | |
 | Feature flags | **PostHog**, only to turn a part off | [Decision 21](adr/0021-remote-stops.md) | |
-| Session replay | **Microsoft Clarity**, with every text hidden | [Decision 20](adr/0020-hidden-recordings.md) | |
+| Session replay | **Microsoft Clarity**, with every text hidden, only after a yes of its own | [Decision 20](adr/0020-hidden-recordings.md) | |
 | Crash | Firebase Crashlytics | [Decision 15](adr/0015-crash-reports.md) | |
 | CI/CD | GitHub Actions; releases by `tools/release.sh` until Google Play | Solo-dev automation; the debug app of every build can be downloaded | Bitrise |
 | Lint/format | ktlint + detekt + Compose rules | Boring consistency | — |
@@ -179,7 +179,7 @@ copied text ─ button, ⌃⌥V ─► readMessage() ─► quick-add form ─�
 
 - **Local-first**: Room is truth; UI never waits on network. Sync engine ships V1 (E8).
 - **Model**: works like a git push ([decision 17](adr/0017-sync.md)). The phone pulls, merges by field against the last synced row, and pushes. The server refuses a push from a phone that is behind. Deletes are tombstones, and `PushEvent` log is append-only (push history must survive restore per §6 F11 AC). There is one exception: when the other phone's place for a task wins, or both phones rolled the task over, this phone's own line about that rollover is really removed, because that push never happened.
-- **What syncs**: tasks, checklist, push events, closed days, settings, the inbox. **What never syncs**: the tokens for other services, calendar events, which calendars are shown, whether the panel is on, whether usage is shared, whether the first pages were seen, when the user refused the model for titles, and the last day on which an opening was counted. The text of a deleted task is removed from the server. The empty row stays for good ([decision 17](adr/0017-sync.md)).
+- **What syncs**: tasks, checklist, push events, closed days, settings, the inbox. **What never syncs**: the tokens for other services, calendar events, which calendars are shown, whether the panel is on, whether usage is shared, whether the screens are recorded, whether the first pages were seen, when the user refused the model for titles, and the last day on which an opening was counted. The text of a deleted task is removed from the server. The empty row stays for good ([decision 17](adr/0017-sync.md)).
 - **What is a change**: a row that differs from `sync_base`, its last synced version. No clock and no list of changes is needed for that.
 - **Who wins when both phones changed one field**: the phone on which the user changed that row later. So a title from 11:00 loses against one from 10:00 when the other phone also got a note at 12:00. The details:
   - The day, the tier and the place of a task have a time of their own (`placedAt`). An edit and a rollover leave it alone, so a phone that wakes up late never takes a decision back.

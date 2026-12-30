@@ -208,6 +208,15 @@ private fun DataRows(
         )
         if (SettingsGroup.USAGE in about.groups) {
             ShareUsageRow(settings.shareUsage, about.isPhone, onChange)
+            if (about.recordsScreens) {
+                SwitchRow(
+                    title = texts.recordScreens,
+                    checked = settings.mayRecord,
+                    onCheckedChange = { on -> onChange { it.copy(recordScreens = on) } },
+                    detail = texts.recordScreensDetail,
+                    enabled = settings.shareUsage
+                )
+            }
         }
     }
 }

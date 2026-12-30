@@ -69,6 +69,7 @@ private val CHANGED = AppSettings(
     wallpaperColors = false,
     wording = WordingMode.CLASSIC,
     shareUsage = true,
+    recordScreens = true,
     intro = Intro.OPEN,
     openingCountedOn = LocalDate(2026, 12, 24),
     titleModelRefusedOn = LocalDate(2026, 12, 25),
@@ -155,7 +156,10 @@ class StoredSettingsRepositoryTest {
         start { assertFalse(it.read().shareUsage) }
 
         edit(shared) { it[booleanPreferencesKey("share_usage")] = true }
-        start { assertTrue(it.read().shareUsage) }
+        start {
+            assertTrue(it.read().shareUsage)
+            assertFalse(it.read().mayRecord, "The recordings have a switch of their own")
+        }
     }
 
     @Test

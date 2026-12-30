@@ -198,5 +198,5 @@ private fun aboutApp(context: Context) = AboutApp(
     hasWallpaperColors = hasWallpaperColors,
     handleCanHide = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R,
     alarmsNeedPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
-    recordsScreens = true
+    recordsScreens = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q
 )
