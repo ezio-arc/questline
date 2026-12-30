@@ -2,7 +2,8 @@ version: 2
 updates:
   # The actions are pinned to a commit, so without this a fix in one of them never arrives.
   - package-ecosystem: github-actions
-    directory: /
+    # The second one is where our own actions are, which use pinned ones too.
+    directories: [/, /.github/actions/*]
     schedule:
       interval: monthly
     groups:

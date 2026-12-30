@@ -261,12 +261,14 @@ task or meeting changed · alarm rings · boot · update · clock or time zone c
 
 ## 9. CI/CD & environments
 
-- **GitHub Actions** (`build.yml`), for every PR and every push to `main`:
+- **GitHub Actions** (`build.yml`), for every PR and every push to `main`, except when only texts changed (`docs/` and Markdown):
   - Style (ktlint, detekt also with types) and lint
   - Unit tests, on the JVM and on a Mac, and the minimum of 85% coverage for `core:rules`
   - The pictures of the screens, the release app (with a made-up `google-services.json`), the app tests and the speed test (built, not run), the Mac app, and the shared code for iOS
   - The migrations of the server on a real Postgres
   - A changed database whose schema in `core/data/schemas` wasn't committed fails the build
+  - Its jobs run next to each other. Each one keeps what Gradle built on `main` and starts from that, so a PR only builds what it changes
+  - They run on Blacksmith's machines while its free minutes last, and on GitHub's otherwise ([decision 35](adr/0035-blacksmith.md))
 - **Build types**: `debug` and `release`. No key is in the repo, and CI has none for a release.
 - **Releases**: until the app is on Google Play, `tools/release.sh` counts the version up and publishes the APK and the Mac app on GitHub, and the apps install it by themselves ([releases.md](releases.md), [decision 22](adr/0022-updates-by-itself.md)).
 - **Versioning**: the number of the release is the `versionCode`, and the name is `1.0.<number>`. A later start on Google Play has to go on above the last release.

@@ -1,0 +1,37 @@
+name: Set up Java and Gradle
+description: Java, and what Gradle and Kotlin kept from the newest build of this job on main
+
+runs:
+  using: composite
+  steps:
+    # Same Java version as gradle/gradle-daemon-jvm.properties
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: 25
+
+    # A cache never changes once it is saved, so every commit on main saves a new one. Otherwise the
+    # results of the tasks in it would get older and older, and match less and less.
+    - name: Take and keep the cache
+      if: github.ref == 'refs/heads/main'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+          ~/.konan
+        key: ${{ github.job }}-gradle-${{ github.sha }}
+        restore-keys: ${{ github.job }}-gradle-
+
+    # Only its own branch could read the cache of a branch, and it would push main's out.
+    - name: Take the cache
+      if: github.ref != 'refs/heads/main'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        # The same as above, or it finds nothing.
+        path: |
+          ~/.gradle/caches
+          ~/.gradle/wrapper
+          ~/.konan
+        key: ${{ github.job }}-gradle-${{ github.sha }}
+        restore-keys: ${{ github.job }}-gradle-
