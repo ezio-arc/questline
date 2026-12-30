@@ -171,10 +171,35 @@ jobs:
           retention-days: 7
           if-no-files-found: error
 
+  # CircleCI starts by itself on every push and has faster Macs, but they are free only up to a limit.
+  # Its result is on the commit. If it isn't a pass, the Mac jobs here do the work.
+  circleci:
+    needs: machines
+    if: ${{ !cancelled() && github.event_name == 'push' && !needs.machines.outputs.mac }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      statuses: read
+    outputs:
+      mac: ${{ steps.wait.outputs.mac }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - id: wait
+        run: .github/wait-for-circleci.sh >> "$GITHUB_OUTPUT"
+        env:
+          SHA: ${{ github.sha }}
+          GH_TOKEN: ${{ github.token }}
+
   # The same tests again, as the code that runs on a Mac.
   mac:
-    needs: machines
-    if: ${{ !cancelled() && (github.event_name == 'push' || github.event.pull_request.head.repo.fork) }}
+    needs: [machines, circleci]
+    if: >-
+      ${{ !cancelled() && needs.circleci.outputs.mac != 'passed' &&
+      (github.event_name == 'push' || github.event.pull_request.head.repo.fork) }}
     runs-on: ${{ needs.machines.outputs.mac || 'macos-15' }}
     timeout-minutes: 45
     steps:
@@ -189,8 +214,10 @@ jobs:
 
   # Apart from the tests, because putting the program together alone takes about as long as all of them.
   mac-app:
-    needs: machines
-    if: ${{ !cancelled() && (github.event_name == 'push' || github.event.pull_request.head.repo.fork) }}
+    needs: [machines, circleci]
+    if: >-
+      ${{ !cancelled() && needs.circleci.outputs.mac != 'passed' &&
+      (github.event_name == 'push' || github.event.pull_request.head.repo.fork) }}
     runs-on: ${{ needs.machines.outputs.mac || 'macos-15' }}
     timeout-minutes: 45
     steps:

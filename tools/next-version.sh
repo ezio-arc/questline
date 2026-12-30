@@ -20,7 +20,7 @@ if [ -n "$tag" ]; then
     # A build that finished late must not bring back older code with a higher number.
     git merge-base --is-ancestor "$tag" HEAD || { echo "$tag is newer than this commit." >&2; exit; }
     # None of these are in the app.
-    if git diff --quiet "$tag" HEAD -- . ':!*.md' ':!docs' ':!.github' ':!tools' ':!supabase' \
+    if git diff --quiet "$tag" HEAD -- . ':!*.md' ':!docs' ':!.github' ':!.circleci' ':!tools' ':!supabase' \
         ':!benchmark' ':!core/testing' ':!**/src/*Test/**' ':!**/src/test/**'; then
         echo "The app is the same as in $tag." >&2
         exit

@@ -126,9 +126,8 @@ jobs:
           ref: ${{ env.COMMIT }}
           persist-credentials: false
 
+      # It keeps a cache of its own, because the Mac jobs of build.yml don't run when CircleCI did their work.
       - uses: ./.github/actions/set-up
-        with:
-          cache-of: mac-app
 
       - name: Build and sign the app
         run: |

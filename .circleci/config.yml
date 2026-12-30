@@ -1,0 +1,65 @@
+version: 2.1
+
+# The Mac checks of .github/workflows/build.yml. `circleci` there waits for this job, by its name.
+jobs:
+  mac:
+    macos:
+      xcode: 26.4.1
+    resource_class: m4pro.medium
+    # Kept caches count against the free storage.
+    retention:
+      caches: 3d
+    steps:
+      - checkout
+
+      # Every minute counts against the free ones, and a change of texts alone builds nothing.
+      - run:
+          name: Stop here if only texts changed
+          command: |
+            if [ "$CIRCLE_BRANCH" = main ]; then before=HEAD~1; else before=$(git merge-base origin/main HEAD); fi
+            if git diff --quiet "$before" HEAD -- . ':!docs' ':!**/*.md'; then circleci-agent step halt; fi
+
+      # Same Java version as gradle/gradle-daemon-jvm.properties
+      - run:
+          name: Set up Java
+          command: |
+            mkdir -p ~/java
+            curl -fsSL --retry 3 https://api.adoptium.net/v3/binary/latest/25/ga/mac/aarch64/jdk/hotspot/normal/eclipse |
+              tar xz -C ~/java --strip-components 1
+            echo 'export JAVA_HOME=~/java/Contents/Home PATH=~/java/Contents/Home/bin:$PATH' >> "$BASH_ENV"
+
+      - restore_cache:
+          keys:
+            - mac-gradle-
+
+      # In one go, because both need most of the same code.
+      - run:
+          name: Run the shared tests and build the Mac app
+          command: >-
+            ./gradlew macosArm64Test :macApp:bundleApp --continue --stacktrace
+            "-Dorg.gradle.jvmargs=-Xmx12g -XX:+UseParallelGC -Dfile.encoding=UTF-8"
+          no_output_timeout: 20m
+
+      # The program ends with 10 when the part that asks the language model was left out.
+      - run:
+          name: Check that the Mac app can ask the language model
+          command: |
+            code=0
+            macApp/build/swift/title < /dev/null || code=$?
+            [ "$code" -ne 10 ]
+
+      - when:
+          condition:
+            equal: [main, << pipeline.git.branch >>]
+          steps:
+            - save_cache:
+                key: mac-gradle-{{ .Revision }}
+                paths:
+                  - ~/.gradle/caches
+                  - ~/.gradle/wrapper
+                  - ~/.konan
+
+workflows:
+  mac:
+    jobs:
+      - mac
