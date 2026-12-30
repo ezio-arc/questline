@@ -7,6 +7,7 @@ import io.github.ezio4518.questline.core.model.AppSettings
 import io.github.ezio4518.questline.core.model.Intro
 import io.github.ezio4518.questline.core.model.Task
 import io.github.ezio4518.questline.core.rules.Command
+import io.github.ezio4518.questline.core.rules.Occurrences
 import io.github.ezio4518.questline.core.rules.SaveTask
 import io.github.ezio4518.questline.core.rules.parseQuickAdd
 import io.github.ezio4518.questline.core.rules.toNewTask
@@ -29,7 +30,9 @@ class SampleTasks(private val isNewUser: Boolean = false) : ExternalResource() {
         GlobalContext.get().get<SettingsRepository>().update {
             AppSettings(intro = if (isNewUser) Intro.UNKNOWN else Intro.DONE)
         }
-        for (task in quests.snapshots.first().state.tasks) quests.send(Command.Delete(task.id))
+        for (task in quests.snapshots.first().state.tasks) {
+            quests.send(Command.Delete(task.id, Occurrences.ALL))
+        }
         quests.send(Command.OpenApp)
         // The rule draws nothing new until the activity is open, which waits for its first content.
         GlobalContext.get().get<FirstLook>().settings.first { it != null }

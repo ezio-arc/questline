@@ -87,4 +87,18 @@ class ActionTextsTest {
         assertEquals("30 minutes after you wake up", NoticeTexts.detail(NoticeKind.LOCK_IN))
         assertEquals("1 hour before you sleep", NoticeTexts.detail(NoticeKind.WRAP_UP))
     }
+
+    @Test
+    fun whatARepeatingTaskAsksAndSays() {
+        assertEquals("Delete?", asQuestion(GenZWords.delete))
+        assertEquals(
+            "This task repeats. After “Only this one”, the next one still comes. " +
+                "“All of them” ends the repeat.",
+            GenZWords.whichOnes(isOneTask = true)
+        )
+        assertEquals(
+            "Deleted. The next one is tomorrow",
+            withNext("Deleted", LocalDate(2026, 12, 25), today)
+        )
+    }
 }

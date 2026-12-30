@@ -5,6 +5,7 @@ import io.github.ezio4518.questline.core.data.Decision
 import io.github.ezio4518.questline.core.model.Task
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.Tier
+import io.github.ezio4518.questline.core.rules.AskWhichOnes
 import io.github.ezio4518.questline.core.rules.CelebrateCleanSweep
 import io.github.ezio4518.questline.core.rules.CelebrateDone
 import io.github.ezio4518.questline.core.rules.Command
@@ -40,7 +41,7 @@ internal fun Decision.message(): Message? {
     val refused = effects.firstNotNullOfOrNull { it as? Refuse }
     return when {
         refused != null -> Message(undo = null) { it.refusal(refused.reason) }
-        effects.none { it is Effect.Change } -> null
+        effects.none { it is Effect.Change } || effects.any { it is AskWhichOnes } -> null
         else -> textAfter(command)?.let {
             Message(undo = this, finishedTitle(), aloudAfter(command), text = it)
         }

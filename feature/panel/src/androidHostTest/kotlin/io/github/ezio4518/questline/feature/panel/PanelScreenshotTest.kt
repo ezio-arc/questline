@@ -19,6 +19,7 @@ import io.github.ezio4518.questline.core.words.Words
 import io.github.ezio4518.questline.feature.components.QuickAddInput
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.prompts.Prompt
+import io.github.ezio4518.questline.feature.prompts.WayOut
 import io.github.ezio4518.questline.feature.today.TodayState
 import io.github.ezio4518.questline.feature.today.sampleToday
 import io.github.ezio4518.questline.feature.today.sampleTodayWithAreas
@@ -131,6 +132,9 @@ class PanelScreenshotTest {
     fun finalBoss() = shoot(
         prompt = Prompt.FinalBoss(TASK, "Submit visa form", pushCount = 3, since = null, TODAY)
     )
+
+    @Test
+    fun whichOnes() = shoot(prompt = Prompt.WhichOnes(TASK, "Water the plants", WayOut.LET_GO))
 
     @Test
     fun quickAdd() = shoot(draft = DRAFT)

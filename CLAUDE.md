@@ -170,6 +170,7 @@ Rule: an event never appears in a task list; a task never appears as an event ch
 
 - Pushing a Main Quest item: confirm sheet → top of tomorrow's Main Quest + Overdue tag.
 - Recurring instances never escalate (fresh count each day). So a repeating Main Quest is pushed without the question, and a repeating Bonus never goes to the Vault.
+- Delete, "Let it go" and "Send to Vault" on a repeating task ask first, everywhere: **Only this one** (the next one comes as the repeat says) or **All of them** (the repeat ends). A task in the Vault never repeats. A finished one asks on Delete too, while its next one is open.
 - The third push is in the history too, also when the user made it by hand.
 - "Main Quest tomorrow" works for every task, also for a Bonus. Its frozen count starts at 0 then.
 - "Pick a date" and "Send to Vault" reset count to 0 (a decision, not a dodge).

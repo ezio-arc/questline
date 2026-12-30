@@ -10,6 +10,7 @@ import io.github.ezio4518.questline.core.model.Tier
 import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.rules.NewTask
 import io.github.ezio4518.questline.core.rules.Now
+import io.github.ezio4518.questline.core.rules.Occurrences
 import io.github.ezio4518.questline.core.rules.RuleContext
 import io.github.ezio4518.questline.core.rules.TaskDetails
 import io.github.ezio4518.questline.core.sync.SyncEngine
@@ -103,19 +104,20 @@ class SyncStormTest {
                 val details = TaskDetails("Task ${ids++}", repeatRule = repeat)
                 return Command.Add(NewTask(details, today, Tier.entries.random(random)))
             }
+            val which = Occurrences.entries.random(random)
             return listOfNotNull(
                 Command.Complete(task.id),
                 Command.Push(task.id, confirmed = true),
                 Command.PickDate(task.id, today + DatePeriod(days = random.nextInt(4))),
-                Command.SendToVault(task.id),
+                Command.SendToVault(task.id, which),
                 Command.Move(task.id, Tier.entries.random(random), below = null),
                 Command.Edit(task.id) { it.copy(title = "Title ${ids++}") },
                 Command.Edit(task.id) { it.copy(notes = "Notes ${ids++}") },
                 Command.AddItem(task.id, "Item ${ids++}"),
                 item?.let { Command.TickItem(it.id, !it.done) },
                 Command.Reopen(task.id),
-                Command.LetGo(task.id),
-                Command.Delete(task.id)
+                Command.LetGo(task.id, which),
+                Command.Delete(task.id, which)
             ).random(random)
         }
 
@@ -152,6 +154,10 @@ class SyncStormTest {
             .map { it.toModel() }.filter { it.status == TaskStatus.Open }
         val twice = open.mapNotNull { it.repeatOf }.groupBy { it }.filterValues { it.size > 1 }
         assertEquals(emptySet(), twice.keys, message)
+        val series = open.filter {
+            it.repeatRule != null
+        }.groupBy { it.id.value.substringBefore('~') }
+        assertEquals(emptySet(), series.filterValues { it.size > 1 }.keys, message)
     }
 
     private companion object {

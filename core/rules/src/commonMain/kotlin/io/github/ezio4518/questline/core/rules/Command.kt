@@ -39,8 +39,17 @@ sealed interface Command {
      */
     data class MoveAllToToday(val ids: List<TaskId>) : ByUser
 
+    /**
+     * Something that the user means for one day or for good when the task repeats. The rules ask with
+     * [AskWhichOnes] while [which] is null.
+     */
+    sealed interface Leaving : ByUser {
+        val which: Occurrences?
+    }
+
     /** Catch-up's "Send all to Vault". */
-    data class SendAllToVault(val ids: List<TaskId>) : ByUser
+    data class SendAllToVault(val ids: List<TaskId>, override val which: Occurrences? = null) :
+        Leaving
 
     /** The user went through [ritual] to its end, in [seconds]. */
     data class FinishRitual(val ritual: Ritual, val seconds: Int) : ByUser
@@ -64,13 +73,17 @@ sealed interface Command {
 
     data class PickDate(override val id: TaskId, val date: LocalDate) : OnOpenTask
 
-    data class SendToVault(override val id: TaskId) : OnOpenTask
+    data class SendToVault(override val id: TaskId, override val which: Occurrences? = null) :
+        OnOpenTask,
+        Leaving
 
     /** Final Boss: "Do it today". */
     data class DoItToday(override val id: TaskId) : OnOpenTask
 
     /** Final Boss: "Let it go". */
-    data class LetGo(override val id: TaskId) : OnOpenTask
+    data class LetGo(override val id: TaskId, override val which: Occurrences? = null) :
+        OnOpenTask,
+        Leaving
 
     /**
      * A drag inside one day. The task lands below [below], or on top when that is null.
@@ -106,7 +119,7 @@ sealed interface Command {
 
     data class Duplicate(val id: TaskId) : ByUser
 
-    data class Delete(val id: TaskId) : ByUser
+    data class Delete(val id: TaskId, override val which: Occurrences? = null) : Leaving
 }
 
 /** The fields of a task that the user can type. */

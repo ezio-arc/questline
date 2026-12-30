@@ -3,6 +3,7 @@ package io.github.ezio4518.questline.feature.panel
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.feature.prompts.Prompt
 import io.github.ezio4518.questline.feature.prompts.PromptAnswer
+import io.github.ezio4518.questline.feature.prompts.WayOut
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -19,5 +20,6 @@ class PanelPromptTest {
         assertNull(Prompt.PickDate(task, planned = today, today = today).answerOfEnter())
         val boss = Prompt.FinalBoss(task, "Pay rent", pushCount = 3, since = null, today)
         assertNull(boss.answerOfEnter())
+        assertNull(Prompt.WhichOnes(task, "Pay rent", WayOut.DELETE).answerOfEnter())
     }
 }

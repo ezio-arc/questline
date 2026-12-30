@@ -40,6 +40,9 @@ data class CloseDay(val record: DayRecord) : Effect.Change
 /** "This was a Main Quest. Push to tomorrow?" */
 data class AskToConfirmPush(val id: TaskId) : Effect.Show
 
+/** "Only this one" or "All of them"? [ids] are the repeating tasks of the command. */
+data class AskWhichOnes(val ids: List<TaskId>) : Effect.Show
+
 /** The sheet that stays until the user picks one of the four choices. */
 data class AskFinalBoss(val id: TaskId) : Effect.Show
 

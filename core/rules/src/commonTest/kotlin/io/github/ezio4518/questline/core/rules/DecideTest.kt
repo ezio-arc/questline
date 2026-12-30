@@ -1,6 +1,7 @@
 package io.github.ezio4518.questline.core.rules
 
 import io.github.ezio4518.questline.core.model.Area
+import io.github.ezio4518.questline.core.model.ChecklistItemId
 import io.github.ezio4518.questline.core.model.DayRecord
 import io.github.ezio4518.questline.core.model.DayState
 import io.github.ezio4518.questline.core.model.Outcome
@@ -300,6 +301,104 @@ class DecideTest {
         assertEquals(TaskStatus.Open, reopened.task("a").status)
     }
 
+    private val eachWayOut: List<(Occurrences?) -> Command.Leaving> = listOf(
+        { Command.SendToVault(a, it) },
+        { Command.SendAllToVault(listOf(a), it) },
+        { Command.LetGo(a, it) },
+        { Command.Delete(a, it) }
+    )
+
+    @Test
+    fun aRepeatingTaskLeavesOnlyAfterAnAnswer() {
+        val repeating = state(task("a").copy(repeatRule = daily))
+        for (command in eachWayOut.map { it(null) }) {
+            assertEquals(
+                listOf<Effect>(AskWhichOnes(listOf(a))),
+                decide(repeating, command, context()),
+                "$command"
+            )
+            val once = state(task("a"))
+            assertEquals(emptyList(), once.shownBy(command), "$command")
+            assertFalse(once == once.run(command), "$command")
+        }
+    }
+
+    @Test
+    fun onlyThisOneLeavesTheNextOneAsTheRepeatSays() {
+        val mondays = task("a", Tier.MAIN, day(-3)).copy(
+            repeatRule = RepeatRule(setOf(DayOfWeek.MONDAY)),
+            dueDate = TODAY,
+            overdue = true,
+            untouchedDays = 2
+        )
+        val before = state(mondays).run(Command.AddItem(a, "step"))
+            .run(Command.TickItem(ChecklistItemId("new-0-1"), done = true))
+        for (command in eachWayOut.map { it(Occurrences.ONLY_THIS) }) {
+            val after = before.run(command)
+
+            val next = after.tasks.single { it.repeatRule != null }
+            assertEquals(day(4), next.plannedDate, "$command")
+            assertEquals(Tier.MAIN, next.tier, "$command")
+            assertNull(next.dueDate, "$command")
+            assertFalse(next.overdue, "$command")
+            assertFalse(after.checklist.of(next.id).single().done, "$command")
+        }
+    }
+
+    @Test
+    fun allOfThemEndsTheSeries() {
+        val before = state(task("a").copy(repeatRule = daily))
+        for (command in eachWayOut.map { it(Occurrences.ALL) }) {
+            val open = before.run(command).tasks.filter { it.status == TaskStatus.Open }
+
+            assertTrue(open.all { it.repeatRule == null && it.plannedDate == null }, "$command")
+        }
+    }
+
+    @Test
+    fun theOneForTheVaultKeepsWhatWasDoneOnItAndDoesNotRepeat() {
+        val before = state(task("a").copy(repeatRule = daily, notes = "Bring the form"))
+            .run(Command.AddItem(a, "step"))
+            .run(Command.TickItem(ChecklistItemId("new-0-1"), done = true))
+
+        val after = before.run(Command.SendToVault(a, Occurrences.ONLY_THIS))
+
+        val waiting = after.tasks.inVault().single()
+        assertEquals("Bring the form", waiting.notes)
+        assertNull(waiting.repeatRule)
+        assertTrue(after.checklist.of(waiting.id).single().done)
+    }
+
+    @Test
+    fun aRepeatAmongManyForTheVaultLeavesTheOthersAlone() {
+        val ids = listOf(TaskId("b"), a)
+        val before = state(task("a").copy(repeatRule = daily), task("b"))
+        assertEquals(
+            listOf<Effect>(AskWhichOnes(listOf(a))),
+            before.shownBy(Command.SendAllToVault(ids))
+        )
+
+        val once = before.run(Command.SendAllToVault(ids, Occurrences.ONLY_THIS))
+        assertEquals(2, once.tasks.inVault().size)
+        assertEquals(day(1), once.task("a").plannedDate)
+
+        val all = before.run(Command.SendAllToVault(ids, Occurrences.ALL))
+        assertEquals(listOf("b", "a"), all.tasks.inVault().map { it.id.value })
+    }
+
+    @Test
+    fun aFinishedRepeatIsDeletedAloneOrWithTheNextOne() {
+        val done = state(task("a").copy(repeatRule = daily)).run(Command.Complete(a))
+        assertEquals(listOf<Effect>(AskWhichOnes(listOf(a))), done.shownBy(Command.Delete(a)))
+
+        val alone = done.run(Command.Delete(a, Occurrences.ONLY_THIS))
+        assertEquals(listOf("a~2"), alone.tasks.map { it.id.value })
+        assertEquals(emptyList(), done.run(Command.Delete(a, Occurrences.ALL)).tasks)
+
+        val over = done.run(Command.LetGo(TaskId("a~2"), Occurrences.ALL))
+        assertEquals(emptyList(), over.shownBy(Command.Delete(a)))
+    }
+
     @Test
     fun aNextRepeatThatTheUserWorkedOnStays() {
         val next = TaskId("a~2")
@@ -378,7 +477,10 @@ class DecideTest {
         val twoDone = state(repeating).run(Command.Complete(a))
             .run(Command.Complete(TaskId("a~2")), 1)
 
-        val state = twoDone.run(Command.Delete(TaskId("a~2")), 1).run(Command.Reopen(a), 1)
+        val state = twoDone.run(
+            Command.Delete(TaskId("a~2"), Occurrences.ONLY_THIS),
+            1
+        ).run(Command.Reopen(a), 1)
 
         assertEquals(1, state.tasks.count { it.status == TaskStatus.Open })
     }

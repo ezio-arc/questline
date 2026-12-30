@@ -14,7 +14,6 @@ import io.github.ezio4518.questline.core.model.Task
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.TaskStatus
 import io.github.ezio4518.questline.core.model.Tier
-import io.github.ezio4518.questline.core.rules.AskToConfirmPush
 import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.rules.NewTask
 import io.github.ezio4518.questline.core.rules.TaskDetails
@@ -81,9 +80,13 @@ class PromptsViewModel(
     val prompt: StateFlow<Prompt?> = combine(
         quests.snapshots,
         saved.getStateFlow<String?>(PICKING, null),
-        saved.getStateFlow<String?>(CONFIRMING, null)
-    ) { snapshot, picking, confirming ->
-        snapshot.pickDate(picking) ?: snapshot.confirmPush(confirming) ?: snapshot.finalBoss()
+        saved.getStateFlow<String?>(CONFIRMING, null),
+        saved.getStateFlow<String?>(LEAVING, null)
+    ) { snapshot, picking, confirming, leaving ->
+        snapshot.pickDate(picking)
+            ?: snapshot.confirmPush(confirming)
+            ?: snapshot.whichOnes(leaving)
+            ?: snapshot.finalBoss()
     }
         .distinctUntilChanged()
         .flatMapLatest { if (it is Prompt.FinalBoss) it.withHistory(quests) else flowOf(it) }
@@ -93,6 +96,7 @@ class PromptsViewModel(
         viewModelScope.launch { quests.results.collect(::react) }
         viewModelScope.launch { saved.closeOld(PICKING, Snapshot::pickDate) }
         viewModelScope.launch { saved.closeOld(CONFIRMING, Snapshot::confirmPush) }
+        viewModelScope.launch { saved.closeOld(LEAVING, Snapshot::whichOnes) }
     }
 
     fun act(action: TaskAction) {
@@ -145,12 +149,14 @@ class PromptsViewModel(
         }
     }
 
-    /** Closes the calendar and the question about a push. Final Boss goes only with its task. */
+    /** Closes every question that is not Final Boss. Final Boss goes only with its task. */
     fun answer(answer: PromptAnswer) {
         saved[PICKING] = null
         saved[CONFIRMING] = null
+        saved[LEAVING] = null
         when (answer) {
             is PromptAnswer.Push -> send(Command.Push(answer.id, confirmed = true))
+            is PromptAnswer.Leave -> send(answer.wayOut.command(answer.id, answer.which))
             is PromptAnswer.Date -> send(Command.PickDate(answer.id, answer.date))
             is PromptAnswer.Choose -> decide(answer.id, answer.choice)
             PromptAnswer.Close -> Unit
@@ -199,8 +205,7 @@ class PromptsViewModel(
             result is CommandResult.Failed && !result.surface.canSpeak && surface == Surface.APP
         val isOurs = result.surface == surface || isLeftToUs
         val decision = (result as? CommandResult.Saved)?.decision
-        val question = decision?.effects?.firstNotNullOfOrNull { it as? AskToConfirmPush }
-        if (isOurs && question != null) saved[CONFIRMING] = question.id.value
+        if (isOurs && decision != null) saved.follow(decision)
 
         if (isOurs) decision?.cheer()?.let(mutableCheers::tryEmit)
 
@@ -230,9 +235,6 @@ class PromptsViewModel(
 
     private companion object {
         const val CHEERS = 8
-        const val OPEN = "open"
-        const val PICKING = "picking"
-        const val CONFIRMING = "confirming"
     }
 }
 

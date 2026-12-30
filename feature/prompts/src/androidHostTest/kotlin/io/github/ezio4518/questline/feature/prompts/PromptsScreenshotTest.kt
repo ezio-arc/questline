@@ -19,6 +19,7 @@ import io.github.ezio4518.questline.core.words.ClassicWords
 import io.github.ezio4518.questline.core.words.GenZWords
 import io.github.ezio4518.questline.core.words.Words
 import io.github.ezio4518.questline.core.words.wasPushed
+import io.github.ezio4518.questline.feature.components.WhichOnesContent
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import kotlinx.datetime.LocalDate
 import org.junit.Rule
@@ -56,6 +57,10 @@ class PromptsScreenshotTest {
     }
 
     @Composable
+    private fun WhichOnes() =
+        WhichOnesContent(GenZWords.delete, "Water the plants", onChoose = {}, onCancel = {})
+
+    @Composable
     private fun Messages() {
         MessageBar(PUSHED, onUndo = {}, onTimeUp = {})
         MessageBar(FINISHED, onUndo = {}, onTimeUp = {})
@@ -69,6 +74,15 @@ class PromptsScreenshotTest {
 
     @Test
     fun light() = shoot(dark = false)
+
+    @Test
+    fun whichOnes() = shoot { WhichOnes() }
+
+    @Test
+    fun whichOnesWithTheLargestFont() {
+        paparazzi.unsafeUpdateConfig(LARGEST_FONT)
+        shoot { WhichOnes() }
+    }
 
     @Test
     fun largestFont() {

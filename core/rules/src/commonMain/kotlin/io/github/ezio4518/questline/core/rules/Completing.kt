@@ -48,10 +48,13 @@ internal fun complete(task: Task, state: State, context: RuleContext): List<Effe
     return changes + CelebrateDone(task.id, outcome, doneToday) + celebrateSweep
 }
 
+/** The day after this one on which the task repeats, or null when it doesn't. */
+internal fun Task.dayOfNext(today: LocalDate): LocalDate? =
+    repeatRule?.after(maxOf(today, plannedDate ?: today))
+
 /** A finished repeating task leaves a fresh one on its next day. */
 private fun nextRepeat(task: Task, state: State, context: RuleContext): Task? {
-    val today = context.now.today
-    val date = task.repeatRule?.after(maxOf(today, task.plannedDate ?: today)) ?: return null
+    val date = task.dayOfNext(context.now.today) ?: return null
     val next = task.copy(
         id = state.nextRound(task.id, context),
         createdAt = context.now.instant,

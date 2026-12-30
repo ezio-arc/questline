@@ -1,12 +1,31 @@
 package io.github.ezio4518.questline.core.data
 
 import kotlin.time.Instant
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 
-/** One phone deleted this open task while the other one finished it, which made its next repeat. */
-internal fun JsonObject.isFinishedAndStopped(mine: JsonObject?, theirs: JsonObject): Boolean =
-    hasStatus(StoredStatus.DONE) &&
-        listOfNotNull(mine, theirs).any { it.isDeleted && it.hasStatus(StoredStatus.OPEN) }
+/**
+ * When one phone ended the series of this task, or null. The other phone can have finished the task
+ * by then, which made its next repeat. What the last synced version says already is no news: the
+ * user may have taken it back since.
+ */
+internal fun endOfSeries(base: JsonObject?, mine: JsonObject?, theirs: JsonObject): Instant? {
+    val sides = listOfNotNull(mine, theirs)
+    val left = sides.find { it.isLeftForGood && base?.isLeftForGood != true }
+    val isFinished = sides.any { it.repeats && it.hasStatus(StoredStatus.DONE) }
+    val single = sides.find { !it.repeats }
+        ?.takeIf { isFinished && base != null && base.repeats && base.hasStatus(StoredStatus.OPEN) }
+    return (left ?: single)?.instant(UPDATED_AT)
+}
+
+/** "Only this one" leaves the task open on its next day, so only "All of them" makes one of these. */
+private val JsonObject.isLeftForGood: Boolean
+    get() = repeats &&
+        (hasStatus(StoredStatus.DROPPED) || (isDeleted && hasStatus(StoredStatus.OPEN)))
+
+private val JsonObject.repeats: Boolean get() = (this[REPEAT_RULE] ?: JsonNull) != JsonNull
+
+private const val REPEAT_RULE = "repeatRule"
 
 /**
  * Puts right what two phones made of a task without knowing of each other. Each phone comes to the
@@ -17,14 +36,12 @@ internal class Repair(database: QuestlineDatabase) {
     private val tasks = database.taskDao()
     private val leftovers = database.repairDao()
 
-    /** @param stopped the tasks whose series the user ended by deleting them. */
-    suspend fun run(stopped: Set<String>) {
+    /** @param stopped the tasks whose series the user ended, and when. */
+    suspend fun run(stopped: Map<String, Instant>) {
         val repeats = sync.tasks().filter { it.deletedAt == null && it.repeatOf != null }
             .groupBy { it.repeatOf }
         for (twins in repeats.values) deleteTwins(twins.filter { it.status == StoredStatus.OPEN })
-        for (task in stopped.mapNotNull { tasks.anyTask(it) }) {
-            task.deletedAt?.let { end(task.id, it, repeats) }
-        }
+        for ((id, at) in stopped) end(id, at, repeats)
         leftovers.deleteItemsOfDeletedTasks()
         leftovers.deleteDoubleRollovers()
     }

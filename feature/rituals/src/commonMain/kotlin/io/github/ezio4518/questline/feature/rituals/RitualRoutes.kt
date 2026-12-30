@@ -10,6 +10,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ezio4518.questline.core.model.CalendarProblem
 import io.github.ezio4518.questline.feature.components.MeetingActions
 import io.github.ezio4518.questline.feature.components.TaskAction
+import io.github.ezio4518.questline.feature.components.WhichOnesSheet
+import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 
 /** [LockInScreen] on real data. */
 @Composable
@@ -86,10 +88,19 @@ fun CatchUpRoute(
             state = it,
             onAction = onAction,
             onMoveAll = viewModel::moveAllToToday,
-            onVaultAll = viewModel::sendAllToVault,
+            onVaultAll = { viewModel.sendAllToVault() },
             onClose = onClose,
             modifier = modifier,
             messageBar = messageBar
+        )
+    }
+    val asksWhich by viewModel.asksWhich.collectAsStateWithLifecycle()
+    if (asksWhich) {
+        WhichOnesSheet(
+            action = QuestlineTheme.words.sendAllToVault,
+            title = null,
+            onChoose = viewModel::sendAllToVault,
+            onCancel = viewModel::keepAll
         )
     }
 }

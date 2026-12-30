@@ -41,7 +41,7 @@ private fun decideFor(command: Command.ByUser, state: State, context: RuleContex
                 .placedAtBottom(context.now.today, state).map(::SaveTask)
 
         is Command.SendAllToVault ->
-            state.openTasks(command.ids).placedInVault(state).map(::SaveTask)
+            sendToVault(state.openTasks(command.ids), command.which, state, context)
 
         is Command.FinishRitual -> finishRitual(command.ritual, state.day, context.now.today)
 
@@ -53,7 +53,8 @@ private fun decideFor(command: Command.ByUser, state: State, context: RuleContex
         is Command.Duplicate ->
             state.find(command.id)?.let { duplicate(it, state, context) }.orEmpty()
 
-        is Command.Delete -> state.find(command.id)?.let { state.deleted(it.id) }.orEmpty()
+        is Command.Delete ->
+            state.find(command.id)?.let { delete(it, command.which, state, context) }.orEmpty()
     }
 
 private fun decideFor(
@@ -65,9 +66,9 @@ private fun decideFor(
     is Command.Complete -> complete(task, state, context)
     is Command.Push -> push(task, command.confirmed, state, context, command.toMain)
     is Command.PickDate -> pickDate(task, command.date, state, context)
-    is Command.SendToVault -> listOf(task).placedInVault(state).map(::SaveTask)
+    is Command.SendToVault -> sendToVault(listOf(task), command.which, state, context)
     is Command.DoItToday -> doItToday(task, state, context)
-    is Command.LetGo -> listOf(SaveTask(task.closed(TaskStatus.Dropped(context.now.instant))))
+    is Command.LetGo -> letGo(task, command.which, state, context)
     is Command.Move -> move(task, command.tier, command.below, state)
     is Command.Edit -> edit(task, command.change(task.details))
     is Command.AddItem -> addItem(task, command.title, state, context)

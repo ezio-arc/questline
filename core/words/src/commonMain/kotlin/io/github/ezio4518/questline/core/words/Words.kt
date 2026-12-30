@@ -98,6 +98,8 @@ interface Words {
     val undo: String get() = "Undo"
     val confirmPush: String get() = "This was a ${tier(Tier.MAIN)}. Push to tomorrow?"
     val confirmPushDetail: String get() = "It moves to the top of tomorrow, with an Overdue tag."
+    val onlyThisOne: String get() = "Only this one"
+    val allOfThem: String get() = "All of them"
     val notSaved: String get() = "That couldn't be saved. Please try again."
     val wasDeleted: String get() = "Deleted"
     val stepWasRemoved: String get() = "Step removed"

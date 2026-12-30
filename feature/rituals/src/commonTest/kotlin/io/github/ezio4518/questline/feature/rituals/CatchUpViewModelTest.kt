@@ -4,11 +4,13 @@ import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.data.Surface
 import io.github.ezio4518.questline.core.model.AppSettings
 import io.github.ezio4518.questline.core.model.Rank
+import io.github.ezio4518.questline.core.model.RepeatRule
 import io.github.ezio4518.questline.core.model.Settings
 import io.github.ezio4518.questline.core.model.Task
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.Tier
 import io.github.ezio4518.questline.core.rules.Command
+import io.github.ezio4518.questline.core.rules.Occurrences
 import io.github.ezio4518.questline.core.rules.State
 import io.github.ezio4518.questline.core.rules.parseQuickAdd
 import io.github.ezio4518.questline.core.rules.toNewTask
@@ -38,6 +40,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -260,5 +263,30 @@ class CatchUpViewModelTest {
 
     private companion object {
         val MONTH_AGO = LocalDate(2026, 11, 24)
+    }
+
+    @Test
+    fun repeatingTasksAskWhichOnesBeforeAllGoToTheVault() = runAfter(days = 5) {
+        val everyDay = RepeatRule(DayOfWeek.entries.toSet())
+        quests.send(Command.Edit(id("Gym")) { it.copy(repeatRule = everyDay) })
+        val catchUp = open()
+
+        catchUp.sendAllToVault()
+        runCurrent()
+        assertEquals(true, catchUp.asksWhich.value)
+        assertEquals(emptyList(), tasks().filter { it.plannedDate == null })
+
+        catchUp.keepAll()
+        assertEquals(false, catchUp.asksWhich.value)
+        assertNotNull(missed.tasksByDay.value)
+
+        catchUp.sendAllToVault(Occurrences.ONLY_THIS)
+        runCurrent()
+        assertNull(missed.tasksByDay.value)
+        assertEquals(
+            setOf("Gym", "File taxes", "Call mum"),
+            tasks().filter { it.plannedDate == null }.map { it.title }.toSet()
+        )
+        assertEquals("Gym", tasks().single { it.plannedDate != null }.title)
     }
 }

@@ -15,6 +15,7 @@ import io.github.ezio4518.questline.core.model.TaskStatus
 import io.github.ezio4518.questline.core.model.Tier
 import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.rules.NewTask
+import io.github.ezio4518.questline.core.rules.Occurrences
 import io.github.ezio4518.questline.core.rules.State
 import io.github.ezio4518.questline.core.rules.TaskDetails
 import io.github.ezio4518.questline.core.testing.FakeClock
@@ -630,5 +631,110 @@ class PromptsViewModelTest {
         quests.send(Command.Push(ID), Surface.PANEL)
         runCurrent()
         assertNull(viewModel.prompt.value)
+    }
+
+    private val daily get() = gym.copy(repeatRule = RepeatRule(DayOfWeek.entries.toSet()))
+    private val question = Prompt.WhichOnes(ID, "Gym", WayOut.DELETE)
+
+    @Test
+    fun aRepeatingTaskAsksWhichOnesBeforeItLeaves() = runPrompts {
+        start(daily)
+
+        act(TaskAction.Delete(ID))
+        assertEquals(question, viewModel.prompt.value)
+        assertEquals(daily, task)
+        assertNull(viewModel.message.value)
+
+        viewModel.answer(PromptAnswer.Close)
+        runCurrent()
+        assertNull(viewModel.prompt.value)
+        assertEquals(daily, task)
+    }
+
+    @Test
+    fun aTaskThatDoesNotRepeatLeavesWithoutAQuestion() = runPrompts {
+        start(gym)
+        act(TaskAction.Delete(ID))
+        assertNull(viewModel.prompt.value)
+        assertEquals(emptyList(), repository.state.value.tasks)
+    }
+
+    @Test
+    fun onlyThisOneClosesTheDetailsAndSaysWhenTheNextOneIs() = runPrompts {
+        start(daily)
+        act(TaskAction.Open(ID))
+        act(TaskAction.Delete(ID))
+
+        viewModel.answer(PromptAnswer.Leave(ID, WayOut.DELETE, Occurrences.ONLY_THIS))
+        runCurrent()
+
+        assertNull(viewModel.prompt.value)
+        assertNull(viewModel.openTask.value)
+        assertEquals(TOMORROW, task.plannedDate)
+        assertEquals("Deleted. The next one is tomorrow", text)
+        undo()
+        assertEquals(daily, task)
+    }
+
+    @Test
+    fun allOfThemEndsTheSeriesAndUndoBringsItBack() = runPrompts {
+        for (wayOut in WayOut.entries) {
+            start(daily)
+            viewModel.answer(PromptAnswer.Leave(ID, wayOut, Occurrences.ALL))
+            runCurrent()
+            val isOver = repository.state.value.tasks.none {
+                it.status == TaskStatus.Open && it.repeatRule != null
+            }
+            assertEquals(true, isOver, "$wayOut")
+
+            undo()
+            assertEquals(daily, task)
+        }
+    }
+
+    @Test
+    fun undoTakesBackTheOneForTheVaultAndItsNext() = runPrompts {
+        start(daily)
+        viewModel.answer(PromptAnswer.Leave(ID, WayOut.VAULT, Occurrences.ONLY_THIS))
+        runCurrent()
+        assertEquals(
+            setOf(null, TOMORROW),
+            repository.state.value.tasks.map { it.plannedDate }.toSet()
+        )
+
+        undo()
+        assertEquals(daily, task)
+    }
+
+    @Test
+    fun theQuestionIsStillThereAfterARestart() = runPrompts {
+        val saved = SavedStateHandle()
+        start(daily, saved)
+        act(TaskAction.Delete(ID))
+        start(daily, saved)
+        assertEquals(question, viewModel.prompt.value)
+    }
+
+    @Test
+    fun theQuestionGoesWithItsTask() = runPrompts {
+        start(daily)
+        act(TaskAction.Delete(ID))
+        quests.send(Command.Delete(ID, Occurrences.ALL), Surface.PANEL)
+        runCurrent()
+        assertNull(viewModel.prompt.value)
+    }
+
+    @Test
+    fun finalBossAsksWhichOnesTooAndComesBackWithoutAnAnswer() = runPrompts {
+        start(daily.copy(pushCount = 3, needsDecision = true))
+        assertIs<Prompt.FinalBoss>(viewModel.prompt.value)
+
+        viewModel.answer(PromptAnswer.Choose(ID, FinalBossChoice.LET_GO))
+        runCurrent()
+        assertEquals(Prompt.WhichOnes(ID, "Gym", WayOut.LET_GO), viewModel.prompt.value)
+
+        viewModel.answer(PromptAnswer.Close)
+        runCurrent()
+        assertIs<Prompt.FinalBoss>(viewModel.prompt.value)
     }
 }

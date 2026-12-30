@@ -9,6 +9,7 @@ import io.github.ezio4518.questline.core.sync.SyncRow
 import io.github.ezio4518.questline.core.sync.SyncStore
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Instant
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.serialization.json.Json
@@ -68,7 +69,7 @@ internal class RoomSyncStore(
         val pulled = pull.rows.groupBy { it.key.kind }
         val bases = dao.basesByKey()
         val takesTheirDay = bases.isEmpty() && isNewPhone(database)
-        val stopped = mutableSetOf<String>()
+        val stopped = mutableMapOf<String, Instant>()
         for (table in tables) {
             val mine = if (table.kind in pulled) table.bodies() else emptyMap()
             for (row in pulled[table.kind].orEmpty()) {
@@ -79,7 +80,7 @@ internal class RoomSyncStore(
                 val saved = table.save(base, own?.over(base), row.body)
                 if (table.kind == TASK) {
                     if (saved.isMovedBy(row.body, base)) dao.deleteOwnRollovers(row.key.id)
-                    if (saved.isFinishedAndStopped(own, row.body)) stopped += row.key.id
+                    endOfSeries(base, own, row.body)?.let { stopped[row.key.id] = it }
                 }
                 saveBase(row.key, table.baseOf(row.body, saved))
             }

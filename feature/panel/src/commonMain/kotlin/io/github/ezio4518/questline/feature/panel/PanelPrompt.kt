@@ -14,10 +14,13 @@ import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import io.github.ezio4518.questline.feature.components.DateForm
 import io.github.ezio4518.questline.feature.components.LocalRowCursor
+import io.github.ezio4518.questline.feature.components.WhichOnesContent
+import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.prompts.ConfirmPushContent
 import io.github.ezio4518.questline.feature.prompts.FinalBossContent
 import io.github.ezio4518.questline.feature.prompts.Prompt
 import io.github.ezio4518.questline.feature.prompts.PromptAnswer
+import io.github.ezio4518.questline.feature.prompts.label
 
 /** What Enter says to the open question. Null where the user has to choose something first. */
 internal fun Prompt.answerOfEnter(): PromptAnswer? =
@@ -57,6 +60,13 @@ internal fun PanelPrompt(
                 title = prompt.title,
                 onPush = { confirm?.invoke() },
                 onKeep = close
+            )
+
+            is Prompt.WhichOnes -> WhichOnesContent(
+                action = prompt.wayOut.label(QuestlineTheme.words),
+                title = prompt.title,
+                onChoose = { onAnswer(PromptAnswer.Leave(prompt.id, prompt.wayOut, it)) },
+                onCancel = close
             )
 
             is Prompt.FinalBoss -> FinalBossContent(

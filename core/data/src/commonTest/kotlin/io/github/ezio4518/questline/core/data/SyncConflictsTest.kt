@@ -10,6 +10,7 @@ import io.github.ezio4518.questline.core.model.Tier
 import io.github.ezio4518.questline.core.model.WordingMode
 import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.rules.NewTask
+import io.github.ezio4518.questline.core.rules.Occurrences
 import io.github.ezio4518.questline.core.rules.TaskDetails
 import io.github.ezio4518.questline.core.sync.RowKey
 import io.github.ezio4518.questline.core.sync.SyncOutcome
@@ -115,7 +116,7 @@ internal class SyncConflictsTest : SyncedPhones() {
             val id = deleted.addDaily("Gym")
             deleted.synced()
             finished.synced()
-            deleted.send(Command.Delete(id), MORNING + 1.hours)
+            deleted.send(Command.Delete(id, Occurrences.ALL), MORNING + 1.hours)
             finished.send(Command.Complete(id), MORNING + 2.hours)
 
             val order = listOf(deleted, finished).let {
@@ -355,5 +356,106 @@ internal class SyncConflictsTest : SyncedPhones() {
 
         val expected = "SYNC_FAILED PROBLEM=APP_TOO_OLD ABOUT=TASK"
         assertEquals(expected, a.logger.entries.single().text)
+    }
+
+    /** What each of two phones does offline to one daily task. */
+    private suspend fun daily(
+        first: (TaskId) -> Command,
+        second: (TaskId) -> Command,
+        secondSyncsFirst: Boolean
+    ): List<Phone> {
+        server.loseEverything()
+        val (a, b) = Phone() to Phone()
+        val id = a.addDaily("Gym")
+        a.synced()
+        b.synced()
+        a.send(first(id), MORNING + 1.hours)
+        b.send(second(id), MORNING + 2.hours)
+        val order = if (secondSyncsFirst) listOf(b, a) else listOf(a, b)
+        (order + order).forEach { it.synced() }
+        assertEquals(a.tasks().sortedBy { it.id.value }, b.tasks().sortedBy { it.id.value })
+        return order
+    }
+
+    private suspend fun Phone.openDays() = open().map { it.plannedDate }
+
+    @Test
+    fun aRepeatThatLeftOnOnePhoneAndWasFinishedOnTheOtherGoesOnOnce() = runTest {
+        for (leave in WAYS_OUT) {
+            for (finishedFirst in listOf(true, false)) {
+                val phones = daily(
+                    { leave(it, Occurrences.ONLY_THIS) },
+                    Command::Complete,
+                    finishedFirst
+                )
+                for (phone in phones) {
+                    val repeating = phone.open().filter { it.repeatRule != null }
+                    assertEquals(
+                        listOf(DAY + DatePeriod(days = 1)),
+                        repeating.map {
+                            it.plannedDate
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun aRepeatThatLeftOnBothPhonesGoesOnOnce() = runTest {
+        for (leave in WAYS_OUT) {
+            val once = { id: TaskId -> leave(id, Occurrences.ONLY_THIS) }
+            val inVault = if (once(TaskId("a")) is Command.SendToVault) 1 else 0
+            for (secondFirst in listOf(true, false)) {
+                for (phone in daily(once, once, secondFirst)) {
+                    assertEquals(inVault, phone.openDays().count { it == null })
+                    assertEquals(
+                        listOf(DAY + DatePeriod(days = 1)),
+                        phone.openDays().filterNotNull()
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
+    fun aSeriesThatOnePhoneEndedIsOverAlthoughTheOtherFinishedIt() = runTest {
+        for (leave in WAYS_OUT) {
+            for (finishedFirst in listOf(true, false)) {
+                val phones =
+                    daily({ leave(it, Occurrences.ALL) }, Command::Complete, finishedFirst)
+                for (phone in phones) {
+                    assertEquals(emptyList(), phone.open().filter { it.repeatRule != null })
+                }
+            }
+        }
+    }
+
+    @Test
+    fun undoOfTheEndOfASeriesIsNotUndoneByTheNextSync() = runTest {
+        for (leave in WAYS_OUT) {
+            server.loseEverything()
+            val (a, b) = Phone() to Phone()
+            val id = a.addDaily("Gym")
+            a.synced()
+            b.synced()
+            val before = a.task(id)
+            val ended = a.send(leave(id, Occurrences.ALL), MORNING + 1.hours)
+            a.synced()
+            b.synced()
+
+            a.repository.undo(ended, MORNING + 2.hours)
+            listOf(a, b, a).forEach { it.synced() }
+            assertEquals(before, b.task(id))
+
+            b.send(Command.Complete(id), MORNING + 3.hours)
+            listOf(b, a, b).forEach { it.synced() }
+            for (phone in listOf(a, b)) assertEquals(1, phone.open().size)
+        }
+    }
+
+    private companion object {
+        val WAYS_OUT: List<(TaskId, Occurrences) -> Command> =
+            listOf(Command::SendToVault, Command::LetGo, Command::Delete)
     }
 }

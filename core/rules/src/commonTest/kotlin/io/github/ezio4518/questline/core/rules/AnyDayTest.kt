@@ -34,6 +34,7 @@ class AnyDayTest {
                 checkRanks(next, label)
                 checkCounts(state, next, label)
                 checkSeries(next, label)
+                checkLeaving(state, command, effects, offset, label)
                 checkChecklists(next, label)
                 checkUndo(state, command, effects, label)
                 checkDay(next, command, context, label)
@@ -48,6 +49,7 @@ class AnyDayTest {
         val new = Command.Add(parseQuickAdd(texts.random(random), day(offset)).toNewTask())
         if (id == null) return new
         val item = state.checklist.randomOrNull(random)?.id ?: ChecklistItemId("none")
+        val which = (Occurrences.entries + null).random(random)
         return listOf(
             new,
             Command.StartDay,
@@ -56,16 +58,16 @@ class AnyDayTest {
             Command.Reopen(id),
             Command.Push(id, confirmed = random.nextBoolean()),
             Command.PickDate(id, day(offset + random.nextInt(3))),
-            Command.SendToVault(id),
+            Command.SendToVault(id, which),
             Command.DoItToday(id),
-            Command.LetGo(id),
+            Command.LetGo(id, which),
             Command.Move(id, Tier.entries.random(random), state.tasks.random(random).id),
             Command.Edit(id) { TaskDetails("b", estimateMin = 30) },
             Command.AddItem(id, "c"),
             Command.TickItem(item, done = random.nextBoolean()),
             Command.RemoveItem(item),
             Command.Duplicate(id),
-            Command.Delete(id)
+            Command.Delete(id, which)
         ).random(random)
     }
 
@@ -95,6 +97,33 @@ class AnyDayTest {
         }
         for ((first, tasks) in series) {
             assertEquals(1, tasks.size, "$label, series of $first")
+        }
+    }
+
+    private fun checkLeaving(
+        before: State,
+        command: Command,
+        effects: List<Effect>,
+        offset: Int,
+        label: String
+    ) {
+        val id = when (command) {
+            is Command.SendToVault -> command.id
+            is Command.LetGo -> command.id
+            is Command.Delete -> command.id
+            else -> return
+        }
+        val task = before.openTask(id)?.takeIf { it.repeatRule != null } ?: return
+        val left = before.after(effects).tasks
+            .filter { it.id.value.substringBefore('~') == id.value.substringBefore('~') }
+            .filter { it.status == TaskStatus.Open && it.repeatRule != null }
+        when ((command as Command.Leaving).which) {
+            null -> assertTrue(AskWhichOnes(listOf(id)) in effects && task in left, label)
+            Occurrences.ALL -> assertEquals(emptyList(), left, label)
+            Occurrences.ONLY_THIS -> {
+                val next = task.dayOfNext(day(offset))
+                assertEquals(listOf(next), left.map { it.plannedDate }, label)
+            }
         }
     }
 

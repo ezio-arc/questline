@@ -7,7 +7,9 @@ import io.github.ezio4518.questline.core.data.CommandResult
 import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.TaskStatus
+import io.github.ezio4518.questline.core.rules.AskWhichOnes
 import io.github.ezio4518.questline.core.rules.Command
+import io.github.ezio4518.questline.core.rules.Occurrences
 import io.github.ezio4518.questline.core.rules.State
 import io.github.ezio4518.questline.feature.components.Section
 import io.github.ezio4518.questline.feature.components.asScreenState
@@ -16,6 +18,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
@@ -58,6 +61,10 @@ class CatchUpViewModel(
     worker: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
     private val isLeaving = MutableStateFlow(false)
+    private val mutableAsksWhich = MutableStateFlow(false)
+
+    /** Some of the tasks for the Vault repeat, and the user has to say which ones they mean. */
+    val asksWhich: StateFlow<Boolean> = mutableAsksWhich.asStateFlow()
 
     /** On its way out, the page keeps the tasks that it had last. */
     val state: StateFlow<CatchUpState?> =
@@ -73,15 +80,25 @@ class CatchUpViewModel(
 
     fun moveAllToToday() = finish(Command::MoveAllToToday)
 
-    fun sendAllToVault() = finish(Command::SendAllToVault)
+    /** @param which null when the user wasn't asked yet. */
+    fun sendAllToVault(which: Occurrences? = null) {
+        mutableAsksWhich.value = false
+        finish { Command.SendAllToVault(it, which) }
+    }
+
+    fun keepAll() {
+        mutableAsksWhich.value = false
+    }
 
     private fun finish(command: (List<TaskId>) -> Command) {
         if (isLeaving.value) return
         isLeaving.value = true
         val ids = state.value?.days.orEmpty().flatMap { it.tasks }.map { it.id }
         viewModelScope.launch {
-            val isSaved = quests.send(command(ids)) is CommandResult.Saved
-            if (isSaved) missed.close() else isLeaving.value = false
+            val saved = quests.send(command(ids)) as? CommandResult.Saved
+            val isAsked = saved?.decision?.effects.orEmpty().any { it is AskWhichOnes }
+            mutableAsksWhich.value = isAsked
+            if (saved != null && !isAsked) missed.close() else isLeaving.value = false
         }
     }
 }

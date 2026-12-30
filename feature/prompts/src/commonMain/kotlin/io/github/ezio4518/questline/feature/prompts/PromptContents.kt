@@ -1,14 +1,7 @@
 package io.github.ezio4518.questline.feature.prompts
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -23,13 +16,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.words.pushedSince
 import io.github.ezio4518.questline.core.words.sendToVault
+import io.github.ezio4518.questline.feature.components.QuestionColumn
+import io.github.ezio4518.questline.feature.components.QuestionTask
 import io.github.ezio4518.questline.feature.components.QuestlineIcons
+import io.github.ezio4518.questline.feature.components.WIDE_BUTTON
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.Spacing
 import kotlinx.datetime.LocalDate
@@ -42,29 +36,33 @@ fun FinalBossContent(
     modifier: Modifier = Modifier
 ) {
     val words = QuestlineTheme.words
-    SheetColumn(modifier) {
+    QuestionColumn(modifier) {
         Text(
             text = words.finalBossTitle,
             modifier = Modifier.semantics { heading() },
             style = MaterialTheme.typography.titleLarge
         )
-        TaskTitle(prompt.title)
+        QuestionTask(prompt.title)
         Text(
             text = "${words.pushedSince(prompt.pushCount, prompt.since, prompt.today)}. " +
                 words.finalBossHint,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             style = MaterialTheme.typography.bodySmall
         )
-        Button(onClick = { onChoice(FinalBossChoice.DO_IT_TODAY) }, modifier = WIDE) {
+        Button(onClick = { onChoice(FinalBossChoice.DO_IT_TODAY) }, modifier = WIDE_BUTTON) {
             ChoiceLabel(words.doItToday, QuestlineIcons.Bolt)
         }
-        FilledTonalButton(onClick = { onChoice(FinalBossChoice.PICK_DATE) }, modifier = WIDE) {
+        FilledTonalButton(onClick = {
+            onChoice(FinalBossChoice.PICK_DATE)
+        }, modifier = WIDE_BUTTON) {
             ChoiceLabel(words.pickDate, QuestlineIcons.Event)
         }
-        FilledTonalButton(onClick = { onChoice(FinalBossChoice.SEND_TO_VAULT) }, modifier = WIDE) {
+        FilledTonalButton(onClick = {
+            onChoice(FinalBossChoice.SEND_TO_VAULT)
+        }, modifier = WIDE_BUTTON) {
             ChoiceLabel(words.sendToVault(), QuestlineIcons.Vault)
         }
-        TextButton(onClick = { onChoice(FinalBossChoice.LET_GO) }, modifier = WIDE) {
+        TextButton(onClick = { onChoice(FinalBossChoice.LET_GO) }, modifier = WIDE_BUTTON) {
             Text(words.letGo)
         }
     }
@@ -78,13 +76,13 @@ fun ConfirmPushContent(
     modifier: Modifier = Modifier
 ) {
     val words = QuestlineTheme.words
-    SheetColumn(modifier) {
+    QuestionColumn(modifier) {
         Text(
             text = words.confirmPush,
             modifier = Modifier.semantics { heading() },
             style = MaterialTheme.typography.titleLarge
         )
-        TaskTitle(title)
+        QuestionTask(title)
         Text(
             text = words.confirmPushDetail,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -98,31 +96,6 @@ fun ConfirmPushContent(
             Button(onClick = onPush) { Text(words.push) }
         }
     }
-}
-
-private val WIDE = Modifier.fillMaxWidth().heightIn(min = 48.dp)
-
-@Composable
-private fun SheetColumn(
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    Column(
-        // On a phone held sideways, or with a large font, the choices need more than the height.
-        modifier = modifier.verticalScroll(rememberScrollState()).padding(Spacing.xl),
-        verticalArrangement = Arrangement.spacedBy(Spacing.s),
-        content = content
-    )
-}
-
-@Composable
-private fun TaskTitle(title: String) {
-    Text(
-        text = title,
-        overflow = TextOverflow.Ellipsis,
-        maxLines = 3,
-        style = MaterialTheme.typography.bodyLarge
-    )
 }
 
 @Composable

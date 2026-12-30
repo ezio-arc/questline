@@ -99,5 +99,5 @@ private fun JsonObject.placedAt(): Instant {
     return instant(field)
 }
 
-private fun JsonObject.instant(field: String): Instant =
+internal fun JsonObject.instant(field: String): Instant =
     Instant.parse(getValue(field).jsonPrimitive.content)
