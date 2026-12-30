@@ -26,8 +26,9 @@ import kotlinx.coroutines.test.runTest
 @OptIn(ExperimentalCoroutinesApi::class)
 class NudgesTest {
     private val clock = FakeClock(at(24, "05:00"))
-    private val settings =
-        InMemorySettingsRepository(AppSettings(panel = PanelSettings(isOn = true)))
+    private val settings = InMemorySettingsRepository(
+        AppSettings(panel = PanelSettings(isOn = true), shareUsage = true)
+    )
     private val phone = FakePhone()
     private val tracked = mutableListOf<String>()
     private lateinit var quests: Quests
