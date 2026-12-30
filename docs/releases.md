@@ -16,21 +16,27 @@ GitHub release v7                           ▼
 ## Send a release
 
 1. Merge into `main`, and check out the newest `main`
-2. `tools/release.sh` builds and signs `build/release/questline.apk` and `Questline.zip`, and publishes nothing. It needs a Mac with Apple silicon
+2. `tools/release.sh` builds and signs `build/release/questline.apk` and `Questline.zip`. It needs a Mac with Apple silicon. It only sends the names of the code to Firebase, so that crashes can be read
 3. **Install both over the last release, open them and try them.** A new installation doesn't show a broken migration of the database
-4. `tools/release.sh --publish` builds it again and sends it to everybody
+4. `tools/release.sh --publish` sends exactly these files to everybody
 
-The script counts the version up by itself. It stops when a key is not the one of the earlier releases, and `--publish` also when `main` has something newer or the build of this commit on GitHub isn't green.
-
-The build that you tried has the same number as the one that goes out. So your own phone and Mac think that they have it already. When the two differ, because you fixed something in between, install the published files there by hand.
+The script counts the version up by itself. It stops when a key is not the one of the earlier releases, and `--publish` also when the files are missing, changed or from another commit, when `main` has something newer, or when the build of this commit on GitHub isn't green.
 
 ## The keys
 
 Every phone refuses an app with another key. **If the key is lost, no phone can update any more**, and every user has to uninstall the app and loses what is not in a backup.
 
-- The key is `~/.android/debug.keystore` on the owner's Mac. Keep a copy in a safe place that is not this repository
-- The Mac app has a key too: `~/.android/questline-mac.p12`, made by `tools/mac-key.sh`. The same is true for it
-- `QUESTLINE_KEYSTORE`, `QUESTLINE_MAC_KEY` and `QUESTLINE_KEY_PASSWORD` point the scripts to copies elsewhere
+| Key | Signs | Made by |
+|---|---|---|
+| `~/.android/questline-release.keystore` | The app for Android 9 and newer. Its password is in the Keychain of the owner's Mac as `questline-release-key` | `tools/android-key.sh` |
+| `~/.android/debug.keystore` | The app for Android 8, and it says that phones may trust the key above | Android Studio |
+| `~/.android/questline-mac.p12` | The Mac app | `tools/mac-key.sh` |
+
+- Keep a copy of all three, and of the password, in a safe place that is not this repository. `security find-generic-password -s questline-release-key -w` prints the password
+- `tools/questline.lineage` is no secret. It proves that the first key trusts the second one, so the app installs over a copy with the first key
+- **Google Cloud must know the SHA-1 of a key**, or the Google login fails in an app that it signed. Each key needs an Android client of its own there
+- `QUESTLINE_KEYSTORE`, `QUESTLINE_KEYSTORE_PASSWORD`, `QUESTLINE_FIRST_KEYSTORE`, `QUESTLINE_MAC_KEY` and `QUESTLINE_KEY_PASSWORD` (the Mac key) point the scripts to copies elsewhere
+- The debug apps of GitHub have a key of their own, in the secret `DEBUG_KEYSTORE`. It never signs a release
 
 ## What the user sees
 

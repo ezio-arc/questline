@@ -12,6 +12,7 @@
 - Communication: terse, structured, directive. Infer intent; don't ask unless truly blocked.
 - I often dictate in Hinglish; always respond in English.
 - Current phase: **V1 is being built.** `docs/ENGINEERING.md` says how the parts are built and what is only planned. Don't jump into code unless I ask.
+- Never merge a pull request, in any way. The owner does that.
 - When we do get to code: keep the "small details" pinned in specs so engineering doesn't juggle guesses.
 
 ---
