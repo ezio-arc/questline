@@ -1,7 +1,9 @@
 package io.github.ezio4518.questline.core.notices
 
 import io.github.ezio4518.questline.core.rules.Notice
+import io.github.ezio4518.questline.core.words.ClockStyle
 import kotlin.time.Instant
+import kotlinx.coroutines.flow.MutableStateFlow
 
 internal val NoticeCard.line get() = "$title | $text"
 
@@ -9,16 +11,20 @@ internal class FakePhone :
     NoticeLogStore,
     AlarmClock,
     Notifier,
-    AppInFront {
+    AppInFront,
+    DeviceClock {
     var log = NoticeLog()
     var alarm: Instant? = null
     var showsNotices = true
     var showsApp = false
+    override val style = MutableStateFlow(ClockStyle.HOURS_12)
 
     /** By their keys. Nobody puts one away here. */
     val shown = mutableMapOf<String, NoticeCard>()
     val said = mutableListOf<String>()
     val silent = mutableListOf<Boolean>()
+
+    override fun check() = Unit
 
     override suspend fun read() = log
 

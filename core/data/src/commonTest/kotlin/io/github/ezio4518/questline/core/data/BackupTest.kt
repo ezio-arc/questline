@@ -1,6 +1,7 @@
 package io.github.ezio4518.questline.core.data
 
 import androidx.room3.Room
+import io.github.ezio4518.questline.core.model.AppSettings
 import io.github.ezio4518.questline.core.model.DayRecord
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.ThemeMode
@@ -67,7 +68,7 @@ class BackupTest {
     private inner class Phone(scope: CoroutineScope, session: Session? = LOGIN) {
         val clock = FakeClock(MORNING)
         val time = TestTimeSource()
-        val settings = InMemorySettingsRepository()
+        val settings = InMemorySettingsRepository(AppSettings(shareUsage = true))
         val sessions = InMemorySessionStore(session)
         private val database =
             Room.inMemoryDatabaseBuilder<QuestlineDatabase>().open().also { databases += it }

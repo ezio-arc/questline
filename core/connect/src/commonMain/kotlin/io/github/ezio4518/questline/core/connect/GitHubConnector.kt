@@ -13,7 +13,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 
 private const val API = "https://api.github.com"
-private const val OPEN = "is:pr is:open archived:false"
+private const val OPEN = "is:pr is:open draft:false archived:false"
 private const val ASKED_FOR_REVIEW = "$OPEN user-review-requested:@me"
 private const val WRITTEN_BY_USER = "$OPEN author:@me"
 
@@ -68,7 +68,7 @@ class GitHubConnector(private val web: Web, private val clock: Clock = Clock.Sys
             pull.state == CLOSED -> Outcome.Done(pull.closedAt)
             pull.base?.repo?.archived == true -> Outcome.NotMine
             pull.user.isMe(connection) || pull.reviewers.any { it.isMe(connection) } ->
-                Outcome.StillOpen
+                if (pull.draft) Outcome.NotMine else Outcome.StillOpen
 
             else -> outcomeOfReview(item, address, connection)
         }
@@ -154,6 +154,7 @@ class GitHubConnector(private val web: Web, private val clock: Clock = Clock.Sys
     @Serializable
     private class Pull(
         val state: String,
+        val draft: Boolean = false,
         val user: User? = null,
         @SerialName("requested_reviewers") val reviewers: List<User> = emptyList(),
         @SerialName("closed_at") val closedAt: Instant? = null,

@@ -12,6 +12,7 @@
 - Communication: terse, structured, directive. Infer intent; don't ask unless truly blocked.
 - I often dictate in Hinglish; always respond in English.
 - Current phase: **V1 is being built.** `docs/ENGINEERING.md` says how the parts are built and what is only planned. Don't jump into code unless I ask.
+- Never merge a pull request, in any way. The owner does that.
 - When we do get to code: keep the "small details" pinned in specs so engineering doesn't juggle guesses.
 
 ---
@@ -209,7 +210,8 @@ Story: sign in and see my day in <90 s.
 3. Setup: wake (07:00), sleep (23:30), day boundary (04:00), wording mode (Gen Z default / Classic).
 4. Permission checklist, each with one-line reason + status pill: Display over other apps, Notifications, Exact alarms, Battery unrestricted.
 5. Show the phone's calendar — optional. **The permission is asked for here, not at sign-in.**
-6. First task prompt: "What's the one thing you need to do today?" → Main Quest.
+6. Share anonymous usage — optional, **off until the user turns it on**, on the same page. It says that crash reports go along.
+7. First task prompt: "What's the one thing you need to do today?" → Main Quest.
 
 States: sign-in failed, offline, permission denied ("Fix" deep link), calendar denied (continue). Back goes through the pages that were open. For somebody who came from Settings, it closes them on the first one.
 AC:
@@ -221,6 +223,7 @@ AC:
 Layout top→bottom: date + greeting · all-day banner · Up Next chip · progress ring + free-time line · Main Quest · divider · Side Quest · "W's today" fold · sticky quick-add.
 - Up Next: next timed event within 12h; countdown under 60 min; "Now" while running. An event marked as free never hides a busy one. While a long block runs, the next event takes over an hour before it starts.
 - The meetings of a day go from day boundary to day boundary, so one at 1am belongs to the evening before.
+- Times are written the way the device is set, here and everywhere else: `2:00 – 2:45 pm` or `14:00 – 14:45`. The time dialog follows too. Quick add understands both forms on every device.
 - Free time = wake→sleep minus timed events, rounded to 5 min. Hidden if no calendar.
 - Main Quest >5: inline "Main Quest is stacked. Cut one?" — never blocks.
 
@@ -279,7 +282,7 @@ AC:
 - Calendar picker (default: primary only).
 - Classification: timed → Up Next + meetings strip; all-day → banner; focus-time → protected, excluded from free time; declined → hidden; optional-attendee → greyed.
 - **Prep task**: from event detail, "Add prep task" → Main Quest task on event's day, linked. The task takes the title of the event, and is synced like any other task.
-- **Suggest-to-task**: events with no guests + title starting with a verb (Pay, Call, Submit, Buy, Book) show "Turn into task?" once. Event stays in Google.
+- **Suggest-to-task**: events with no guests + title starting with a verb (Pay, Call, Submit, Buy, Book) show "Turn into task?" once. For an event that repeats, a yes is about that day only and the next one asks again, and a No is for all its days. Event stays in Google.
 - Google Tasks that appear in Calendar are tasks, never events (no duplicates).
 - Fresh: the phone tells the app about each change. How soon it knows itself depends on its own sync.
 States: not connected, connected, syncing, permission gone (amber + Reconnect), no events ("No meetings today").
@@ -431,7 +434,7 @@ Max 6/day by default; each type toggleable. Quiet hours = sleep→wake (except e
 | Lock in nudge | Wake + 30 min if not done | On | 3 main quests today, 2 meetings. lock in? | Open | Default |
 | Wrap-up nudge | Sleep − 1h if not done | On | 4 W's today. 2 left, wrap up? | Open | Default |
 | Final Boss alert | Task hits 3rd push at rollover | On | "submit form" is the final boss. decide today. | Open | Default |
-| Event heads-up | 10 min before event. For one in the night: at the wake time, if it is still ahead. Doesn't count towards the 6 | Off | Standup at 9:00 am. Starts soon | Open in Calendar | Default |
+| Event heads-up | 10 min before event. For one in the night: at the wake time, if it is still ahead. Doesn't count towards the 6 | Off | Standup at 9:00 am (or 09:00). Starts soon | Open in Calendar | Default |
 | Calendar expired | Permission taken away | On, 1/24h | Calendar needs reconnecting | Reconnect | Default |
 | Panel stopped | System killed panel | On, 1/24h | Panel got switched off by your phone. Fix it? | Fix | Low |
 
@@ -460,7 +463,7 @@ When the device doesn't let reminders ring, a line on Today says so. It has a cl
 | wording_mode_changed | Toggle | mode |
 | panel_health_issue | Service killed / permission lost | reason, device_brand |
 
-Dashboards: activation funnel, panel share of completions, ghost rate, ritual adoption, panel health by brand. Analytics opt-out in Settings → Data.
+Dashboards: activation funnel, panel share of completions, ghost rate, ritual adoption, panel health by brand. Analytics are opt-in: off until the user turns them on, on the permission page of the first start or in Settings → Data.
 
 ---
 

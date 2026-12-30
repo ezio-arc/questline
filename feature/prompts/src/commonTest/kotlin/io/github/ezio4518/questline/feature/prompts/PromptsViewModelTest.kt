@@ -4,8 +4,10 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.data.Surface
+import io.github.ezio4518.questline.core.model.EventDay
 import io.github.ezio4518.questline.core.model.EventId
 import io.github.ezio4518.questline.core.model.EventLink
+import io.github.ezio4518.questline.core.model.EventTime
 import io.github.ezio4518.questline.core.model.Outcome
 import io.github.ezio4518.questline.core.model.Rank
 import io.github.ezio4518.questline.core.model.RepeatRule
@@ -13,6 +15,7 @@ import io.github.ezio4518.questline.core.model.Task
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.TaskStatus
 import io.github.ezio4518.questline.core.model.Tier
+import io.github.ezio4518.questline.core.model.day
 import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.rules.NewTask
 import io.github.ezio4518.questline.core.rules.Occurrences
@@ -26,6 +29,7 @@ import io.github.ezio4518.questline.core.words.DetailsTexts
 import io.github.ezio4518.questline.core.words.GenZWords
 import io.github.ezio4518.questline.feature.components.Cheer
 import io.github.ezio4518.questline.feature.components.Direction
+import io.github.ezio4518.questline.feature.components.EventHours
 import io.github.ezio4518.questline.feature.components.MeetingState
 import io.github.ezio4518.questline.feature.components.TaskAction
 import kotlin.test.AfterTest
@@ -35,6 +39,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -50,13 +55,19 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 
 private val NOON = Instant.parse("2026-12-25T12:00:00Z")
 private val TODAY = LocalDate(2026, 12, 25)
 private val TOMORROW = LocalDate(2026, 12, 26)
 private val ID = TaskId("gym")
-private val MEETING =
-    MeetingState(EventLink(EventId("7"), NOON, NOON), TOMORROW, "Design review", detail = "")
+private val MEETING = meeting("Design review")
+
+private fun meeting(title: String) = MeetingState(
+    link = EventLink(EventId("7"), NOON, NOON),
+    hours = EventHours(EventTime.Timed(NOON, NOON), TOMORROW, TimeZone.UTC),
+    title = title
+)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class PromptsViewModelTest {
@@ -505,21 +516,19 @@ class PromptsViewModelTest {
     @Test
     fun aDoubleTapOnAMeetingMakesOneTask() = runPrompts {
         start(gym)
-        val link = EventLink(EventId("7"), NOON, NOON)
-        val meeting = MeetingState(link, TOMORROW, "Pay rent", detail = "")
+        val meeting = meeting("Pay rent")
 
         repeat(2) { viewModel.addTask(meeting, isPrep = false) }
         runCurrent()
 
-        val added = repository.state.value.tasks.filter { it.linkedEventId == link.id }
+        val added = repository.state.value.tasks.filter { it.linkedEventId == meeting.link.id }
         assertEquals(listOf("Pay rent"), added.map { it.title })
     }
 
     @Test
     fun aMeetingCanBeAddedAgainAfterUndo() = runPrompts {
         start(gym)
-        val meeting =
-            MeetingState(EventLink(EventId("7"), NOON, NOON), TOMORROW, "Pay rent", detail = "")
+        val meeting = meeting("Pay rent")
         viewModel.addTask(meeting, isPrep = false)
         runCurrent()
         undo()
@@ -548,8 +557,7 @@ class PromptsViewModelTest {
     @Test
     fun aMeetingThatCouldNotBeSavedCanBeAddedAgain() = runPrompts {
         start(gym)
-        val meeting =
-            MeetingState(EventLink(EventId("7"), NOON, NOON), TOMORROW, "Pay rent", detail = "")
+        val meeting = meeting("Pay rent")
         repository.beforeSaving = { error("disk full") }
         viewModel.addTask(meeting, isPrep = false)
         runCurrent()
@@ -612,7 +620,7 @@ class PromptsViewModelTest {
     @Test
     fun onlyUndoOfTheTaskInPlaceOfAMeetingAsksAgain() = runPrompts {
         start(gym)
-        val askedAgain = mutableListOf<EventId>()
+        val askedAgain = mutableListOf<EventDay>()
         for (isPrep in listOf(true, false)) {
             viewModel.addTask(MEETING, isPrep)
             runCurrent()
@@ -620,7 +628,28 @@ class PromptsViewModelTest {
             runCurrent()
             assertEquals(listOf(gym.title), titles())
         }
-        assertEquals(listOf(MEETING.link.id), askedAgain)
+        assertEquals(listOf(MEETING.link.day), askedAgain)
+    }
+
+    @Test
+    fun undoAsksAgainOnlyAboutItsOwnDayOfARepeatingMeeting() = runPrompts {
+        start(gym)
+        val next = MEETING.copy(
+            link = MEETING.link.copy(start = NOON + 1.days, end = NOON + 1.days)
+        )
+        viewModel.addTask(MEETING, isPrep = false)
+        runCurrent()
+        viewModel.addTask(next, isPrep = false)
+        runCurrent()
+
+        val askedAgain = mutableListOf<EventDay>()
+        viewModel.undo(assertNotNull(viewModel.message.value), askedAgain::add)
+        runCurrent()
+        assertEquals(listOf(next.link.day), askedAgain)
+
+        viewModel.addTask(MEETING, isPrep = false)
+        runCurrent()
+        assertEquals(listOf(gym.title, MEETING.title), titles())
     }
 
     private fun titles() = repository.state.value.tasks.map { it.title }

@@ -83,5 +83,5 @@ object AccountTexts {
 }
 
 /** `Backed up today, 5:20 pm`, or `Backed up Fri 25 Dec, 5:20 pm`. */
-fun backedUpText(at: LocalDateTime, today: LocalDate): String =
-    "Backed up ${at.date.inSentence(today)}, ${at.time.text()}"
+fun backedUpText(at: LocalDateTime, today: LocalDate, style: ClockStyle): String =
+    "Backed up ${at.date.inSentence(today)}, ${at.time.text(style)}"

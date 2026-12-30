@@ -8,12 +8,13 @@ import io.github.ezio4518.questline.core.data.Decision
 import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.data.Snapshot
 import io.github.ezio4518.questline.core.data.Surface
-import io.github.ezio4518.questline.core.model.EventId
+import io.github.ezio4518.questline.core.model.EventDay
 import io.github.ezio4518.questline.core.model.EventLink
 import io.github.ezio4518.questline.core.model.Task
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.TaskStatus
 import io.github.ezio4518.questline.core.model.Tier
+import io.github.ezio4518.questline.core.model.day
 import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.rules.NewTask
 import io.github.ezio4518.questline.core.rules.TaskDetails
@@ -60,7 +61,9 @@ class PromptsViewModel(
     worker: CoroutineDispatcher = Dispatchers.Default
 ) : ViewModel() {
     private val preparing = mutableSetOf<EventLink>()
-    private val answered = mutableSetOf<EventLink>()
+
+    /** Each with the decision that made its task, once that is saved. */
+    private val answered = mutableMapOf<EventLink, Decision?>()
     private val mutableMessage = MutableStateFlow<Message?>(null)
 
     val message: StateFlow<Message?> = mutableMessage.asStateFlow()
@@ -126,8 +129,9 @@ class PromptsViewModel(
     /** A task for the day of [meeting], to get ready for it or in its place. */
     fun addTask(meeting: MeetingState, isPrep: Boolean) {
         // The question stays on the screen until the calendar was read again.
-        val taken = if (isPrep) preparing else answered
-        if (!taken.add(meeting.link)) return
+        val taken = if (isPrep) preparing else answered.keys
+        if (meeting.link in taken) return
+        if (isPrep) preparing += meeting.link else answered[meeting.link] = null
         viewModelScope.launch {
             val title = if (isPrep) CalendarTexts.prep(meeting.title) else meeting.title
             if (isPrep && quests.snapshots.first().isPrepared(meeting, title)) {
@@ -145,7 +149,10 @@ class PromptsViewModel(
                     )
                 )
             }
-            if (isPrep || result is CommandResult.Failed) taken -= meeting.link
+            when {
+                isPrep || result is CommandResult.Failed -> taken -= meeting.link
+                result is CommandResult.Saved -> answered[meeting.link] = result.decision
+            }
         }
     }
 
@@ -174,15 +181,15 @@ class PromptsViewModel(
         saved[OPEN] = null
     }
 
-    /** @param onAskAgain gets the event that has no task any more, though the user wanted one. */
-    fun undo(message: Message, onAskAgain: (EventId) -> Unit = {}) {
+    /** @param onAskAgain gets the day that has no task any more, though the user wanted one. */
+    fun undo(message: Message, onAskAgain: (EventDay) -> Unit = {}) {
         forget(message)
         message.onUndo?.invoke()
         val decision = message.undo ?: return
-        val event = decision.answeredEvent
-        answered.removeAll { it.id == event }
+        val event = answered.entries.find { it.value == decision }?.key
+        event?.let(answered::remove)
         viewModelScope.launch {
-            if (quests.undo(decision, surface) && event != null) onAskAgain(event)
+            if (quests.undo(decision, surface) && event != null) onAskAgain(event.day)
         }
     }
 
@@ -240,10 +247,6 @@ class PromptsViewModel(
 
 private fun Prompt.FinalBoss.withHistory(quests: Quests): Flow<Prompt> =
     quests.pushHistory(id).map { copy(since = it.startOfLast(pushCount)) }
-
-/** A task in place of the event. One to get ready for it doesn't answer its question. */
-private val Decision.answeredEvent: EventId?
-    get() = (command as? Command.Add)?.task?.takeIf { it.tier == Tier.SIDE }?.linkedEventId
 
 private fun Snapshot.isPrepared(meeting: MeetingState, title: String): Boolean = state.tasks.any {
     it.linkedEventId == meeting.link.id && it.status == TaskStatus.Open &&

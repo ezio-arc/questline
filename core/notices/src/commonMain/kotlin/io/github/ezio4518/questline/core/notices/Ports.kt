@@ -2,7 +2,9 @@ package io.github.ezio4518.questline.core.notices
 
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.rules.Notice
+import io.github.ezio4518.questline.core.words.ClockStyle
 import kotlin.time.Instant
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 
@@ -64,6 +66,14 @@ fun interface AlarmClock {
 fun interface AppInFront {
     /** Whether the user looks at them. */
     fun isSeen(): Boolean
+}
+
+/** Port for the setting of the device that says how it writes times. */
+interface DeviceClock {
+    val style: StateFlow<ClockStyle>
+
+    /** To be called when the user can have changed it. */
+    fun check()
 }
 
 /** @property time the reminder that the user put off. It ends together with that one. */

@@ -8,15 +8,21 @@ import io.github.ezio4518.questline.core.data.RemoteStops
 import io.github.ezio4518.questline.core.data.SettingsRepository
 import io.github.ezio4518.questline.core.data.Stoppable
 import io.github.ezio4518.questline.isPublished
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 private const val ALLOWS_ADS = false
 private const val ALLOWS_ANALYTICS = true
 
+internal fun recordingSwitch(settings: SettingsRepository, stops: RemoteStops): Flow<Boolean> =
+    combine(settings.settings, stops.stopped) { now, stopped ->
+        now.mayRecord && Stoppable.RECORDING !in stopped
+    }.distinctUntilChanged()
+
 /**
- * Records with Clarity how the user moves through the screens, for as long as they agree to share
- * the usage. Every text and picture is hidden before a recording is stored or sent.
+ * Records with Clarity how the user moves through the screens, for as long as they agree to that.
+ * Every text and picture is hidden before a recording is stored or sent.
  */
 class ScreenRecording(private val settings: SettingsRepository, private val stops: RemoteStops) {
     private val masks = WindowMasks(Clarity::maskView)
@@ -25,9 +31,7 @@ class ScreenRecording(private val settings: SettingsRepository, private val stop
     /** Runs until it is cancelled, on the main thread. [activity] has to be on the screen. */
     suspend fun follow(activity: Activity) {
         if (!activity.isPublished) return
-        combine(settings.settings, stops.stopped) { settings, stopped ->
-            settings.shareUsage && Stoppable.RECORDING !in stopped
-        }.distinctUntilChanged().collect { isWanted ->
+        recordingSwitch(settings, stops).collect { isWanted ->
             if (isWanted) {
                 record(activity)
             } else if (isStarted) {

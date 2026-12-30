@@ -31,6 +31,7 @@ import io.github.ezio4518.questline.core.model.IntroStep
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.notices.AlarmClock
 import io.github.ezio4518.questline.core.notices.AppInFront
+import io.github.ezio4518.questline.core.notices.DeviceClock
 import io.github.ezio4518.questline.core.notices.NoticeEngine
 import io.github.ezio4518.questline.core.notices.NoticeLogStore
 import io.github.ezio4518.questline.core.notices.NoticeReports
@@ -126,7 +127,8 @@ internal val macModule = module {
     } bind Notifier::class
     single { NoticeReports(get(), get()) }
     single { WindowInFront() } bind AppInFront::class
-    single { PhoneOutlets(get(), get(), get()) }
+    single<DeviceClock> { ClockOnMac() }
+    single { PhoneOutlets(get(), get(), get(), get()) }
     single { NoticeEngine(get(), get(), get<CalendarFeed>().snapshots, get(), get(), get()) }
     single { NoticesOnMac(get(), get(), get(), get(), get()) }
     single<LoginItem> { LoginItemOnMac(get()) }

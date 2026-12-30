@@ -112,7 +112,7 @@ The phone's design system stays: colours, the five text sizes, the 4-point grid,
 |---|---|
 | – | ↑ and ↓ go through the rows, and on from a row that was clicked |
 | Swipe right: done | Click the circle, or Space |
-| Swipe left: push | Button on hover, or → |
+| Swipe left: push | Button on hover, or ⌥→. → alone does nothing to a task, because it is hit by accident too easily |
 | Tap on a task: details | Click, or Enter. In the notch both open the window |
 | Hold and drag, with a tick for each task passed | Drag right away, with the same ticks on a trackpad, or ⌥↑ and ⌥↓ |
 | Three dots | Also a right click, or a click with ⌃ |
@@ -151,7 +151,7 @@ A key that is held down acts once, so nobody ticks a whole list. Together with �
 | Calendar | `CalendarContract` | EventKit |
 | Notices, alarm | `AlarmManager`, notifications | `UNUserNotificationCenter` for the notifications, and a wait of our own for the alarm ([decision 25](../adr/0025-around-the-mac.md)) |
 | Login | Credential Manager | The browser with Supabase, and back by a `questline://` link |
-| Secret of the login | Keystore | Keychain |
+| Login on the device | A file of the app, encrypted with a key in the Keystore | Keychain |
 | Background work | WorkManager | A timer. The app runs all the time anyway |
 | Update | `androidUpdate` | The same GitHub release, with a `Questline.zip` beside the APK. It installs while nothing is open. With the window open, a line on Today asks for a tap |
 | Usage, crashes | PostHog, Crashlytics | PostHog over HTTP. No Clarity and no Crashlytics for this target |

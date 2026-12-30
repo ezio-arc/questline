@@ -4,5 +4,6 @@ package io.github.ezio4518.questline.core.notices
 class PhoneOutlets(
     internal val alarm: AlarmClock,
     internal val notifier: Notifier,
-    internal val app: AppInFront
+    internal val app: AppInFront,
+    internal val clock: DeviceClock
 )

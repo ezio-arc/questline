@@ -94,6 +94,21 @@ class CalendarFlowTest {
     }
 
     @Test
+    fun aYesAsksAgainOnTheNextDayAndANoEndsIt() {
+        phone.addAtNoon("Pay rent", inDays = 1, rule = "FREQ=DAILY;COUNT=2")
+        app.onNodeWithText("Upcoming").performClick()
+        app.waitForText("Turn into task?")
+
+        app.onNodeWithText("Turn into task?").performClick()
+        app.waitUntil(WAIT_MS) {
+            app.count("Pay rent") == 3 && app.count("Turn into task?") == 1
+        }
+
+        app.onNodeWithText("No").performClick()
+        app.waitUntil(WAIT_MS) { app.count("Turn into task?") == 0 }
+    }
+
+    @Test
     fun turningTheCalendarOffTakesTheMeetingAway() {
         phone.add("Design review", inMinutes = 30)
         app.waitForText("Design review")

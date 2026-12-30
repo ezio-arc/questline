@@ -22,12 +22,15 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import io.github.ezio4518.questline.core.model.EventId
 import io.github.ezio4518.questline.core.model.EventLink
+import io.github.ezio4518.questline.core.model.EventTime
 import io.github.ezio4518.questline.core.words.countdownText
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.Spacing
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 
 /** The next event of the calendar. A tap is for the app that it comes from. */
 @Composable
@@ -59,7 +62,7 @@ fun UpNextChip(event: UpNextState, onOpen: (EventLink) -> Unit, modifier: Modifi
                     style = MaterialTheme.typography.bodyLarge
                 )
                 Text(
-                    text = event.detail,
+                    text = event.hours.text(event.isOptional, QuestlineTheme.clock),
                     color = colors.onSurfaceVariant,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -71,15 +74,12 @@ fun UpNextChip(event: UpNextState, onOpen: (EventLink) -> Unit, modifier: Modifi
     }
 }
 
-/**
- * @property detail its time on this day, and whether the user has to be there.
- * @property untilStart zero or less while the event runs.
- */
+/** @property untilStart zero or less while the event runs. */
 @Immutable
 data class UpNextState(
     val link: EventLink,
+    val hours: EventHours,
     val title: String,
-    val detail: String,
     val untilStart: Duration,
     val isOptional: Boolean = false
 )
@@ -89,9 +89,11 @@ data class UpNextState(
 private fun UpNextChipPreview() {
     QuestlineTheme {
         val start = Instant.parse("2026-12-24T14:00:00Z")
-        val link = EventLink(EventId("1"), start, start + 45.minutes)
+        val end = start + 45.minutes
+        val link = EventLink(EventId("1"), start, end)
+        val hours = EventHours(EventTime.Timed(start, end), LocalDate(2026, 12, 24), TimeZone.UTC)
         UpNextChip(
-            UpNextState(link, "Design review", "2:00 – 2:45 pm", 38.minutes),
+            UpNextState(link, hours, "Design review", 38.minutes),
             onOpen = {}
         )
     }

@@ -87,11 +87,12 @@ fun SwitchRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
-    detail: String? = null
+    detail: String? = null,
+    enabled: Boolean = true
 ) {
-    val toggle = Modifier.toggleable(checked, role = Role.Switch, onValueChange = onCheckedChange)
+    val toggle = Modifier.toggleable(checked, enabled, Role.Switch, onValueChange = onCheckedChange)
     RowFrame(title, detail, modifier.then(toggle)) {
-        Switch(checked = checked, onCheckedChange = null)
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
 

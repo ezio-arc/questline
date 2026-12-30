@@ -12,6 +12,7 @@ import io.github.ezio4518.questline.core.data.CommandResult
 import io.github.ezio4518.questline.core.data.Quests
 import io.github.ezio4518.questline.core.data.SettingsRepository
 import io.github.ezio4518.questline.core.data.Surface
+import io.github.ezio4518.questline.core.notices.DeviceClock
 import io.github.ezio4518.questline.core.rules.Command
 import io.github.ezio4518.questline.core.rules.CopiedMessage
 import io.github.ezio4518.questline.core.rules.QuickAdd
@@ -41,6 +42,7 @@ class ShareActivity : ComponentActivity() {
     private val settingsRepository: SettingsRepository by inject()
     private val appScope: CoroutineScope by inject()
     private val titles: TitleWriter by inject()
+    private val deviceClock: DeviceClock by inject()
 
     /** One tap on Add is one task, also when the finger is faster than the disk. */
     private var isSaving = false
@@ -63,14 +65,16 @@ class ShareActivity : ComponentActivity() {
             finish()
             return
         }
+        deviceClock.check()
         val days = quests.snapshots.map { it.now.day }.distinctUntilChanged()
         setContent {
             val settings by settingsRepository.settings.collectAsStateWithLifecycle(null)
             val today by days.collectAsStateWithLifecycle(null)
+            val clock by deviceClock.style.collectAsStateWithLifecycle()
             val chosen = settings
             val day = today
             if (chosen != null && day != null) {
-                QuestlineTheme(chosen, titles) {
+                QuestlineTheme(chosen, clock, titles) {
                     QuickAddSheet(
                         today = day,
                         onAdd = ::add,

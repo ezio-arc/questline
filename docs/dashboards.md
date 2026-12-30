@@ -42,7 +42,7 @@ restored AS (
     SELECT id
     FROM intro
     GROUP BY id
-    HAVING countIf(step IN ('phone', 'notch')) > 0 AND countIf(step = 'tiers') = 0
+    HAVING countIf(step IN ('phone', 'notch')) > 0 AND countIf(step IN ('tiers', 'first_task')) = 0
 ),
 first_days AS (
     SELECT
@@ -74,6 +74,8 @@ ORDER BY week
 
 - A user who started less than a day ago isn't in it yet.
 - `restored` are the devices of somebody who signed in and got their tasks back. They skip the pages about the tiers and the first task, so they aren't new users.
+- The app asks for the usage on the page `phone` and sends nothing before a yes. So a new user has no `tiers`, and one who gives up on the last page looks like `restored`.
+- Only users who share the usage are in any of these numbers. Somebody who says yes later, in Settings, counts as new from that moment on.
 
 ## 2. Panel share
 

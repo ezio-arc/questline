@@ -15,15 +15,21 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import io.github.ezio4518.questline.core.model.AppSettings
 import io.github.ezio4518.questline.core.rules.TitleWriter
+import io.github.ezio4518.questline.core.words.ClockStyle
 import io.github.ezio4518.questline.core.words.words
 import io.github.ezio4518.questline.feature.components.LocalCopied
 import io.github.ezio4518.questline.feature.components.LocalTitleWriter
 import io.github.ezio4518.questline.feature.components.copiedOnPhone
 import io.github.ezio4518.questline.feature.components.phoneHaptics
 
-/** [QuestlineTheme] as the user set it. */
+/** [QuestlineTheme] as the user set it, here and on the phone. */
 @Composable
-fun QuestlineTheme(settings: AppSettings, titles: TitleWriter, content: @Composable () -> Unit) {
+fun QuestlineTheme(
+    settings: AppSettings,
+    clock: ClockStyle,
+    titles: TitleWriter,
+    content: @Composable () -> Unit
+) {
     val dark = settings.isDark(isSystemInDarkTheme())
     val context = LocalContext.current
     // The phone can change its colours while the app runs, and tells so with a new configuration.
@@ -34,7 +40,8 @@ fun QuestlineTheme(settings: AppSettings, titles: TitleWriter, content: @Composa
     QuestlineTheme(
         dark = dark,
         colorScheme = colorScheme,
-        words = settings.wording.words
+        words = settings.wording.words,
+        clock = clock
     ) {
         CompositionLocalProvider(
             LocalHapticFeedback provides phoneHaptics(),

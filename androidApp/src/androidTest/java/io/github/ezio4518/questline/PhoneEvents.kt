@@ -54,18 +54,29 @@ class PhoneEvents : ExternalResource() {
     fun add(title: String, inMinutes: Int): Uri =
         add(title, startMs = System.currentTimeMillis() + inMinutes * MINUTE_MS)
 
-    /** Whatever the time is, such an event lies in a single day. */
-    fun addAtNoon(title: String, inDays: Long): Uri {
+    /**
+     * Whatever the time is, such an event lies in a single day.
+     *
+     * @param rule how it repeats, as Android writes it.
+     */
+    fun addAtNoon(title: String, inDays: Long, rule: String? = null): Uri {
         val noon = LocalDate.now().plusDays(inDays).atTime(LocalTime.NOON)
-        return add(title, startMs = noon.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli())
+        val startMs = noon.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        return add(title, startMs, rule)
     }
 
-    private fun add(title: String, startMs: Long): Uri = change {
+    private fun add(title: String, startMs: Long, rule: String? = null): Uri = change {
         val values = ContentValues().apply {
             put(Events.CALENDAR_ID, calendar)
             put(Events.TITLE, title)
             put(Events.DTSTART, startMs)
-            put(Events.DTEND, startMs + HALF_HOUR_MS)
+            // Android takes only a duration for an event that repeats, and only an end for the others.
+            if (rule == null) {
+                put(Events.DTEND, startMs + HALF_HOUR_MS)
+            } else {
+                put(Events.RRULE, rule)
+                put(Events.DURATION, HALF_HOUR)
+            }
             put(Events.EVENT_TIMEZONE, TimeZone.getDefault().id)
         }
         checkNotNull(insert(Events.CONTENT_URI, values))
@@ -87,6 +98,7 @@ class PhoneEvents : ExternalResource() {
     private companion object {
         const val MINUTE_MS = 60_000L
         const val HALF_HOUR_MS = 30 * MINUTE_MS
+        const val HALF_HOUR = "PT30M"
 
         /** Only an account may add a calendar, or somebody who says to be one. */
         val CALENDARS: Uri = Calendars.CONTENT_URI.buildUpon()

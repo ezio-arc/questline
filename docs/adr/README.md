@@ -3,7 +3,7 @@
 Why the app is built the way it is, one page for each decision. The details of the parts are in [ENGINEERING.md](../ENGINEERING.md).
 
 - The option in bold is the choice.
-- The status is only on the page itself. "Open for a veto" means that the owner hasn't decided yet. Only the owner ends that, and the page then says "Accepted by the owner" with the date.
+- The status is only on the page itself. "Open for a veto" means that the owner hasn't decided yet. The owner ends that by merging the pull request without a no. When the owner says more about it, the page gets "Accepted by the owner" with the date.
 - A decision that changes gets a new page. The old one stays, and its status names the new one.
 - Plans belong in ENGINEERING.md. A page says what was decided and what followed from it.
 
@@ -41,3 +41,4 @@ Why the app is built the way it is, one page for each decision. The details of t
 | 30 | [GitHub is read with a fine-grained token](0030-github.md) |
 | 31 | [PostHog for events](0031-posthog.md) |
 | 32 | [A running app doesn't mean that the user is here](0032-who-opens-the-day.md) |
+| 33 | [LeakCanary in the debug app](0033-leakcanary.md) |

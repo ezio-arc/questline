@@ -24,7 +24,9 @@ internal val EVENT_COLUMNS = arrayOf(
     Instances.ALL_DAY,
     Instances.STATUS,
     Instances.SELF_ATTENDEE_STATUS,
-    Instances.AVAILABILITY
+    Instances.AVAILABILITY,
+    Instances.RRULE,
+    Instances.RDATE
 )
 
 internal data class Guest(val eventId: String, val mail: String, val isOptional: Boolean) {
@@ -65,7 +67,8 @@ internal data class EventRow(
     val isAllDay: Boolean,
     val status: Int,
     val answer: Int,
-    val availability: Int
+    val availability: Int,
+    val repeats: Boolean
 )
 
 internal fun Cursor.toEventRow() = EventRow(
@@ -77,7 +80,8 @@ internal fun Cursor.toEventRow() = EventRow(
     isAllDay = number(Instances.ALL_DAY) == 1L,
     status = number(Instances.STATUS).toInt(),
     answer = number(Instances.SELF_ATTENDEE_STATUS).toInt(),
-    availability = number(Instances.AVAILABILITY).toInt()
+    availability = number(Instances.AVAILABILITY).toInt(),
+    repeats = listOf(Instances.RRULE, Instances.RDATE).any { text(it).isNotEmpty() }
 )
 
 /** Null for an event that was called off. */
@@ -92,7 +96,8 @@ internal fun EventRow.toEventItem(calendars: Map<Long, CalendarId>): EventItem? 
             // Android's store doesn't say what kind of event it is.
             type = EventType.DEFAULT,
             response = eventResponse(answer),
-            takesTime = availability != Instances.AVAILABILITY_FREE
+            takesTime = availability != Instances.AVAILABILITY_FREE,
+            repeats = repeats
         )
     }
 }

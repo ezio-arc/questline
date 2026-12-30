@@ -13,7 +13,7 @@ import kotlin.time.TestTimeSource
 import kotlinx.coroutines.test.runTest
 
 class RemoteStopsTest {
-    private val settings = InMemorySettingsRepository()
+    private val settings = InMemorySettingsRepository(AppSettings(shareUsage = true))
     private val source = FakeStopSource()
     private val time = TestTimeSource()
     private val stops = RemoteStops(settings, source, time)

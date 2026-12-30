@@ -37,22 +37,21 @@ class SettingsTexts internal constructor(words: Words) {
 
     val data = "Data"
     val shareUsage = "Share anonymous usage"
-    val shareUsageDetailWithoutRecordings =
-        "How you use the app, such as how many tasks you finish. Never what is in your tasks, " +
-            "notes or calendar."
-    val shareUsageDetail =
-        "How you use the app, such as how many tasks you finish, crashes, and recordings of the " +
-            "screens with every text hidden. Never what is in your tasks, notes or calendar. " +
-            "When this is off, AI on this phone writes no titles."
+    val recordScreens = "Share recordings of the screens"
+    val recordScreensDetail =
+        "What you tap and how you move through the app, with every text and picture hidden. " +
+            "Only while you share the usage."
 
     val about = "About"
 
     /** @param then has the new start of the day, which makes it another day at once. */
-    fun anotherDay(now: Now, then: Now): String = if (then.today > now.today) {
-        "This ends the day now, and ${then.today.longText()} starts at once."
-    } else {
-        "This goes back to ${then.today.longText()}, and the next day starts at " +
-            "${then.dayBoundary.text()}."
+    fun anotherDay(now: Now, then: Now, clock: ClockStyle): String {
+        val day = then.today.longText()
+        return if (then.today > now.today) {
+            "This ends the day now, and $day starts at once."
+        } else {
+            "This goes back to $day, and the next day starts at ${then.dayBoundary.text(clock)}."
+        }
     }
 
     fun theme(mode: ThemeMode): String = when (mode) {
@@ -64,6 +63,18 @@ class SettingsTexts internal constructor(words: Words) {
     fun wording(mode: WordingMode): String = when (mode) {
         WordingMode.GEN_Z -> "Gen Z"
         WordingMode.CLASSIC -> "Classic"
+    }
+
+    /** Also what the first start says. Only a phone reports crashes and needs it for the titles. */
+    fun shareUsageDetail(isPhone: Boolean): String {
+        val usage = "How you use the app, such as how many tasks you finish."
+        val never = "Never what is in your tasks, notes or calendar."
+        return if (isPhone) {
+            "$usage Crash reports go along with it. $never When this is off, AI on this phone " +
+                "writes no titles."
+        } else {
+            "$usage The Mac app sends no crash reports. $never"
+        }
     }
 
     fun version(name: String): String = "Questline $name"

@@ -32,6 +32,7 @@ import io.github.ezio4518.questline.feature.components.Notice
 import io.github.ezio4518.questline.feature.components.QuestlineIcons
 import io.github.ezio4518.questline.feature.components.RowGroup
 import io.github.ezio4518.questline.feature.components.ScreenHeader
+import io.github.ezio4518.questline.feature.components.ShareUsageRow
 import io.github.ezio4518.questline.feature.components.SwitchRow
 import io.github.ezio4518.questline.feature.components.ValueRow
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
@@ -108,13 +109,7 @@ fun SettingsScreen(
                 NotchRows(state, onChange, onStartAtLoginChange)
             }
             Appearance(state.settings, state.about.hasWallpaperColors, texts, onChange)
-            DataRows(
-                shareUsage = state.settings.shareUsage.takeIf { SettingsGroup.USAGE in groups },
-                recordsScreens = state.about.recordsScreens,
-                texts = texts,
-                onChange = onChange,
-                onExport = onExport
-            )
+            DataRows(state.settings, state.about, texts, onChange, onExport)
             About(state.about, texts, onChange, onUpdatesAllow)
         }
     }
@@ -190,11 +185,10 @@ private fun Appearance(
     }
 }
 
-/** @param shareUsage null for an app that reports nothing. */
 @Composable
 private fun DataRows(
-    shareUsage: Boolean?,
-    recordsScreens: Boolean,
+    settings: AppSettings,
+    about: AboutApp,
     texts: SettingsTexts,
     onChange: OnChange,
     onExport: (ExportFormat) -> Unit
@@ -212,17 +206,17 @@ private fun DataRows(
             onClick = { onExport(ExportFormat.JSON) },
             detail = ExportTexts.JSON_DETAIL
         )
-        if (shareUsage != null) {
-            SwitchRow(
-                title = texts.shareUsage,
-                checked = shareUsage,
-                onCheckedChange = { on -> onChange { it.copy(shareUsage = on) } },
-                detail = if (recordsScreens) {
-                    texts.shareUsageDetail
-                } else {
-                    texts.shareUsageDetailWithoutRecordings
-                }
-            )
+        if (SettingsGroup.USAGE in about.groups) {
+            ShareUsageRow(settings.shareUsage, about.isPhone, onChange)
+            if (about.recordsScreens) {
+                SwitchRow(
+                    title = texts.recordScreens,
+                    checked = settings.mayRecord,
+                    onCheckedChange = { on -> onChange { it.copy(recordScreens = on) } },
+                    detail = texts.recordScreensDetail,
+                    enabled = settings.shareUsage
+                )
+            }
         }
     }
 }

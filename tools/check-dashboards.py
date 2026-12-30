@@ -54,7 +54,7 @@ def activation():
         send("nothing_done", start + hours(hour), "task_created", surface="app", tier="side")
         send("emulator", start + hours(hour), "task_created", emulator=True, surface="app", tier="main")
         send("our-phone", start + hours(hour), "task_created", surface="app", tier="main")
-    send("active", start, "onboarding_step", step="tiers", action="done", repeated=False)
+    send("active", start, "onboarding_step", step="phone", action="done", repeated=False)
     send("active", start, "onboarding_step", step="first_task", action="done", repeated=False)
     send("active", start + hours(4), "task_completed", surface="panel", tier="main")
     # The third task and the first tick come after 24 hours.

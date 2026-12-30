@@ -5,6 +5,7 @@ import androidx.datastore.core.IOException
 import androidx.datastore.preferences.core.MutablePreferences
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
@@ -12,8 +13,10 @@ import androidx.datastore.preferences.core.preferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import io.github.ezio4518.questline.core.model.AppSettings
+import io.github.ezio4518.questline.core.model.AskedEvents
 import io.github.ezio4518.questline.core.model.CalendarId
 import io.github.ezio4518.questline.core.model.CalendarSettings
+import io.github.ezio4518.questline.core.model.EventDay
 import io.github.ezio4518.questline.core.model.EventId
 import io.github.ezio4518.questline.core.model.HandleColor
 import io.github.ezio4518.questline.core.model.HandleSettings
@@ -34,6 +37,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 import kotlin.uuid.Uuid
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -68,7 +72,8 @@ private val CHANGED = AppSettings(
     theme = ThemeMode.SYSTEM,
     wallpaperColors = false,
     wording = WordingMode.CLASSIC,
-    shareUsage = false,
+    shareUsage = true,
+    recordScreens = true,
     intro = Intro.OPEN,
     openingCountedOn = LocalDate(2026, 12, 24),
     titleModelRefusedOn = LocalDate(2026, 12, 25),
@@ -85,7 +90,10 @@ private val CHANGED = AppSettings(
         isOn = true,
         chosen = setOf(CalendarId("me/family")),
         isOffered = false,
-        asked = setOf(EventId("7"))
+        asked = AskedEvents(
+            events = setOf(EventId("7")),
+            days = setOf(EventDay(EventId("A 1/RID=2"), Instant.parse("2026-12-28T09:00:00Z")))
+        )
     ),
     mutedNotices = setOf(NoticeKind.LOCK_IN, NoticeKind.WRAP_UP)
 )
@@ -151,6 +159,18 @@ class StoredSettingsRepositoryTest {
     }
 
     @Test
+    fun theUsageIsOnlySharedAfterAYes() = runTest {
+        edit(shared) { it[stringPreferencesKey("theme")] = "LIGHT" }
+        start { assertFalse(it.read().shareUsage) }
+
+        edit(shared) { it[booleanPreferencesKey("share_usage")] = true }
+        start {
+            assertTrue(it.read().shareUsage)
+            assertFalse(it.read().mayRecord, "The recordings have a switch of their own")
+        }
+    }
+
+    @Test
     fun unknownValuesBecomeTheDefaults() = runTest {
         edit(shared) {
             it[stringPreferencesKey("day_boundary")] = "4 o'clock"
@@ -159,6 +179,7 @@ class StoredSettingsRepositoryTest {
             it[intPreferencesKey("handle_position")] = 0
             it[stringPreferencesKey("handle_side")] = "TOP"
             it[stringSetPreferencesKey("muted_notices")] = setOf("LOCK_IN", "WEATHER")
+            it[stringSetPreferencesKey("calendar_asked_days")] = setOf("7", "7 ", "monday 7")
         }
 
         val expected = AppSettings(
@@ -198,7 +219,8 @@ class StoredSettingsRepositoryTest {
                 "opening_counted_on",
                 "title_model_refused_on",
                 "closed_notice_problem",
-                "calendar_asked_events"
+                "calendar_asked_events",
+                "calendar_asked_days"
             ),
             keys
         )
@@ -218,7 +240,7 @@ class StoredSettingsRepositoryTest {
                 val settings = repository.settings.first()
                 assertEquals(ThemeMode.LIGHT, settings.theme)
                 assertEquals(Intro.DONE, settings.intro)
-                assertEquals(setOf(EventId("7")), settings.calendar.asked)
+                assertEquals(AskedEvents(setOf(EventId("7"))), settings.calendar.asked)
             }
         }
         assertEquals(setOf("theme"), edit(shared).asMap().keys.map { it.name }.toSet())
@@ -226,9 +248,10 @@ class StoredSettingsRepositoryTest {
 
     @Test
     fun aBrokenFileStartsAgainWithoutSharingTheUsage() = runTest {
+        start { it.update { CHANGED } }
         FileSystem.SYSTEM.write(shared) { writeUtf8("junk") }
 
-        start { assertEquals(AppSettings(shareUsage = false), it.settings.first()) }
+        start { assertFalse(it.settings.first().shareUsage) }
 
         assertEquals(listOf("SETTINGS_LOST"), logger.entries.map { it.event })
     }
@@ -241,10 +264,7 @@ class StoredSettingsRepositoryTest {
         start { repository ->
             repository.restoreLost { it.copy(theme = ThemeMode.LIGHT) }
             repository.restoreLost { CHANGED }
-            assertEquals(
-                AppSettings(theme = ThemeMode.LIGHT, shareUsage = false),
-                repository.read()
-            )
+            assertEquals(AppSettings(theme = ThemeMode.LIGHT), repository.read())
         }
     }
 
@@ -270,7 +290,7 @@ class StoredSettingsRepositoryTest {
         }
         val repository = StoredSettingsRepository(broken, fine, logger)
 
-        assertEquals(AppSettings(shareUsage = false), repository.settings.first())
+        assertEquals(AppSettings(), repository.settings.first())
         assertFailsWith<IOException> { repository.read() }
         assertFalse(repository.update { CHANGED })
         assertEquals(

@@ -84,6 +84,15 @@ class SettingsScreenshotTest {
     fun updatesAreOff() = shoot(about = ON_ANDROID.copy(groups = emptySet()), updatesAreOff = true)
 
     @Test
+    fun nothingIsSharedAtFirst() = shoot(about = WITH_USAGE)
+
+    @Test
+    fun usageAndRecordingsAreShared() = shoot(
+        AppSettings(theme = ThemeMode.LIGHT, shareUsage = true, recordScreens = true),
+        about = WITH_USAGE
+    )
+
+    @Test
     fun withTheHandle() {
         paparazzi.unsafeUpdateConfig(TALL.copy(screenHeight = 6700))
         shoot(
@@ -172,6 +181,10 @@ class SettingsScreenshotTest {
             alarmsNeedPermission = true,
             recordsScreens = true
         )
+
+        /** Without the groups in between, so that the usage is in the picture. */
+        val WITH_USAGE =
+            ON_ANDROID.copy(groups = setOf(SettingsGroup.EDGE_PANEL, SettingsGroup.USAGE))
         val ON_A_MAC = AboutApp(
             version = "1.0",
             hasWallpaperColors = false,

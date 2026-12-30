@@ -41,7 +41,7 @@ fun DayRows(
         for (time in DayTime.entries) {
             ValueRow(
                 title = texts.of(time),
-                value = settings.of(time).text(),
+                value = settings.of(time).text(QuestlineTheme.clock),
                 onClick = { editing = time },
                 detail = texts.dayBoundaryDetail.takeIf { time == DayTime.BOUNDARY }
             )
@@ -100,7 +100,7 @@ private fun AnotherDayDialog(
         TextButton(onClick = onDismiss) { Text(QuestlineTheme.words.cancel) }
     },
     title = { Text(texts.anotherDay) },
-    text = { Text(texts.anotherDay(now, then)) }
+    text = { Text(texts.anotherDay(now, then, QuestlineTheme.clock)) }
 )
 
 private fun SettingsTexts.of(time: DayTime) = when (time) {

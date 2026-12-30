@@ -51,11 +51,11 @@ Each success metric of the product spec (section 3) as a formula over the events
 - **`permission`** is `overlay`, `notifications`, `exact_alarm`, `battery`, `calendar` or `install`. More `permission_asked` than `permission_result` means that users got lost on the way.
 - **`reason`** of `panel_health_issue` is `not_allowed`, `stopped` (the phone ended the panel), `crashed`, `start_refused` (sent once, until the panel runs again) or `ended_by_user` (Force stop, or Stop under Active apps). Before Android 11 the phone doesn't say why an app ended, so nobody is blamed there.
 - **`state`** of `calendar_connected` is `granted`, `turned_off` (the switch in Settings), `revoked` (the permission is gone) or `no_calendar`. `revoked` is sent at each start for as long as the permission is missing, so count users and not events.
-- **`onboarding_step`** is sent when the user leaves a page. `action` is `done` or `skipped`. Without an account the first page is `skipped`, and a page that the user only read is `done`. `repeated` is true for a second look at the pages from Settings. Somebody who signs in and has tasks already skips the pages from `tiers` to the panel or the notch, and `first_task`.
+- **`onboarding_step`** is sent when the user leaves a page. The question about the usage is on the page `phone`, so nothing comes from the pages before it, unless somebody who shares already looks at them again. `action` is `done` or `skipped`. Without an account the first page is `skipped`, and a page that the user only read is `done`. `repeated` is true for a second look at the pages from Settings. Somebody who signs in and has tasks already skips the pages from `tiers` to the panel or the notch, and `first_task`.
 
 ### Where it goes
 
-Only a build with a release number sends anything, and only while the switch below is on. Every other build writes the events to the log (`adb logcat -s QuestlineEvents` on the phone).
+Only a build with a release number sends anything, and only while [the switch](#the-switch) is on. Every other build writes the events to the log (`adb logcat -s QuestlineEvents` on the phone).
 
 - **Events go to PostHog in the EU.** The app drops every event that PostHog makes by itself, because a crash can repeat a task title.
 - **PostHog adds** the maker and the model of the phone, the screen size, the versions of Android and of the app, the language and a random id for the installation. The app keeps a list of what may go out. Everything else stays on the phone, also what a later version of PostHog adds.
@@ -64,14 +64,21 @@ Only a build with a release number sends anything, and only while the switch bel
 - **PostHog also tells the app what has to stop** ([flags.md](flags.md)). That question holds the random id and the time zone.
 - **Nothing links an id to the account.**
 - **The emulator counts too**, with `$is_emulator = true`. Each chart needs a filter for that.
-- **Recordings of the screens go to Microsoft Clarity**, from Android 10 on, with every text and picture hidden ([ADR 20](adr/0020-hidden-recordings.md)). Clarity also sends the time zone, the user agent, the model of the phone, the screen size, whether the developer options and USB debugging are on, how often the phone was started, where the app was installed from, and a random id that stays. By default they go out on Wi-Fi only, which is [a setting on Clarity's website](https://learn.microsoft.com/en-us/clarity/mobile-sdk/sdk-data-capture-rules).
+- **Recordings of the screens go to Microsoft Clarity**, from Android 10 on and only after a yes of their own, with every text and picture hidden ([ADR 20](adr/0020-hidden-recordings.md)). Clarity also sends the time zone, the user agent, the model of the phone, the screen size, whether the developer options and USB debugging are on, how often the phone was started, where the app was installed from, and a random id that stays. By default they go out on Wi-Fi only, which is [a setting on Clarity's website](https://learn.microsoft.com/en-us/clarity/mobile-sdk/sdk-data-capture-rules).
 - **Crashes go to Firebase Crashlytics.** A report holds the type of the error, the stack, and our last log lines without the debug ones. The message of an error is taken out, because it can repeat a task title, and so are the messages of the errors behind it. Only an `OutOfMemoryError` keeps its message, which holds sizes. Crashlytics adds the model and the state of the phone, such as free memory, and [random ids for the installation and the session](https://firebase.google.com/support/privacy).
 
 ### The switch
 
-**Settings → Data → "Share anonymous usage"** turns all of them off. When it is off at the start of the app, the app never talks to PostHog or Clarity.
+**"Share anonymous usage"** is off until the user turns it on. The first start asks once, on the page "What your device should allow", and **Settings → Data** has the same switch.
 
-| | What still waits on the device when it goes off |
+- **Before a yes nothing is sent**: no event, no crash report, no recording and no question about [stops](flags.md). The app starts neither PostHog nor Clarity. Firebase starts with the app, but its manifest entry keeps the collection off
+- **Who has the app already keeps the stored answer.** Without one, nobody has agreed, so it is off
+- **Crash reports go along with the switch**, on the phone. The Mac app has none, and says so
+- **Recordings have a second switch below it**, "Share recordings of the screens". It is off at first too, does nothing while the first one is off, and is only there from Android 10 on
+
+What still waits on the device when the switch goes off:
+
+| | What happens to it |
 |---|---|
 | Events on the Mac | Thrown away |
 | Events on the phone | Deleted |

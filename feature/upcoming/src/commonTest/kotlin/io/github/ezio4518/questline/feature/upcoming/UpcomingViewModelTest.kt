@@ -1,7 +1,9 @@
 package io.github.ezio4518.questline.feature.upcoming
 
+import io.github.ezio4518.questline.core.model.AskedEvents
 import io.github.ezio4518.questline.core.model.CalendarId
 import io.github.ezio4518.questline.core.model.CalendarSnapshot
+import io.github.ezio4518.questline.core.model.EventDay
 import io.github.ezio4518.questline.core.model.EventId
 import io.github.ezio4518.questline.core.model.EventItem
 import io.github.ezio4518.questline.core.model.EventResponse
@@ -103,7 +105,8 @@ class UpcomingViewModelTest {
         val quests = testQuests(InMemoryTaskRepository(), backgroundScope, clock)
         val mine = event("Call mum", "2026-12-25T10:00:00Z", "2026-12-25T11:00:00Z")
         val copy = mine.copy(id = EventId("2"), calendarId = CalendarId("work"))
-        val calendar = flowOf(CalendarSnapshot.Connected(listOf(mine, copy), setOf(copy.id)))
+        val calendar =
+            flowOf(CalendarSnapshot.Connected(listOf(mine, copy), AskedEvents(setOf(copy.id))))
         val viewModel = UpcomingViewModel(quests, calendar, main)
         backgroundScope.launch { viewModel.state.collect() }
         runCurrent()
@@ -113,7 +116,7 @@ class UpcomingViewModelTest {
     }
 
     @Test
-    fun aRepeatingEventAsksOnlyOnItsFirstDay() = runTest(main) {
+    fun aRepeatingEventAsksOnTheFirstDayWithoutAnAnswer() = runTest(main) {
         val clock = FakeClock(Instant.parse("2026-12-24T10:00:00Z"))
         val quests = testQuests(InMemoryTaskRepository(), backgroundScope, clock)
         val events = listOf(25, 26).map {
@@ -128,7 +131,12 @@ class UpcomingViewModelTest {
             .filter { it.asksForTask }.map { it.date }
         assertEquals(listOf(LocalDate(2026, 12, 25)), asking())
 
-        calendar.value = CalendarSnapshot.Connected(events, asked = setOf(EventId("1")))
+        val taken = EventDay(EventId("1"), Instant.parse("2026-12-25T10:00:00Z"))
+        calendar.value = CalendarSnapshot.Connected(events, AskedEvents(days = setOf(taken)))
+        runCurrent()
+        assertEquals(listOf(LocalDate(2026, 12, 26)), asking())
+
+        calendar.value = CalendarSnapshot.Connected(events, AskedEvents(setOf(EventId("1"))))
         runCurrent()
         assertEquals(emptyList(), asking())
     }

@@ -154,7 +154,12 @@ private fun AddRow(onAdd: () -> Unit, onAppOpen: () -> Unit) {
 @Composable
 fun NotchTheme(content: @Composable () -> Unit) {
     val colors = brandColorScheme(dark = true).copy(background = Color.Black)
-    QuestlineTheme(dark = true, colorScheme = colors, words = QuestlineTheme.words) {
+    QuestlineTheme(
+        dark = true,
+        colorScheme = colors,
+        words = QuestlineTheme.words,
+        clock = QuestlineTheme.clock
+    ) {
         CompositionLocalProvider(
             LocalContentColor provides colors.onBackground,
             content = content

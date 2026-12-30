@@ -32,7 +32,7 @@ enum class SettingsGroup { BACKUP, CALENDAR, NOTICES, EDGE_PANEL, NOTCH, USAGE }
  *
  * @property handleCanHide Android tells the handle about other apps only from Android 11 on.
  * @property alarmsNeedPermission from Android 12 on, the user has to allow alarms on the minute.
- * @property recordsScreens and reports crashes, as part of the usage that the user shares.
+ * @property recordsScreens whether it can, on a phone from Android 10 on.
  * @property groups all but the notch on a phone.
  */
 @Immutable
@@ -44,10 +44,10 @@ data class AboutApp(
     val recordsScreens: Boolean,
     val groups: Set<SettingsGroup> = SettingsGroup.entries.toSet() - SettingsGroup.NOTCH
 ) {
+    internal val isPhone: Boolean get() = SettingsGroup.EDGE_PANEL in groups
+
     internal val noticeKinds: List<NoticeKind>
-        get() = NoticeKind.entries.filter {
-            it != NoticeKind.PANEL_STOPPED || SettingsGroup.EDGE_PANEL in groups
-        }
+        get() = NoticeKind.entries.filter { it != NoticeKind.PANEL_STOPPED || isPhone }
 }
 
 /**

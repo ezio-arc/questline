@@ -4,13 +4,13 @@ import io.github.ezio4518.questline.core.logging.LogEntry
 import io.github.ezio4518.questline.core.logging.debug
 import io.github.ezio4518.questline.core.logging.error
 import io.github.ezio4518.questline.core.logging.info
-import io.github.ezio4518.questline.core.model.AppSettings
 import io.github.ezio4518.questline.core.testing.InMemorySettingsRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -33,7 +33,7 @@ class CrashReportsTest {
     }
 
     private val service = FakeCrashService()
-    private val settings = InMemorySettingsRepository(AppSettings(shareUsage = false))
+    private val settings = InMemorySettingsRepository()
     private val logcat = mutableListOf<LogEntry>()
     private val logger = CrashReports(service).loggerAbove { logcat += it }
 
@@ -49,6 +49,14 @@ class CrashReportsTest {
     }
 
     private fun fail() = logger.error(Event.SAVE_FAILED, IllegalStateException("Submit visa form"))
+
+    @Test
+    fun nothingIsReportedBeforeAYes() = runStarted {
+        fail()
+
+        assertFalse(service.isOn)
+        assertEquals(emptyList<String>(), service.waiting)
+    }
 
     @Test
     fun anErrorIsReportedWithTheLinesBeforeItAndWithoutItsMessage() = runStarted {

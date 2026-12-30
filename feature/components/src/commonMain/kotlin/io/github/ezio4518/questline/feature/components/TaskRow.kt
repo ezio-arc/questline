@@ -306,7 +306,9 @@ fun TaskBadges(task: TaskRowState, modifier: Modifier = Modifier, showsTier: Boo
                 )
             }
             if (task.overdue) OverdueTag()
-            task.reminderTime?.let { Badge(it.text(), icon = QuestlineIcons.Schedule) }
+            task.reminderTime?.let {
+                Badge(it.text(QuestlineTheme.clock), icon = QuestlineIcons.Schedule)
+            }
             task.estimateMin?.let { Badge(minutesText(it)) }
         }
         task.area?.let { Badge(it.text) }

@@ -38,6 +38,7 @@ import io.github.ezio4518.questline.feature.components.Notice
 import io.github.ezio4518.questline.feature.components.QuestlineIcons
 import io.github.ezio4518.questline.feature.components.RowGroup
 import io.github.ezio4518.questline.feature.components.ScreenHeader
+import io.github.ezio4518.questline.feature.components.ShareUsageRow
 import io.github.ezio4518.questline.feature.components.ValueRow
 import io.github.ezio4518.questline.feature.components.theme.QuestlineTheme
 import io.github.ezio4518.questline.feature.components.theme.Spacing
@@ -56,7 +57,13 @@ internal fun Page(
         IntroStep.WELCOME -> LoginStatus(login)
         IntroStep.TIERS, IntroStep.PANEL, IntroStep.NOTCH, IntroStep.PUSHES -> Unit
         IntroStep.RHYTHM -> Rhythm(state, actions)
-        IntroStep.PHONE -> Allowances(state, actions)
+        IntroStep.PHONE -> {
+            Allowances(state, actions)
+            RowGroup(QuestlineTheme.words.onboarding.help) {
+                ShareUsageRow(state.settings.shareUsage, state.isPhone, actions.onChange)
+            }
+        }
+
         IntroStep.FIRST_TASK ->
             FirstTask(firstTask, onFirstTaskChange) { actions.onFinish(firstTask) }
     }

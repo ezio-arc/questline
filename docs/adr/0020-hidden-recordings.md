@@ -1,6 +1,6 @@
 # 20. Clarity records the screens, and the app hides every text itself
 
-**Status:** Clarity is accepted by the owner, 26 October 2026. How the text is hidden is in use, open for a veto.
+**Status:** Clarity is accepted by the owner, 26 October 2026, and the switch of its own on 30 December 2026. How the text is hidden is in use, open for a veto.
 
 ## Context
 
@@ -25,4 +25,5 @@ Clarity has three modes for hiding, and only its website can change them. The de
 - Curtains needs an inner part of Android. If a new Android version takes that away, nothing is recorded
 - A recording shows boxes, colours and taps, and no words, not even our own. What Clarity sends beside the pictures is in [observability.md](../observability.md)
 - A stop ends the recording, but not the sending of what is on the phone already ([flags.md](../flags.md))
-- Only the release app records, from Android 10 on, and only while "Share anonymous usage" is on. The edge panel is never recorded, because it belongs to no activity
+- **The user has to say yes twice.** "Share recordings of the screens" in Settings is off at first, and it only works while "Share anonymous usage" is on. The first start doesn't ask for it, so there are few recordings
+- Only the release app records, from Android 10 on. An older phone doesn't show the switch. The edge panel is never recorded, because it belongs to no activity

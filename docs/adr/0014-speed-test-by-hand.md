@@ -1,6 +1,6 @@
 # 14. The speed test runs by hand, and there is no LeakCanary
 
-**Status:** In use. Claude's choice, open for a veto in the review ([#23](https://github.com/ezio4518/questline/pull/23)).
+**Status:** The speed test is in use. LeakCanary is in the debug app now, see [decision 33](0033-leakcanary.md).
 
 ## Context
 

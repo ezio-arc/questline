@@ -9,8 +9,10 @@ data class AppSettings(
     /** The colours of the wallpaper in place of Questline's own. Only Android 12 and later. */
     val wallpaperColors: Boolean = true,
     val wording: WordingMode = WordingMode.GEN_Z,
-    /** Whether the app may report which features are used. */
-    val shareUsage: Boolean = true,
+    /** Whether the app may report which features are used. Nothing goes out before the user's yes. */
+    val shareUsage: Boolean = false,
+    /** What the user chose for the recordings. Only [mayRecord] tells whether one may run. */
+    val recordScreens: Boolean = false,
     val panel: PanelSettings = PanelSettings(),
     val notch: NotchSettings = NotchSettings(),
     val calendar: CalendarSettings = CalendarSettings(),
@@ -23,6 +25,9 @@ data class AppSettings(
     /** The user closed the banner with it on this device, and it wasn't over since then. */
     val closedNoticeProblem: NoticeProblem? = null
 ) {
+    /** The recordings are a part of the usage, so a no to that ends them too. */
+    val mayRecord: Boolean get() = shareUsage && recordScreens
+
     /** Whether the user wants to hear of a meeting before it starts. */
     val saysEvents: Boolean
         get() = calendar.isOn && NoticeKind.EVENT_SOON !in mutedNotices

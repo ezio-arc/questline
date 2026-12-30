@@ -1,5 +1,6 @@
 package io.github.ezio4518.questline.core.analytics
 
+import io.github.ezio4518.questline.core.model.AppSettings
 import io.github.ezio4518.questline.core.testing.FakeClock
 import io.github.ezio4518.questline.core.testing.InMemorySettingsRepository
 import io.github.ezio4518.questline.core.testing.InMemoryTaskRepository
@@ -17,7 +18,7 @@ class PermissionAnswersTest {
         val tracked = mutableListOf<String>()
         runTest {
             val clock = FakeClock(Instant.parse("2026-12-24T10:00:00Z"))
-            val settings = InMemorySettingsRepository()
+            val settings = InMemorySettingsRepository(AppSettings(shareUsage = true))
             val quests =
                 testQuests(InMemoryTaskRepository(), backgroundScope, clock, settings = settings)
             val tracker = AnalyticsTracker(quests, settings) { tracked += it.toString() }

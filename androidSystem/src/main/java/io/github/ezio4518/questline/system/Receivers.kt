@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import io.github.ezio4518.questline.core.model.TaskId
+import io.github.ezio4518.questline.core.notices.DeviceClock
 import io.github.ezio4518.questline.core.notices.NoticeAction
 import io.github.ezio4518.questline.core.notices.NoticeEngine
 import kotlinx.coroutines.CoroutineScope
@@ -11,14 +12,18 @@ import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
-/** The alarm rings, or Android forgot it. */
+/** The alarm rings, or Android forgot it. A new time format comes as a new time. */
 class AlarmReceiver :
     BroadcastReceiver(),
     KoinComponent {
+    private val clock: DeviceClock by inject()
     private val engine: NoticeEngine by inject()
     private val scope: CoroutineScope by inject()
 
-    override fun onReceive(context: Context, intent: Intent) = finishIn(scope) { engine.tick() }
+    override fun onReceive(context: Context, intent: Intent) {
+        clock.check()
+        finishIn(scope) { engine.tick() }
+    }
 }
 
 /** A button on a notification, for all that needs no screen. */

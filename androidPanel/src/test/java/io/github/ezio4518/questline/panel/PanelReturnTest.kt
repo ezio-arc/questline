@@ -11,8 +11,9 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class PanelReturnTest {
-    private val settings =
-        InMemorySettingsRepository(AppSettings(panel = PanelSettings(isOn = true)))
+    private val settings = InMemorySettingsRepository(
+        AppSettings(shareUsage = true, panel = PanelSettings(isOn = true))
+    )
     private val source = FakeStopSource()
     private val phone = FakePast()
     private val life = PanelLife(FakeMemory(), phone)

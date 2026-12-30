@@ -37,10 +37,14 @@ class RowCursorTest {
     }
 
     @Test
-    fun rightPushesOnlyWhatIsOpenToday() {
-        assertEquals(RowStep(visa.id, TaskAction.Push(visa.id)), press(Key.DirectionRight, visa))
-        assertEquals(RowStep(done.id), press(Key.DirectionRight, done))
+    fun altAndRightPushOnlyWhatIsOpenToday() {
+        val push = RowStep(visa.id, TaskAction.Push(visa.id))
+        assertEquals(push, press(Key.DirectionRight, visa, isAlt = true))
+        assertEquals(RowStep(done.id), press(Key.DirectionRight, done, isAlt = true))
     }
+
+    @Test
+    fun rightAloneIsNotForTheRows() = assertNull(press(Key.DirectionRight, visa))
 
     @Test
     fun enterOpensTheTask() =
@@ -104,8 +108,8 @@ class RowCursorTest {
         assertNull(press(Key.A, visa))
         assertNull(press(Key.Spacebar, at = null))
         assertNull(press(Key.Spacebar, visa, isAlt = true))
-        assertNull(press(Key.DirectionRight, visa, isAlt = true))
-        assertNull(rowStep(RowKey(Key.DirectionRight, hasOther = true), visa.id, rows))
+        assertNull(press(Key.Enter, visa, isAlt = true))
+        assertNull(rowStep(RowKey(Key.DirectionRight, true, hasOther = true), visa.id, rows))
         assertNull(rowStep(RowKey(Key.DirectionDown, hasOther = true), visa.id, rows))
         assertNull(rowStep(RowKey(Key.DirectionDown), at = null, rows = emptyList()))
     }

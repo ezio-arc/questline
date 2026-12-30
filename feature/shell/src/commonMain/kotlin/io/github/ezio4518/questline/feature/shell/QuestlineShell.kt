@@ -29,6 +29,7 @@ import io.github.ezio4518.questline.core.model.PanelProblem
 import io.github.ezio4518.questline.core.model.Ritual
 import io.github.ezio4518.questline.core.model.TaskId
 import io.github.ezio4518.questline.core.model.UpdateStep
+import io.github.ezio4518.questline.core.model.day
 import io.github.ezio4518.questline.core.words.NoticeTexts
 import io.github.ezio4518.questline.core.words.PanelTexts
 import io.github.ezio4518.questline.core.words.UpdateTexts
@@ -304,7 +305,7 @@ private fun meetingActions(calendar: CalendarActions, prompts: PromptsViewModel)
     onPrepare = { prompts.addTask(it, isPrep = true) },
     onAnswer = { meeting, isWanted ->
         if (isWanted) prompts.addTask(meeting, isPrep = false)
-        calendar.answered(meeting.link.id)
+        calendar.answered(meeting.link.day, asksNextTime = isWanted && meeting.repeats)
     }
 )
 

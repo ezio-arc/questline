@@ -1,6 +1,7 @@
 package io.github.ezio4518.questline.core.analytics
 
 import io.github.ezio4518.questline.core.data.Stoppable
+import io.github.ezio4518.questline.core.model.AppSettings
 import io.github.ezio4518.questline.core.testing.FakeClock
 import io.github.ezio4518.questline.core.testing.InMemorySettingsRepository
 import io.ktor.client.HttpClient
@@ -33,7 +34,7 @@ import kotlinx.serialization.json.jsonPrimitive
 @OptIn(ExperimentalCoroutinesApi::class)
 class PostHogOverHttpTest {
     private val clock = FakeClock(Instant.parse("2026-12-28T10:00:00Z"))
-    private val settings = InMemorySettingsRepository()
+    private val settings = InMemorySettingsRepository(AppSettings(shareUsage = true))
     private val asked = mutableListOf<Pair<String, JsonObject>>()
     private var answer: () -> Pair<Int, String> = { 200 to "{}" }
     private val store = object : UsageNotesStore {
