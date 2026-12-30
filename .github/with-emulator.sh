@@ -7,6 +7,9 @@ set -euo pipefail
 # The release app is only for ARM. This image can run such an app on the Intel processor.
 IMAGE="system-images;android-34;google_apis;x86_64"
 SDK=$ANDROID_HOME
+# Without it, avdmanager and the emulator look in different folders on GitHub's machines.
+export ANDROID_AVD_HOME=$HOME/.android/avd
+mkdir -p "$ANDROID_AVD_HOME"
 export PATH="$SDK/cmdline-tools/latest/bin:$SDK/platform-tools:$SDK/emulator:$PATH"
 
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' |
