@@ -47,8 +47,8 @@ private const val OFFER = "Turn on the edge panel"
 private const val WAIT_MS = 5_000L
 private const val STAYS_MS = 1_000L
 
-/** Android 11 has the second one. */
-private val NAMES_OF_THE_KEYBOARDS_TARGET = listOf("mImeLayeringTarget", "mInputMethodTarget")
+/** Android 11 has the second one, and some versions write the first one without its "m". */
+private val NAMES_OF_THE_KEYBOARDS_TARGET = listOf("imeLayeringTarget", "mInputMethodTarget")
 
 /** The edge panel above the home screen, moved by touches of the system. */
 class PanelFlowTest {
@@ -281,7 +281,7 @@ class PanelFlowTest {
 
     /** The windows of the panel have the name of the app and not of an activity. */
     private fun keyboardIsAboveTheHandle() = shell("dumpsys window").lines().any { line ->
-        NAMES_OF_THE_KEYBOARDS_TARGET.any { it in line } &&
+        NAMES_OF_THE_KEYBOARDS_TARGET.any { line.contains(it, ignoreCase = true) } &&
             line.endsWith(" ${context.packageName}}")
     }
 
