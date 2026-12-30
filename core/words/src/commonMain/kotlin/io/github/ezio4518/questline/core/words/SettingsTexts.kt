@@ -3,6 +3,7 @@ package io.github.ezio4518.questline.core.words
 import io.github.ezio4518.questline.core.model.ThemeMode
 import io.github.ezio4518.questline.core.model.Tier
 import io.github.ezio4518.questline.core.model.WordingMode
+import io.github.ezio4518.questline.core.rules.Now
 
 /** The texts of the Settings screen. They are plain in every wording mode. */
 class SettingsTexts internal constructor(words: Words) {
@@ -12,6 +13,8 @@ class SettingsTexts internal constructor(words: Words) {
     val dayBoundaryLimit =
         "The latest time is when you wake up, or noon. A later one would leave your morning in " +
             "the day before."
+    val anotherDay = "Change the day now?"
+    val change = "Change"
     val wake = "Wake up"
     val sleep = "Sleep"
     val mainCap = "${words.tier(Tier.MAIN)} limit"
@@ -43,6 +46,14 @@ class SettingsTexts internal constructor(words: Words) {
             "When this is off, AI on this phone writes no titles."
 
     val about = "About"
+
+    /** @param then has the new start of the day, which makes it another day at once. */
+    fun anotherDay(now: Now, then: Now): String = if (then.today > now.today) {
+        "This ends the day now, and ${then.today.longText()} starts at once."
+    } else {
+        "This goes back to ${then.today.longText()}, and the next day starts at " +
+            "${then.dayBoundary.text()}."
+    }
 
     fun theme(mode: ThemeMode): String = when (mode) {
         ThemeMode.SYSTEM -> "System"

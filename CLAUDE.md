@@ -186,7 +186,7 @@ Rule: an event never appears in a task list; a task never appears as an event ch
 | Day cleared | All Main Quest done | Clean sweep | All musts done | Full-screen moment, once/day |
 
 ### Day lifecycle
-1. Day boundary (default 04:00, user-set) → rollover runs.
+1. Day boundary (default 04:00, user-set) → rollover runs. A new boundary counts at once. When that makes it another day, the app says so and asks first.
 2. Rollover: unfinished Side Quest → pushed (+1). Unfinished Main Quest → top of tomorrow's Main Quest + Overdue.
 3. **Lock in** (morning, optional, nudged): triage carry-overs, confirm Main Quest, see free time.
 4. The day: work from panel or app.

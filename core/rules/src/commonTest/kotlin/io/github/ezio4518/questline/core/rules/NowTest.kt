@@ -2,6 +2,7 @@ package io.github.ezio4518.questline.core.rules
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
@@ -64,5 +65,18 @@ class NowTest {
 
         assertEquals(LocalDate(2027, 11, 7), firstPass.today)
         assertEquals(LocalDate(2027, 11, 7), secondPass.today)
+    }
+
+    @Test
+    fun anotherStartOfTheDayIsOnlyNewsWhenItIsAnotherDayThen() {
+        val night = now("2026-12-25T03:00:00+05:30")
+        assertEquals(LocalDate(2026, 12, 25), night.inAnotherDayWith(LocalTime(2, 0))?.today)
+        assertEquals(LocalDate(2026, 12, 25), night.inAnotherDayWith(LocalTime(3, 0))?.today)
+        assertNull(night.inAnotherDayWith(LocalTime(5, 0)))
+
+        val morning = now("2026-12-25T06:00:00+05:30")
+        assertEquals(LocalDate(2026, 12, 24), morning.inAnotherDayWith(LocalTime(7, 0))?.today)
+        assertNull(morning.inAnotherDayWith(LocalTime(6, 0)))
+        assertNull(morning.inAnotherDayWith(LocalTime(0, 0)))
     }
 }
