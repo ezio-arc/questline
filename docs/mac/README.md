@@ -217,7 +217,7 @@ The log is in the Console app, under the subsystem `io.github.ezio4518.questline
 It needs a Mac with Apple silicon. On an Intel Mac the download works, but the app doesn't open.
 
 ```
-curl -L https://github.com/ezio4518/questline/releases/latest/download/Questline.zip -o /tmp/Questline.zip
+curl -L https://github.com/ezio-arc/questline/releases/latest/download/Questline.zip -o /tmp/Questline.zip
 ditto -x -k /tmp/Questline.zip /Applications
 open /Applications/Questline.app
 ```
