@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 
 NUMBER=$1
 NAME=$2
-REPO=${GITHUB_REPOSITORY:-ezio4518/questline}
+REPO=${GITHUB_REPOSITORY:-ezio-arc/questline}
 tag=v$NUMBER
 commit=$(git rev-parse HEAD)
 

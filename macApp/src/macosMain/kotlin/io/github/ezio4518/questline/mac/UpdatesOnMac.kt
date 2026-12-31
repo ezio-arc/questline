@@ -35,7 +35,7 @@ import platform.Foundation.stringWithContentsOfURL
 import platform.Foundation.waitUntilExit
 import platform.Foundation.writeToFile
 
-private const val RELEASES = "https://github.com/ezio4518/questline/releases"
+private const val RELEASES = "https://github.com/ezio-arc/questline/releases"
 private const val FOLDER = ".Questline-update"
 private val EVERY = 6.hours
 private val LOOK_AGAIN = 1.minutes
